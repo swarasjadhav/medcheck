@@ -29,7 +29,9 @@
         <nav class="site-nav" aria-label="Main">
           <a href="#how">How it works</a>
           <a href="#ratings">Ratings</a>
+          <a href="#ai">AI</a>
           <a href="#about">About</a>
+          <a href="#get">Download</a>
           <a href="/support">Help</a>
         </nav>
       </div>
@@ -46,9 +48,9 @@
             sources.
           </p>
           <div class="buttons">
-            <!-- APP_URL: change this link if the app moves to a new address. -->
-            <a class="button primary" href="https://medcheck-steel.vercel.app">Open MedCheck</a>
-            <a class="button secondary" href="#get">Get the app</a>
+            <!-- The web app's address is set in site-config.js. -->
+            <a class="button primary" data-link="webApp" href="https://medcheck-steel.vercel.app">Open MedCheck</a>
+            <a class="button secondary" href="#get">Download the app</a>
           </div>
         </div>
       </section>
@@ -139,14 +141,43 @@
 
       <section id="get" class="alt">
         <div class="wrap measure">
-          <h2>Get the app</h2>
-          <p class="lead">MedCheck works in any browser today. Phone apps are on the way.</p>
-          <ul>
-            <li><strong>Web:</strong> <a href="https://medcheck-steel.vercel.app">medcheck-steel.vercel.app</a>. On a phone, use "Add to Home Screen" to keep it like an app.</li>
-            <!-- When the store listings are live, replace "Coming soon" with the store links. -->
-            <li><strong>iPhone (App Store):</strong> Coming soon</li>
-            <li><strong>Android (Google Play):</strong> Coming soon</li>
-          </ul>
+          <h2>Download MedCheck</h2>
+          <p class="lead">MedCheck is free. It works in any web browser today, and the phone apps are on the way.</p>
+          <!-- Store links are set in site-config.js. Until then these show "Coming soon". -->
+          <div class="store-buttons">
+            <a class="store-button disabled" data-link="appStore" data-live-text="" aria-disabled="true">
+              <span class="small">Download on the</span><span class="big">App Store</span><span class="soon">Coming soon</span>
+            </a>
+            <a class="store-button disabled" data-link="googlePlay" data-live-text="" aria-disabled="true">
+              <span class="small">Get it on</span><span class="big">Google Play</span><span class="soon">Coming soon</span>
+            </a>
+            <a class="store-button" data-link="webApp" href="https://medcheck-steel.vercel.app">
+              <span class="small">Use it now</span><span class="big">Web app</span>
+            </a>
+          </div>
+          <p>On a phone, open the web app and use "Add to Home Screen" to keep it like an app.</p>
+        </div>
+      </section>
+
+      <section id="ai">
+        <div class="wrap measure">
+          <h2>How we use AI</h2>
+          <p>
+            We're open about where AI helps. AI (Claude, from Anthropic) helped us draft plain-language explanations
+            from the studies. Our team checks every explanation and rating against its sources before it's published,
+            and every claim links to those sources.
+          </p>
+          <p>
+            The app doesn't use AI while you use it. If we add AI-written answers later, they'll be clearly labeled,
+            show their sources, and stay off questions about treatments, medicines, doses and emergencies.
+          </p>
+        </div>
+      </section>
+
+      <section id="partners" class="alt">
+        <div class="wrap measure">
+          <h2>Our partners</h2>
+          <p>We work with two nonprofit partners, MediSec and CareForHealth.</p>
         </div>
       </section>
 
@@ -163,7 +194,8 @@
             is for learning, not medical advice. For your own health, talk to a doctor, nurse or pharmacist.
           </p>
           <p>
-            Want to suggest a claim, report a mistake, or work with us? Visit <a href="/support">Help and contact</a>.
+            Want to suggest a claim, report a mistake, or work with us? Visit <a href="/support">Help and contact</a> or
+            email <a href="mailto:medcheck.contact@gmail.com">medcheck.contact@gmail.com</a>.
           </p>
         </div>
       </section>
@@ -181,5 +213,6 @@
         <p>© 2026 MedCheck</p>
       </div>
     </footer>
+    <script src="/site-config.js"></script>
   </body>
 </html>

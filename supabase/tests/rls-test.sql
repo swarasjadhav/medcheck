@@ -174,4 +174,66 @@ update public.claims set status = 'published' where id = 'walking-after-meals';
 select pg_temp.expect_error($q$update public.claims set verdict = 'strong' where id = 'pub-claim'$q$, 'team edits a rating by hand instead of through a draft');
 reset role;
 select pg_temp.check((select status from public.claims where id = 'walking-after-meals') = 'published', 'team restores a paused claim after looking');
+-- 11. AI answers switch: on only when publishing without a person is on (set in section 8)
+set role anon;
+select pg_temp.check(public.ai_answers_enabled(), 'AI answers on when AI publishing is on and tested');
+reset role;
+update public.review_settings set ai_auto_publish = false;
+set role anon;
+select pg_temp.check(not public.ai_answers_enabled(), 'AI answers off when AI publishing is off');
+select pg_temp.expect_error($q$update public.review_settings set ai_auto_publish = true$q$, 'public turns AI answers on');
+reset role;
+
+-- 12. Volunteers
+insert into auth.users values ('00000000-0000-0000-0000-00000000000d', 'volunteer@test');
+\set voldraft '{"claim":"Cold showers boost immunity","verdict":"unclear","short":"s","explanation":"e","limitations":"l","would_change":"w","sources":[{"title":"T","url":"https://pubmed.ncbi.nlm.nih.gov/9/","pmid":"9"}]}'
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';
+select pg_temp.expect_error($q$insert into public.claim_drafts (claim_id, content, origin, status) values ('cold-showers', '{}', 'volunteer', 'in_review')$q$, 'not-yet-volunteer submits a draft');
+select pg_temp.expect_error($q$insert into public.volunteers (display_name, school, status) values ('Dee', 'Central High', 'active')$q$, 'person makes themselves an active volunteer');
+insert into public.volunteers (display_name, school) values ('Dee', 'Central High');
+select pg_temp.expect_error($q$update public.volunteers set status = 'active'$q$, 'volunteer makes themselves active');
+reset role;
+select pg_temp.check((select status from public.volunteers where user_id = '00000000-0000-0000-0000-00000000000d') = 'pending', 'volunteer cannot approve themselves');
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+select pg_temp.check((select count(*) from public.volunteers) = 0, 'stranger cannot see volunteers');
+select pg_temp.expect_error($q$select * from public.volunteer_hours()$q$, 'stranger reads the hours log');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+update public.volunteers set status = 'active' where user_id = '00000000-0000-0000-0000-00000000000d';
+reset role;
+select pg_temp.check((select status = 'active' and approved_at is not null from public.volunteers where user_id = '00000000-0000-0000-0000-00000000000d'), 'team makes a volunteer active');
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';
+select pg_temp.expect_error($q$insert into public.claim_drafts (claim_id, content, origin, status) values ('cold-showers', '{}', 'team', 'in_review')$q$, 'volunteer submits as the team');
+select pg_temp.expect_error($q$insert into public.claim_drafts (claim_id, content, origin, status) values ('cold-showers', '{}', 'volunteer', 'published')$q$, 'volunteer publishes directly');
+select pg_temp.expect_error($q$insert into public.claim_drafts (claim_id, content, origin, status, check_passed) values ('cold-showers', '{}', 'volunteer', 'in_review', true)$q$, 'volunteer marks a draft as AI-checked');
+insert into public.claim_drafts (id, claim_id, content, origin, status) values ('88888888-8888-8888-8888-888888888888', 'cold-showers', :'voldraft', 'volunteer', 'in_review');
+select pg_temp.check((select count(*) from public.claim_drafts) = 1, 'volunteer sees only their own drafts');
+update public.claim_drafts set content = '{}' where id = '88888888-8888-8888-8888-888888888888';
+select pg_temp.expect_error($q$insert into public.draft_reviews (draft_id, decision) values ('88888888-8888-8888-8888-888888888888', 'approve')$q$, 'volunteer approves own draft');
+select pg_temp.expect_error($q$select public.publish_draft('88888888-8888-8888-8888-888888888888')$q$, 'volunteer publishes own draft');
+reset role;
+select pg_temp.check((select content->>'claim' from public.claim_drafts where id = '88888888-8888-8888-8888-888888888888') = 'Cold showers boost immunity', 'volunteer cannot edit after submitting');
+-- A volunteer who is also on the team still can't approve their own submission.
+insert into public.team_members values ('00000000-0000-0000-0000-00000000000d', 'reviewer');
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';
+select pg_temp.expect_error($q$insert into public.draft_reviews (draft_id, decision) values ('88888888-8888-8888-8888-888888888888', 'approve')$q$, 'team member approves their own volunteer draft');
+reset role;
+delete from public.team_members where user_id = '00000000-0000-0000-0000-00000000000d';
+update public.review_settings set required_approvals = 1;
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+insert into public.draft_reviews (draft_id, decision, note) values ('88888888-8888-8888-8888-888888888888', 'approve', 'Nice sources');
+select pg_temp.check(public.publish_draft('88888888-8888-8888-8888-888888888888') = 'cold-showers', 'team publishes a volunteer draft after approving');
+select pg_temp.check((select checked_by = 'team' and not ai_assisted from public.claims where id = 'cold-showers'), 'volunteer claim is marked checked by a person');
+select pg_temp.check((select submitted = 1 and approved = 1 and hours = 0.5 and email = 'volunteer@test' from public.volunteer_hours() where display_name = 'Dee'), 'hours log counts 30 minutes per approved claim');
+select pg_temp.check((select submitted = 0 from public.volunteer_hours(current_date + 1, null) where display_name = 'Dee'), 'hours log filters by date');
+reset role;
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';
+select pg_temp.check((select note from public.draft_reviews where draft_id = '88888888-8888-8888-8888-888888888888') = 'Nice sources', 'volunteer reads the team''s note on their draft');
+select pg_temp.check((select status from public.claim_drafts where id = '88888888-8888-8888-8888-888888888888') = 'published', 'volunteer sees their draft was published');
+reset role;
 \echo ALL RLS CHECKS PASSED

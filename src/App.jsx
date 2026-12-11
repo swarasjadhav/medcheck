@@ -2,7 +2,7 @@
 // Each screen lives in src/screens/. Shared UI is in src/ui.jsx.
 import React, { useEffect, useState } from "react";
 import { Home, FileSearch, HelpCircle, Bookmark, User } from "lucide-react";
-import { TOPICS } from "./topics-data.js";
+import { cachedClaims, loadClaims } from "./lib/claims.js";
 import { pathFor, parsePath } from "./routes.js";
 import { useAuth } from "./lib/useAuth.js";
 import { useSavedClaims } from "./lib/useSavedClaims.js";
@@ -14,6 +14,7 @@ import QuizScreen from "./screens/QuizScreen.jsx";
 import SavedScreen from "./screens/SavedScreen.jsx";
 import AccountScreen from "./screens/AccountScreen.jsx";
 import HowWeRateScreen from "./screens/HowWeRateScreen.jsx";
+import ReviewScreen from "./screens/ReviewScreen.jsx";
 
 const TABS = [
   { id: "feed", label: "Feed", Icon: Home },
@@ -29,6 +30,7 @@ const PAGE_TITLES = {
   saved: "Saved claims · MedCheck",
   account: "Account · MedCheck",
   howWeRate: "How we rate evidence · MedCheck",
+  review: "Team review · MedCheck",
 };
 
 function TabBar({ active, onChange }) {
@@ -68,6 +70,16 @@ export default function App() {
   // like /claim/vitamin-c-colds opens straight to that claim.
   const [route, setRoute] = useState(() => parsePath(window.location.pathname));
   const [returnScreen, setReturnScreen] = useState("feed");
+
+  // Claims: start with the copy on this device (or the built-in 20), then load the latest.
+  const [TOPICS, setTopics] = useState(cachedClaims);
+  useEffect(() => {
+    let alive = true;
+    loadClaims().then(({ topics }) => alive && setTopics(topics));
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const auth = useAuth();
   const saves = useSavedClaims(auth.user);
@@ -178,6 +190,7 @@ export default function App() {
           <AccountScreen auth={auth} savedCount={saves.savedIds.length} onOpenHowWeRate={() => go("howWeRate")} />
         )}
         {screen === "howWeRate" && <HowWeRateScreen onBack={goBack} />}
+        {screen === "review" && <ReviewScreen user={auth.user} onPublished={() => loadClaims().then(({ topics }) => setTopics(topics))} />}
         {screen === "claim" && (
           <ClaimScreen
             topic={activeTopic}

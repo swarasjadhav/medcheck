@@ -81,8 +81,17 @@ src/
   lib/                  Accounts (useAuth), saved claims, search, Supabase client
   main.jsx, index.css   Entry point and base styles
 api/delete-account.js   Server function that deletes an account (needs the Supabase secret key)
+api/_lib/               PubMed search, safety gate, rating rubric, AI drafter and AI checker
+api/ai-preview.ts       AI draft for one claim (off unless AI_PREVIEW_ENABLED=true)
+api/team-draft.ts       Team only: draft and double-check a claim with AI
+api/team-search.ts      Team only: search PubMed
 supabase/schema.sql     Database table and security rules, run once in Supabase
-scripts/                Build step that writes a link-preview page for each claim
+supabase/migrations/    Claims, review, AI and translation tables (see docs/ai-setup.md)
+supabase/tests/         Access-rule tests you can run on a local Postgres
+scripts/                Link-preview pages, copying claims to Supabase, drafting new claims, the AI accuracy test
+data/claim-ideas.txt    Claims to draft next (no ratings; the AI and PubMed fill those in)
+tests/                  Unit tests (npm test). No network calls, no AI calls.
+docs/                   Setup steps and how the AI double-check works
 public/                 App icons, manifest, offline service worker
 website/                The MedCheck website: home, privacy, terms, support, delete account
 ```
@@ -119,6 +128,8 @@ Each topic can also have `aliases` (other ways people search for it), `reviewedO
 - Writing version 2 code (shareable links, accounts, saved claims, search, the new quiz and the website) in pull requests that our team reviewed and tested before merging.
 
 The finished app does not use AI while it runs. It contains no AI calls, only the text we published.
+
+**Coming next (built, switched off):** the code in `api/` adds an AI that drafts new claims from PubMed studies and a second AI that double-checks each draft. It's off until the team turns it on (see `docs/ai-double-check.md`). Update this section before any of it goes live.
 
 ## Medical disclaimer
 

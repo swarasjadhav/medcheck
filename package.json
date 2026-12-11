@@ -6,16 +6,25 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build && node scripts/prerender-claims.mjs",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
     "@supabase/supabase-js": "^2.110.0",
+    "fast-xml-parser": "^5.12.1",
     "lucide-react": "^0.383.0",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@vercel/node": "^39.0.1",
     "@vitejs/plugin-react": "^4.3.1",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
     "vite": "^5.4.1"
   },
   "engines": {

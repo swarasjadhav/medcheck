@@ -1,0 +1,120 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { Draft } from "../api/_lib/agent.js";
+import { AI_ANSWER_LABEL, CONSENT_VERSION, isShowable, runAnswer, type AnswerDeps } from "../api/_lib/answer.js";
+import type { CheckResult } from "../api/_lib/verify.js";
+
+const good: Draft = {
+  status: "ai_draft", category: "general_health_claim", rating: "limited",
+  short: "Short walks after meals lower blood sugar a little.",
+  sentences: [{ text: "Trials found lower blood sugar after meals.", pmids: ["111"] }],
+  limitations: [{ text: "Most trials were small.", pmids: ["111"] }],
+  would_change: "A large trial with a different result.",
+  sources: [{ pmid: "111", title: "A trial", journal: "J", year: 2020, url: "https://pubmed.ncbi.nlm.nih.gov/111/", study_type: "rct" }],
+  trace: ["secret notes"], problems: [], tokens: { input: 10, output: 10 }, cost_usd: 0.01,
+};
+const pass: CheckResult = { pass: true, reasons: [], tokens: { input: 1, output: 1 }, cost_usd: 0.02 };
+const fail: CheckResult = { pass: false, reasons: ["sentence 1 not supported"], tokens: { input: 1, output: 1 }, cost_usd: 0.02 };
+
+function deps(over: Partial<AnswerDeps> = {}) {
+  const calls: string[] = [];
+  const d: AnswerDeps = {
+    enabled: async () => { calls.push("enabled"); return true; },
+    userId: "u1",
+    isBlocked: async () => { calls.push("blocked"); return false; },
+    consentVersion: async () => { calls.push("consent"); return CONSENT_VERSION; },
+    cached: async () => { calls.push("cached"); return null; },
+    takeQuota: async () => { calls.push("quota"); return true; },
+    draft: async () => { calls.push("draft"); return good; },
+    verify: async () => { calls.push("verify"); return pass; },
+    addSpend: async (usd) => { calls.push(`spend:${usd.toFixed(2)}`); },
+    record: async () => { calls.push("record"); return "rec1"; },
+    saveDraft: async () => { calls.push("saveDraft"); },
+    sendToTeam: async () => { calls.push("toTeam"); },
+    ...over,
+  };
+  return { d, calls };
+}
+
+test("a checked answer runs every step in order and is labeled", async () => {
+  const { d, calls } = deps();
+  const r = await runAnswer("Walking after meals lowers blood sugar", d);
+  assert.equal(r.http, 200);
+  assert.equal(r.body.status, "ai_answer");
+  assert.equal(r.body.label, AI_ANSWER_LABEL);
+  assert.equal(r.body.id, "rec1");
+  assert.deepEqual(calls, ["enabled", "blocked", "consent", "cached", "quota", "draft", "verify", "spend:0.03", "record", "saveDraft"]);
+  // Never the drafter's private notes.
+  assert.equal("trace" in r.body, false);
+});
+
+test("off means nothing else runs", async () => {
+  const { d, calls } = deps({ enabled: async () => false });
+  const r = await runAnswer("Walking after meals lowers blood sugar", d);
+  assert.equal(r.http, 503);
+  assert.deepEqual(calls, []);
+});
+
+test("signed out, blocked and no consent stop before any AI call", async () => {
+  for (const [over, http] of [[{ userId: null }, 401], [{ isBlocked: async () => true }, 403], [{ consentVersion: async () => 0 }, 403]] as const) {
+    const { d, calls } = deps(over as Partial<AnswerDeps>);
+    const r = await runAnswer("Walking after meals lowers blood sugar", d);
+    assert.equal(r.http, http);
+    assert.equal(calls.includes("draft"), false);
+    assert.equal(calls.includes("quota"), false);
+  }
+  const { d } = deps({ consentVersion: async () => 0 });
+  assert.equal((await runAnswer("x claim", d)).body.error, "consent_needed");
+});
+
+test("dose and emergency questions never reach the AI", async () => {
+  for (const q of ["How many mg of melatonin should I take", "I took an overdose of pills"]) {
+    const { d, calls } = deps();
+    const r = await runAnswer(q, d);
+    assert.notEqual(r.body.status, "ai_answer");
+    assert.equal(calls.includes("draft"), false);
+    assert.equal(calls.includes("quota"), false);
+  }
+});
+
+test("the daily limit stops the AI", async () => {
+  const { d, calls } = deps({ takeQuota: async () => false });
+  const r = await runAnswer("Walking after meals lowers blood sugar", d);
+  assert.equal(r.http, 429);
+  assert.equal(calls.includes("draft"), false);
+});
+
+test("a cached checked answer is reused with no new AI call", async () => {
+  const { d, calls } = deps({ cached: async () => ({ id: "old", result: { ...good, check: { pass: true, reasons: [] } } }) });
+  const r = await runAnswer("Walking after meals lowers blood sugar", d);
+  assert.equal(r.body.id, "old");
+  assert.equal(calls.includes("quota"), false);
+  assert.equal(calls.includes("draft"), false);
+});
+
+test("a failed second check goes to the team and is not shown", async () => {
+  const { d, calls } = deps({ verify: async () => fail });
+  const r = await runAnswer("Walking after meals lowers blood sugar", d);
+  assert.equal(r.body.status, "sent_to_team");
+  assert.ok(calls.includes("saveDraft"));
+  assert.ok(calls.includes("toTeam"));
+});
+
+test("treatment questions are never shown, even when the check passes", async () => {
+  const { d } = deps({ draft: async () => ({ ...good, category: "treatment_or_medication_claim" as Draft["category"] }) });
+  const r = await runAnswer("Walking after meals lowers blood sugar", d);
+  assert.equal(r.body.status, "sent_to_team");
+});
+
+test("a draft that fails the code checks skips the checker and goes to the team", async () => {
+  const { d, calls } = deps({ draft: async () => ({ ...good, status: "no_evidence" }) });
+  const r = await runAnswer("Walking after meals lowers blood sugar", d);
+  assert.equal(r.body.status, "sent_to_team");
+  assert.equal(calls.includes("verify"), false);
+  assert.equal(calls.includes("saveDraft"), false);
+});
+
+test("only answers that passed are reused from the cache", () => {
+  assert.equal(isShowable({ ...good, check: { pass: false, reasons: [] } }), false);
+  assert.equal(isShowable({ ...good, check: { pass: true, reasons: [] } }), true);
+});

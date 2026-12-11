@@ -4,6 +4,7 @@ import { Search, ExternalLink, Lightbulb } from "lucide-react";
 import { searchTopics } from "../lib/search.js";
 import { COLORS, SANS, SERIF, ClaimRow, ScreenTitle, SectionLabel, secondaryButton } from "../ui.jsx";
 import { requestClaim } from "../lib/reports.js";
+import AiAnswer, { useAiAnswersOn } from "../AiAnswer.jsx";
 
 // Shown when we haven't reviewed a claim, so people can check it themselves.
 const CHECK_IT_YOURSELF = [
@@ -36,7 +37,7 @@ function AskTheTeam({ query }) {
   );
 }
 
-function NotReviewedCard({ query, closeOnly }) {
+function NotReviewedCard({ query, closeOnly, aiOn, user, onGoToAccount }) {
   return (
     <div
       style={{
@@ -76,12 +77,14 @@ function NotReviewedCard({ query, closeOnly }) {
         <span className="sr-only">(opens in a new window)</span>
       </a>
       <AskTheTeam query={query} />
+      {aiOn && <AiAnswer query={query} user={user} onGoToAccount={onGoToAccount} />}
     </div>
   );
 }
 
-export default function FactCheckScreen({ topics, onOpenTopic }) {
+export default function FactCheckScreen({ topics, onOpenTopic, user = null, onGoToAccount }) {
   const [query, setQuery] = useState("");
+  const aiOn = useAiAnswersOn();
 
   const { results, closeOnly, searched } = useMemo(() => {
     if (!query.trim()) return { results: topics, closeOnly: false, searched: false };
@@ -135,7 +138,7 @@ export default function FactCheckScreen({ topics, onOpenTopic }) {
         <p role="status" aria-live="polite" className="sr-only">
           {searched ? (nothingFound ? "No reviewed claims match." : `${results.length} claims found.`) : ""}
         </p>
-        {(nothingFound || closeOnly) && <NotReviewedCard query={query} closeOnly={closeOnly} />}
+        {(nothingFound || closeOnly) && <NotReviewedCard query={query} closeOnly={closeOnly} aiOn={aiOn} user={user} onGoToAccount={onGoToAccount} />}
         {searched && results.length > 0 && (
           <SectionLabel>{closeOnly ? "Closest claims we've reviewed" : "Claims we've reviewed"}</SectionLabel>
         )}

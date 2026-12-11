@@ -1,5 +1,5 @@
 // Saving an agent draft for the team, and the optional publish-with-no-person path.
-// Used by api/team-draft.ts and scripts/draft-claims.ts.
+// Used by api/team-draft.ts, api/ai-answer.ts and scripts/draft-claims.ts.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { draftToContent, type Draft } from "./agent.js";
 import type { CheckResult } from "./verify.js";
@@ -20,7 +20,7 @@ export type SavedDraft = {
 /** Saves a finished agent draft as a claim_draft waiting for review. Never marks it published itself. */
 export async function saveAgentDraft(
   admin: SupabaseClient, claimText: string, d: Draft, check: CheckResult,
-  opts: { claimId?: string; createdBy?: string | null } = {},
+  opts: { claimId?: string; createdBy?: string | null; autoPublish?: boolean } = {},
 ): Promise<SavedDraft> {
   let claimId = opts.claimId ?? slugify(claimText);
   if (!opts.claimId) {
@@ -54,7 +54,7 @@ export async function saveAgentDraft(
   const saved: SavedDraft = { draftId: data.id, claimId, checkPassed, published: "no" };
   // Publishing with no person only happens if the team switched it on in review_settings AND
   // recorded a passed accuracy test. The database checks every rule itself; this just asks.
-  if (checkPassed && d.category === "general_health_claim") {
+  if (opts.autoPublish !== false && checkPassed && d.category === "general_health_claim") {
     const { error: pubErr } = await admin.rpc("auto_publish_ai_draft", { p_draft: data.id });
     if (pubErr) saved.publishNote = pubErr.message;
     else saved.published = "yes_without_person";

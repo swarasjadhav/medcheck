@@ -5,6 +5,7 @@ import { callApi } from "../lib/api.js";
 import { supabase } from "../lib/supabase.js";
 import { isNativeApp, SITE_URL } from "../config.js";
 import { EVIDENCE_LEVELS } from "../evidence-levels.js";
+import { hoursCsv } from "../lib/volunteer-form.js";
 import { COLORS, SANS, SERIF, ScreenTitle, primaryButton, secondaryButton } from "../ui.jsx";
 
 const TABS = [
@@ -12,6 +13,7 @@ const TABS = [
   { id: "requests", label: "Requests" },
   { id: "reports", label: "Reports" },
   { id: "research", label: "Research" },
+  { id: "volunteers", label: "Volunteers" },
 ];
 
 const card = { background: COLORS.white, border: `1px solid ${COLORS.border}`, borderRadius: 12, padding: 14, marginBottom: 12, fontFamily: SANS, fontSize: 14, color: COLORS.body };
@@ -72,7 +74,7 @@ function DraftCard({ draft, me, onChanged }) {
   return (
     <article style={card}>
       <div style={small}>
-        {draft.origin === "ai" ? "AI draft" : "Team draft"} · {new Date(draft.created_at).toLocaleDateString()} · {approvals} approval{approvals === 1 ? "" : "s"}
+        {draft.origin === "ai" ? "AI draft" : draft.origin === "volunteer" ? "Volunteer draft (you can approve it; the volunteer can't)" : "Team draft"} · {new Date(draft.created_at).toLocaleDateString()} · {approvals} approval{approvals === 1 ? "" : "s"}
       </div>
       <h3 style={{ fontFamily: SERIF, fontSize: 17, margin: "6px 0" }}>"{c.claim}"</h3>
       <div style={{ fontWeight: 700, color: level?.text || COLORS.dark }}>{level?.label || c.verdict}</div>
@@ -263,6 +265,75 @@ function Research() {
   );
 }
 
+const loadVolunteers = () => supabase.from("volunteers").select("user_id, display_name, school, status, created_at").order("created_at").limit(500);
+
+function Volunteers() {
+  const { rows, error, refresh } = useTable(loadVolunteers);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [hours, setHours] = useState({});
+  const setStatus = async (id, status) => {
+    const { error: e } = await supabase.from("volunteers").update({ status }).eq("user_id", id);
+    if (e) setHours({ error: e.message });
+    refresh();
+  };
+  const loadHours = async (e) => {
+    e?.preventDefault();
+    const { data, error: err } = await supabase.rpc("volunteer_hours", { p_from: from || null, p_to: to || null });
+    setHours(err ? { error: err.message } : { rows: data || [] });
+  };
+  const download = () => {
+    const blob = new Blob([hoursCsv(hours.rows)], { type: "text/csv" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `medcheck-volunteer-hours${from ? `-from-${from}` : ""}${to ? `-to-${to}` : ""}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  if (error) return <Message tone="error">{error}</Message>;
+  if (!rows) return <Message>Loading…</Message>;
+  const input = { padding: 6, borderRadius: 8, border: `1px solid ${COLORS.border}`, marginLeft: 6 };
+  return (
+    <>
+      <p style={small}>
+        Volunteers ask to join at /volunteer. Their claims land in Drafts, and anyone on the team except the
+        volunteer who wrote it can approve one. Each approved and published claim counts as 30 minutes.
+      </p>
+      {!rows.length && <Message>No volunteers yet.</Message>}
+      {rows.map((v) => (
+        <article key={v.user_id} style={card}>
+          <strong>{v.display_name}</strong> <span style={small}>· {v.school} · {v.status} · asked {new Date(v.created_at).toLocaleDateString()}</span>
+          <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+            {v.status !== "active" && <button onClick={() => setStatus(v.user_id, "active")} style={primaryButton}>Approve</button>}
+            {v.status !== "removed" && <button onClick={() => setStatus(v.user_id, "removed")} style={{ ...secondaryButton, color: COLORS.rust }}>Remove</button>}
+          </div>
+        </article>
+      ))}
+      <form onSubmit={loadHours} style={card}>
+        <strong>Hours log</strong>
+        <p style={small}>Counts claims by the day they were submitted. Leave the dates empty for all time.</p>
+        <label style={small}>From<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} style={input} /></label>{" "}
+        <label style={small}>To<input type="date" value={to} onChange={(e) => setTo(e.target.value)} style={input} /></label>
+        <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+          <button type="submit" style={secondaryButton}>Show hours</button>
+          {hours.rows?.length > 0 && <button type="button" onClick={download} style={primaryButton}>Download spreadsheet (CSV)</button>}
+        </div>
+      </form>
+      {hours.error && <Message tone="error">{hours.error}</Message>}
+      {hours.rows && (
+        <table style={{ ...card, borderCollapse: "collapse", width: "100%" }}>
+          <thead><tr>{["Name", "School", "Submitted", "Approved", "Hours"].map((h) => <th key={h} style={{ textAlign: "left", ...small }}>{h}</th>)}</tr></thead>
+          <tbody>
+            {hours.rows.map((r) => (
+              <tr key={r.email}><td>{r.display_name}</td><td>{r.school}</td><td>{r.submitted}</td><td>{r.approved}</td><td>{r.hours}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </>
+  );
+}
+
 export default function ReviewScreen({ user, onPublished }) {
   const [tab, setTab] = useState("drafts");
   const [isTeam, setIsTeam] = useState(null);
@@ -299,6 +370,7 @@ export default function ReviewScreen({ user, onPublished }) {
           {tab === "requests" && <Requests />}
           {tab === "reports" && <Reports />}
           {tab === "research" && <Research />}
+          {tab === "volunteers" && <Volunteers />}
         </div>
       </>
     );

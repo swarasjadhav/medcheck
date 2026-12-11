@@ -98,11 +98,13 @@ src/
   main.jsx, index.css   Entry point and base styles
 api/delete-account.js   Server function that deletes an account (needs the Supabase secret key)
 api/_lib/               PubMed search, safety gate, rating rubric, AI drafter and AI checker
-api/ai-preview.ts       AI draft for one claim (off unless AI_PREVIEW_ENABLED=true)
+api/ai-answer.ts        AI answer for a search with no reviewed claim (off unless switched on, see docs/ai-setup.md)
+api/ai-consent.ts       Records that someone agreed to send their search to the AI
+api/check-sources.ts    Volunteers and team: checks PubMed IDs and returns title, journal and year
 api/team-draft.ts       Team only: draft and double-check a claim with AI
 api/team-search.ts      Team only: search PubMed
 supabase/schema.sql     Database table and security rules, run once in Supabase
-supabase/migrations/    Claims, review, AI and translation tables (see docs/ai-setup.md)
+supabase/migrations/    Claims, review, AI, translation and volunteer tables (see docs/ai-setup.md)
 supabase/tests/         Access-rule tests you can run on a local Postgres
 scripts/                Link-preview pages, copying claims to Supabase, drafting new claims, the AI accuracy test
 data/claim-ideas.txt    Claims to draft next (no ratings; the AI and PubMed fill those in)

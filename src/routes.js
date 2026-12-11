@@ -9,6 +9,7 @@
 //   /how-we-rate       How we rate evidence
 //   /claim/<id>        The evidence page for one claim, e.g. /claim/vitamin-c-colds
 //   /review            Team review screen (web only, team members only)
+//   /volunteer         Volunteers submit claims for review
 import { publicOrigin } from "./config.js";
 
 const SCREEN_PATHS = {
@@ -19,6 +20,7 @@ const SCREEN_PATHS = {
   account: "/account",
   howWeRate: "/how-we-rate",
   review: "/review",
+  volunteer: "/volunteer",
 };
 
 export function pathFor(screen, claimId) {

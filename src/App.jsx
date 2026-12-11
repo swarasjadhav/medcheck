@@ -9,6 +9,7 @@ import { useSavedClaims } from "./lib/useSavedClaims.js";
 import { COLORS, SANS, SERIF, Logo } from "./ui.jsx";
 import FeedScreen from "./screens/FeedScreen.jsx";
 import FactCheckScreen from "./screens/FactCheckScreen.jsx";
+import VolunteerScreen from "./screens/VolunteerScreen.jsx";
 import ClaimScreen from "./screens/ClaimScreen.jsx";
 import QuizScreen from "./screens/QuizScreen.jsx";
 import SavedScreen from "./screens/SavedScreen.jsx";
@@ -173,7 +174,7 @@ export default function App() {
         {screen === "feed" && (
           <FeedScreen topics={TOPICS} onOpenTopic={openTopic} isSaved={saves.isSaved} onToggleSave={saves.toggle} />
         )}
-        {screen === "check" && <FactCheckScreen topics={TOPICS} onOpenTopic={openTopic} />}
+        {screen === "check" && <FactCheckScreen topics={TOPICS} onOpenTopic={openTopic} user={auth.user} onGoToAccount={() => go("account")} />}
         {screen === "quiz" && <QuizScreen topics={TOPICS} onOpenTopic={openTopic} />}
         {screen === "saved" && (
           <SavedScreen
@@ -187,8 +188,9 @@ export default function App() {
           />
         )}
         {screen === "account" && (
-          <AccountScreen auth={auth} savedCount={saves.savedIds.length} onOpenHowWeRate={() => go("howWeRate")} />
+          <AccountScreen auth={auth} savedCount={saves.savedIds.length} onOpenHowWeRate={() => go("howWeRate")} onOpenVolunteer={() => go("volunteer")} />
         )}
+        {screen === "volunteer" && <VolunteerScreen user={auth.user} onGoToAccount={() => go("account")} />}
         {screen === "howWeRate" && <HowWeRateScreen onBack={goBack} />}
         {screen === "review" && <ReviewScreen user={auth.user} onPublished={() => loadClaims().then(({ topics }) => setTopics(topics))} />}
         {screen === "claim" && (

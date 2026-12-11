@@ -40,7 +40,8 @@ The app keeps the built-in 20 as a backup, so it still works offline or if Supab
 | `ANTHROPIC_API_KEY` | console.anthropic.com. The account holder must be 18+, so a parent or teacher owns it. Set a monthly spend limit there. |
 | `SUPABASE_SECRET_KEY` | Supabase → Project Settings → API Keys |
 | `AI_DAILY_BUDGET_USD` | Your choice. Start with 1. |
-| `AI_PREVIEW_ENABLED` | Leave `false` until the accuracy test passes. |
+| `AI_ANSWERS_ENABLED` | Leave `false` until the accuracy test passes. See "AI answers" below. |
+| `AI_DAILY_LIMIT_PER_USER` | AI answers per person per day. Start with 3. |
 
 Add them in Vercel → Project → Settings → Environment Variables, and in your terminal when you run scripts.
 
@@ -48,7 +49,7 @@ Add them in Vercel → Project → Settings → Environment Variables, and in yo
 
 ```bash
 npm install
-npm test          # 28 tests: safety gate, rubric, PubMed parsing, drafter, checker
+npm test          # 43 tests: safety gate, rubric, PubMed, drafter, checker, AI answers, volunteer forms
 npm run typecheck
 npm run build
 ```
@@ -72,3 +73,24 @@ Start with 10. Each claim is drafted, double-checked by the second AI, and saved
 ## 7. Review screen
 
 Open `https://YOUR-SITE/review` signed in as a team member. Tabs: Drafts (Approve, Ask for changes, Publish, Reject), Requests (Draft with AI), Reports, Research (PubMed search).
+
+## AI answers on the Fact Check screen
+
+When a search matches no reviewed claim, a signed-in person can ask the AI. It is off until all three are true:
+1. `AI_ANSWERS_ENABLED=true` in Vercel.
+2. `ANTHROPIC_API_KEY` is set.
+3. In Supabase, `review_settings.ai_auto_publish` is true and `accuracy_test_passed_on` has a date (the same switch as publishing without a person; see docs/ai-double-check.md).
+
+What happens, in order: sign-in check, blocked-account check, a one-time consent screen that names Anthropic's Claude (Apple guideline 5.1.2(i)), the dose and emergency filter, a 30-day cache, the per-person and daily-budget limits, the drafter, the second-AI checker, then the answer is saved as a draft in Review. Only answers that pass every check and are about a general health claim are shown, always labeled "AI answer, checked by a second AI, not by a person", with their PubMed sources and a Report button. Treatment and medicine questions, and anything that fails a check, go to the team's Requests instead. A search can never publish a claim.
+
+Sources come from PubMed only, because every study there has a stable ID the code can check against the real record. Other sites can't be checked that way yet.
+
+## Volunteers (for example HOSA)
+
+1. A student signs in and opens Account, then "Volunteer: research claims" (or /volunteer), and asks to join with their name and school.
+2. A team member approves them in Review, then Volunteers.
+3. The volunteer submits a claim: the claim, a rating (the rubric is shown), a one-line answer, a summary, limits, what would change it, and sources (PubMed IDs are checked against PubMed; other links are allowed).
+4. It lands in Review, then Drafts, marked "Volunteer draft". The volunteer can't edit, approve or publish it. The database blocks that.
+5. Each approved and published claim counts as 30 minutes. Review, then Volunteers, then Hours log shows the totals and downloads a spreadsheet for HOSA.
+
+Open question for the team and HOSA advisor: whether students under 18 need a parent's permission to volunteer, and whether the school needs anything else before you share hours. The app only collects name, school and the account email.

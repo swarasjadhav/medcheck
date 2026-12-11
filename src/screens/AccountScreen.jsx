@@ -495,7 +495,7 @@ function SignedIn({ user, savedCount, onAccountDeleted }) {
 // About links (always shown)
 // ---------------------------------------------------------------------------
 
-function AboutLinks({ onOpenHowWeRate }) {
+function AboutLinks({ onOpenHowWeRate, onOpenVolunteer }) {
   const row = {
     display: "flex",
     alignItems: "center",
@@ -523,6 +523,11 @@ function AboutLinks({ onOpenHowWeRate }) {
       <button onClick={onOpenHowWeRate} style={row}>
         How we rate evidence <ChevronRight size={16} color={COLORS.muted} aria-hidden="true" />
       </button>
+      {onOpenVolunteer && (
+        <button onClick={onOpenVolunteer} style={row}>
+          Volunteer: research claims <ChevronRight size={16} color={COLORS.muted} aria-hidden="true" />
+        </button>
+      )}
       {WEBSITE_URL &&
         external.map(([path, label]) => (
           <a key={path} href={`${WEBSITE_URL}${path}`} target="_blank" rel="noreferrer" style={row}>
@@ -538,7 +543,7 @@ function AboutLinks({ onOpenHowWeRate }) {
 
 // ---------------------------------------------------------------------------
 
-export default function AccountScreen({ auth, savedCount, onOpenHowWeRate }) {
+export default function AccountScreen({ auth, savedCount, onOpenHowWeRate, onOpenVolunteer }) {
   const [deleted, setDeleted] = useState(false);
   const [passwordChanged, setPasswordChanged] = useState(false);
   const { user, ready, recovering, finishRecovery } = auth;
@@ -586,7 +591,7 @@ export default function AccountScreen({ auth, savedCount, onOpenHowWeRate }) {
         subtitle={accountsEnabled ? "An account keeps your saved claims on all your devices. It's optional." : undefined}
       />
       {body}
-      <AboutLinks onOpenHowWeRate={onOpenHowWeRate} />
+      <AboutLinks onOpenHowWeRate={onOpenHowWeRate} onOpenVolunteer={onOpenVolunteer} />
     </div>
   );
 }

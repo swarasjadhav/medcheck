@@ -7,7 +7,7 @@ PSQL=${PSQL:-psql}
 DB=medcheck_rls_test
 $PSQL -q -c "drop database if exists $DB" -c "create database $DB"
 for f in tests/supabase-shim.sql schema.sql migrations/0002_claims.sql migrations/0003_review.sql \
-         migrations/0004_ai.sql migrations/0005_translations.sql migrations/0006_ai_checked.sql migrations/0007_answers_and_volunteers.sql tests/rls-test.sql; do
+         migrations/0004_ai.sql migrations/0005_translations.sql migrations/0006_ai_checked.sql migrations/0007_answers_and_volunteers.sql migrations/0008_lock_trigger_functions.sql tests/rls-test.sql; do
   echo "== $f"
   $PSQL -q -t -v ON_ERROR_STOP=1 -d $DB -f "$f"
 done

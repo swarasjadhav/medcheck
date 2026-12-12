@@ -15,7 +15,7 @@ const efetch = async (ids: string[]) => RECORDS.filter((r) => ids.includes(r.pmi
 const agree = {
   category: "general_health_claim",
   studies: SUPPORTING_NOTES,
-  sentences: [0, 1, 2].map((index) => ({ index, verdict: "supported", reason: "ok" })),
+  sentences: [0, 1, 2, 3].map((index) => ({ index, verdict: "supported", reason: "ok" })),
   problems: ["none"],
 };
 

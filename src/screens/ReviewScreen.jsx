@@ -87,9 +87,19 @@ function DraftCard({ draft, me, onChanged }) {
         {c.ai?.cited?.sentences && (
           <ol style={small}>
             {[...c.ai.cited.sentences, ...(c.ai.cited.limitations || [])].map((s, i) => (
-              <li key={i}>{s.text} <em>(PMID {s.pmids.join(", ")})</em></li>
+              <li key={i}>{s.text} <em>({[...(s.pmids || []).map((p) => `PMID ${p}`), ...(s.sites || []).map((w) => `website ${w}`)].join(", ")})</em></li>
             ))}
           </ol>
+        )}
+        {c.ai?.websites?.length > 0 && (
+          <div style={small}>
+            <strong>Website quotes the AI used</strong> (from the search tool, word for word):
+            <ul>
+              {c.ai.websites.map((w) => (
+                <li key={w.id}>{w.id}, {w.site}: {w.quotes.map((q) => `"${q}"`).join(" ")}</li>
+              ))}
+            </ul>
+          </div>
         )}
         <ul>
           {(c.sources || []).map((s) => (

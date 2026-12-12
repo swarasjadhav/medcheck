@@ -24,7 +24,7 @@ function formatDate(isoDate) {
 
 // Who checked this claim, said plainly. AI-written claims are always labeled.
 export function reviewLabel(topic) {
-  if (topic.checkedBy === "ai_checker") return "AI-written, checked by a second AI, not by a person";
+  if (topic.checkedBy === "ai_checker") return "Summarized by AI";
   if (topic.aiAssisted) return "Drafted with AI help, checked by the MedCheck team";
   return "Reviewed by the MedCheck student team";
 }
@@ -153,7 +153,7 @@ export default function ClaimScreen({ topic, onBack, saved, onToggleSave, onOpen
           >
             <Bot size={16} color="#2F5670" style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
             <span style={{ fontFamily: SANS, fontSize: 13, color: "#1F3D52", lineHeight: 1.5 }}>
-              AI-written, checked by a second AI, not by a person. Read the studies below, and report anything that looks wrong.
+              <strong>Summarized by AI</strong> from the sources listed below. A second AI checked every sentence against those sources. No person reviewed it, so tap Report if anything looks wrong.
             </span>
           </div>
         )}

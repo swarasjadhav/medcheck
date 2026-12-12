@@ -3,12 +3,14 @@
 //   - Vercel setting AI_ANSWERS_ENABLED=true (a fast off switch, no app update needed), and
 //   - the database switch for publishing without a person is on, with an accuracy test recorded
 //     (review_settings.ai_auto_publish and accuracy_test_passed_on; see docs/ai-double-check.md).
-// Every answer is checked by a second AI, saved as a draft for the team, and never published
-// by itself. The order of checks is in api/_lib/answer.ts.
+// Every answer is checked by a second AI. One that passes every check, about a general health
+// claim, is published as a claim labeled "Summarized by AI" (the database re-checks every rule in
+// auto_publish_ai_draft). Anything else is held as a draft and not shown. Order: api/_lib/answer.ts.
 import Anthropic from "@anthropic-ai/sdk";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { draftClaim, makeAsk } from "./_lib/agent.js";
-import { isShowable, runAnswer, type StoredAnswer } from "./_lib/answer.js";
+import { makeFindSites } from "./_lib/sites.js";
+import { CACHE_DAYS, runAnswer, type StoredAnswer } from "./_lib/answer.js";
 import { saveAgentDraft } from "./_lib/drafts.js";
 import { adminClient, dailyBudgetUsd, startPost, userFromRequest } from "./_lib/server.js";
 import { verifyDraft } from "./_lib/verify.js";
@@ -40,17 +42,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return data?.version ?? 0;
       },
       cached: async (normalized) => {
-        const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
-        const { data } = await admin.from("ai_drafts").select("id, result")
+        const since = new Date(Date.now() - CACHE_DAYS * 86_400_000).toISOString();
+        const { data } = await admin.from("ai_drafts").select("id, result, created_at")
           .eq("normalized_claim", normalized).gte("created_at", since)
           .order("created_at", { ascending: false }).limit(1).maybeSingle();
-        return data && isShowable(data.result as StoredAnswer) ? { id: data.id, result: data.result as StoredAnswer } : null;
+        return data ? { id: data.id, result: data.result as StoredAnswer, created_at: data.created_at } : null;
       },
       takeQuota: async () => {
         const { data, error } = await admin.rpc("take_ai_quota", { p_user: user!.id, p_user_limit: limit, p_budget_usd: dailyBudgetUsd() });
         return !error && data === true;
       },
-      draft: (claim) => draftClaim(claim, { ask: makeAsk(client) }),
+      draft: (claim) => draftClaim(claim, { ask: makeAsk(client), findSites: makeFindSites(client) }),
       verify: (claim, d) => verifyDraft(claim, d, { client }),
       addSpend: async (usd) => { await admin.rpc("add_ai_spend", { p_cost_usd: usd }); },
       record: async (claim, normalized, stored, cost) => {
@@ -59,8 +61,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           .select("id").single();
         return data?.id ?? null;
       },
-      // Saved for the team's review queue. autoPublish: false, so a search can never publish a claim.
-      saveDraft: async (claim, d, check) => { await saveAgentDraft(admin, claim, d, check, { autoPublish: false }); },
+      // Published only if the database agrees (switch on, accuracy test recorded, general claim,
+      // checker passed). Otherwise it's held as a draft and not shown.
+      saveDraft: async (claim, d, check) => { await saveAgentDraft(admin, claim, d, check, { autoPublish: true }); },
       sendToTeam: async (claim) => { await admin.from("claim_requests").insert({ user_id: user!.id, claim_text: claim }); },
     });
     return res.status(out.http).json(out.body);

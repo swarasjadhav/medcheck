@@ -44,6 +44,6 @@ export function startPost(req: VercelRequest, res: VercelResponse): boolean {
 }
 
 export const dailyBudgetUsd = () => {
-  const n = Number(process.env.AI_DAILY_BUDGET_USD ?? "1");
-  return Number.isFinite(n) && n >= 0 ? n : 1;
+  const n = Number(process.env.AI_DAILY_BUDGET_USD ?? "0.5");
+  return Number.isFinite(n) && n >= 0 ? n : 0.5;
 };

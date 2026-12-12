@@ -103,6 +103,8 @@ api/ai-consent.ts       Records that someone agreed to send their search to the 
 api/check-sources.ts    Volunteers and team: checks PubMed IDs and returns title, journal and year
 api/team-draft.ts       Team only: draft and double-check a claim with AI
 api/team-search.ts      Team only: search PubMed
+api/cron-draft.ts       The weekly AI job that adds new claims (off unless switched on, see docs/ai-setup.md)
+api/claim-of-the-day.ts The claim for the home screen widget
 supabase/schema.sql     Database table and security rules, run once in Supabase
 supabase/migrations/    Claims, review, AI, translation and volunteer tables (see docs/ai-setup.md)
 supabase/tests/         Access-rule tests you can run on a local Postgres
@@ -145,9 +147,7 @@ Each topic can also have `aliases` (other ways people search for it), `reviewedO
 - Building a verification script that uses the PubMed API and Claude to ask whether a source supports an explanation. We built it but have **not** run it on our final topics, so all of our checking was done by hand.
 - Writing version 2 code (shareable links, accounts, saved claims, search, the new quiz and the website) in pull requests that our team reviewed and tested before merging.
 
-The finished app does not use AI while it runs. It contains no AI calls, only the text we published.
-
-**Coming next (built, switched off):** the code in `api/` adds an AI that drafts new claims from PubMed studies and a second AI that double-checks each draft. It's off until the team turns it on (see `docs/ai-double-check.md`). Update this section before any of it goes live.
+**AI summaries (built, switched off until our accuracy test passes):** the code in `api/` adds an AI that summarizes new claims only from credible sources (PubMed studies, and pages from MedlinePlus, the CDC, NIH, WHO, FDA, Mayo Clinic, Cleveland Clinic, the NHS and Cochrane), and a second AI that checks every sentence against those sources. Claims that pass are published labeled "Summarized by AI", with their sources and a Report button, and pause after two reports. Medicine and dose claims are never published this way. A weekly job adds a few new claims the same way. See `docs/ai-double-check.md`. Update this section when it goes live.
 
 ## Medical disclaimer
 

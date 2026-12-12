@@ -20,7 +20,7 @@ export type SavedDraft = {
 /** Saves a finished agent draft as a claim_draft waiting for review. Never marks it published itself. */
 export async function saveAgentDraft(
   admin: SupabaseClient, claimText: string, d: Draft, check: CheckResult,
-  opts: { claimId?: string; createdBy?: string | null; autoPublish?: boolean } = {},
+  opts: { claimId?: string; createdBy?: string | null; autoPublish?: boolean; startedBy?: string } = {},
 ): Promise<SavedDraft> {
   let claimId = opts.claimId ?? slugify(claimText);
   if (!opts.claimId) {
@@ -48,7 +48,10 @@ export async function saveAgentDraft(
 
   await admin.from("ai_checks").insert({
     draft_id: data.id, claim_text: claimText, passed: check.pass, reasons: check.reasons,
-    checker: { rating: check.checkerRating ?? null, category: check.checkerCategory ?? null, tokens: check.tokens },
+    checker: {
+      rating: check.checkerRating ?? null, category: check.checkerCategory ?? null, tokens: check.tokens,
+      ...(opts.startedBy ? { started_by: opts.startedBy } : {}),
+    },
     est_cost_usd: check.cost_usd,
   });
   const saved: SavedDraft = { draftId: data.id, claimId, checkPassed, published: "no" };

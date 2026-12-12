@@ -6,6 +6,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { draftClaim, makeAsk } from "./_lib/agent.js";
+import { makeFindSites } from "./_lib/sites.js";
 import { saveAgentDraft } from "./_lib/drafts.js";
 import { verifyDraft } from "./_lib/verify.js";
 import { gate } from "./_lib/safety.js";
@@ -33,7 +34,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!allowed) return res.status(429).json({ error: "Today's AI budget is used up. It resets at midnight UTC." });
 
   const client = new Anthropic();
-  const draft = await draftClaim(g.text, { ask: makeAsk(client) });
+  const draft = await draftClaim(g.text, { ask: makeAsk(client), findSites: makeFindSites(client) });
   await admin.rpc("add_ai_spend", { p_cost_usd: draft.cost_usd });
 
   if (draft.status !== "ai_draft") {

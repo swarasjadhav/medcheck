@@ -1,4 +1,5 @@
 // Plain checks for volunteer submissions and the hours file. No network, so tests can run them.
+import { noDashes } from "./no-dashes.js";
 
 export const MINUTES_PER_APPROVED_CLAIM = 30;
 const RATINGS = ["strong", "limited", "unclear", "contradicts"];
@@ -16,15 +17,17 @@ export function claimSlug(claim, random = Math.random) {
 }
 
 const trimmed = (v) => String(v ?? "").trim();
+// Written text loses its em dashes (the team's style); titles and links stay exactly as given.
+const prose = (v) => noDashes(trimmed(v)).trim();
 
 /** Checks a submission and returns { errors, content }. content is what goes in the review queue. */
 export function buildSubmission(form) {
   const errors = {};
-  const claim = trimmed(form.claim);
-  const short = trimmed(form.short);
-  const explanation = trimmed(form.explanation);
-  const limitations = trimmed(form.limitations);
-  const wouldChange = trimmed(form.wouldChange);
+  const claim = prose(form.claim);
+  const short = prose(form.short);
+  const explanation = prose(form.explanation);
+  const limitations = prose(form.limitations);
+  const wouldChange = prose(form.wouldChange);
   if (claim.length < 5 || claim.length > 200) errors.claim = "Write the claim in 5 to 200 characters.";
   if (short.length < 5 || short.length > 160) errors.short = "Write a one-line answer in 5 to 160 characters.";
   if (explanation.length < 40 || explanation.length > 2000) errors.explanation = "Explain what the studies found in 40 to 2,000 characters.";

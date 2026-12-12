@@ -2,15 +2,24 @@
 // design, so it lives here, separate from the database and the AI, where tests can drive it.
 //
 // Order: switch -> sign-in -> blocked -> consent -> safety gate -> cache -> daily limits ->
-// drafter -> second-AI checker -> save as a draft for the team. Only an answer that passed every
-// code check AND the checker is shown, always labeled. Everything else goes to the team.
+// drafter -> second-AI checker -> save (published as a claim only if the database allows it).
+// Only an answer that passed every code check AND the checker is shown, labeled "Summarized by AI".
+// Treatment and medicine questions go to Requests, where the weekly job may pick general ones up.
 import type { Draft } from "./agent.js";
+import { MEDLINEPLUS_CREDIT } from "./medlineplus.js";
 import { NLM_CREDIT } from "./pubmed.js";
 import { gate, normalizeClaim } from "./safety.js";
+import { noDashes } from "./text.js";
 import type { CheckResult } from "./verify.js";
 
-export const AI_ANSWER_LABEL = "AI answer, checked by a second AI, not by a person";
-export const CONSENT_VERSION = 1;
+// The team's wording: the AI only summarizes the sources it shows; it doesn't make anything up.
+export const AI_ANSWER_LABEL = "Summarized by AI";
+// 2: the AI also searches trusted health websites, so everyone is asked again.
+export const CONSENT_VERSION = 2;
+// Never pay twice for the same question: a checked answer is reused for 180 days, and a question
+// the AI couldn't answer isn't retried for 30 days (the team has it on their list by then).
+export const CACHE_DAYS = 180;
+export const RETRY_FAILED_AFTER_DAYS = 30;
 export const TO_TEAM =
   "The AI couldn't give a checked answer for this one, so we've sent it to the MedCheck team to research.";
 
@@ -19,14 +28,15 @@ export type AnswerDeps = {
   userId: string | null;
   isBlocked: () => Promise<boolean>;
   consentVersion: () => Promise<number>;
-  cached: (normalized: string) => Promise<{ id: string; result: StoredAnswer } | null>;
+  /** The newest earlier AI answer for the same words (up to CACHE_DAYS old), shown or not. */
+  cached: (normalized: string) => Promise<{ id: string; result: StoredAnswer; created_at: string } | null>;
   takeQuota: () => Promise<boolean>;
   draft: (claim: string) => Promise<Draft>;
   verify: (claim: string, d: Draft) => Promise<CheckResult>;
   addSpend: (usd: number) => Promise<void>;
   /** Keeps a private record (ai_drafts). Returns its id, used for reports. */
   record: (claim: string, normalized: string, stored: StoredAnswer, cost: number) => Promise<string | null>;
-  /** Saves the answer as a draft claim in the team's review queue. Never publishes. */
+  /** Saves the answer as a draft claim; the database publishes it only if every rule holds. */
   saveDraft: (claim: string, d: Draft, check: CheckResult) => Promise<void>;
   sendToTeam: (claim: string) => Promise<void>;
 };
@@ -49,7 +59,10 @@ export async function runAnswer(rawClaim: unknown, deps: AnswerDeps): Promise<An
 
   const normalized = normalizeClaim(g.text);
   const hit = await deps.cached(normalized);
-  if (hit) return { http: 200, body: publicView(hit.id, hit.result) };
+  if (hit && isShowable(hit.result)) return { http: 200, body: publicView(hit.id, hit.result) };
+  if (hit && Date.now() - Date.parse(hit.created_at) < RETRY_FAILED_AFTER_DAYS * 86_400_000) {
+    return { http: 200, body: { status: "sent_to_team", message: TO_TEAM } };
+  }
 
   if (!(await deps.takeQuota())) return err(429, "You've reached today's limit for AI answers. Try again tomorrow.");
 
@@ -77,8 +90,11 @@ export async function runAnswer(rawClaim: unknown, deps: AnswerDeps): Promise<An
 /** What the app gets: our own summary with study links. Never the abstracts. */
 export function publicView(id: string | null, d: StoredAnswer) {
   return {
-    id, status: "ai_answer", label: AI_ANSWER_LABEL, credit: NLM_CREDIT,
-    rating: d.rating, short: d.short, sentences: d.sentences, limitations: d.limitations,
+    id, status: "ai_answer", label: AI_ANSWER_LABEL,
+    credit: [NLM_CREDIT, ...((d.sources ?? []).some((s) => s.url?.startsWith("https://medlineplus.gov/")) ? [MEDLINEPLUS_CREDIT] : [])].join(". "),
+    rating: d.rating, short: noDashes(d.short),
+    sentences: d.sentences?.map((l) => ({ ...l, text: noDashes(l.text) })),
+    limitations: d.limitations?.map((l) => ({ ...l, text: noDashes(l.text) })),
     would_change: d.would_change, sources: d.sources,
   };
 }

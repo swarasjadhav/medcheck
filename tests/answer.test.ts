@@ -85,7 +85,7 @@ test("the daily limit stops the AI", async () => {
 });
 
 test("a cached checked answer is reused with no new AI call", async () => {
-  const { d, calls } = deps({ cached: async () => ({ id: "old", result: { ...good, check: { pass: true, reasons: [] } } }) });
+  const { d, calls } = deps({ cached: async () => ({ id: "old", result: { ...good, check: { pass: true, reasons: [] } }, created_at: new Date(Date.now() - 100 * 86_400_000).toISOString() }) });
   const r = await runAnswer("Walking after meals lowers blood sugar", d);
   assert.equal(r.body.id, "old");
   assert.equal(calls.includes("quota"), false);
@@ -117,4 +117,25 @@ test("a draft that fails the code checks skips the checker and goes to the team"
 test("only answers that passed are reused from the cache", () => {
   assert.equal(isShowable({ ...good, check: { pass: false, reasons: [] } }), false);
   assert.equal(isShowable({ ...good, check: { pass: true, reasons: [] } }), true);
+});
+
+test("a question the AI couldn't answer recently isn't paid for again", async () => {
+  const failed = { ...good, check: { pass: false, reasons: ["no"] } };
+  const recent = deps({ cached: async () => ({ id: "old", result: failed, created_at: new Date(Date.now() - 5 * 86_400_000).toISOString() }) });
+  const r = await runAnswer("Walking after meals lowers blood sugar", recent.d);
+  assert.equal(r.body.status, "sent_to_team");
+  assert.equal(recent.calls.includes("quota"), false);
+  assert.equal(recent.calls.includes("draft"), false);
+  // After 30 days the AI may try again (the team may have added sources by then).
+  const old = deps({ cached: async () => ({ id: "old", result: failed, created_at: new Date(Date.now() - 40 * 86_400_000).toISOString() }) });
+  await runAnswer("Walking after meals lowers blood sugar", old.d);
+  assert.ok(old.calls.includes("draft"));
+});
+
+test("the answer credits MedlinePlus when it uses a MedlinePlus page", async () => {
+  const withSite = { ...good, sources: [...good.sources!, { pmid: null, site_id: "S1", title: "Vitamin C", journal: "MedlinePlus", year: null, url: "https://medlineplus.gov/vitaminc.html", study_type: "Health website" }] };
+  const { d } = deps({ draft: async () => withSite });
+  const r = await runAnswer("Walking after meals lowers blood sugar", d);
+  assert.match(String(r.body.credit), /MedlinePlus\.gov/);
+  assert.equal("sites" in r.body, false); // the drafter's quotes stay private
 });

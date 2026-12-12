@@ -1,6 +1,7 @@
 // "Ask the AI": for a search that matches no claim the team has reviewed.
 // Shown only when AI answers are switched on (see docs/ai-double-check.md). Every answer is
-// labeled as AI, checked by a second AI and not by a person, shows its PubMed sources, and can
+// labeled "Summarized by AI", checked by a second AI and not by a person, shows its sources (PubMed studies
+// and pages from trusted health websites), and can
 // be reported. Nothing is sent to the AI until the person agrees (Apple guideline 5.1.2(i)).
 import React, { useEffect, useState } from "react";
 import { Bot, ExternalLink } from "lucide-react";
@@ -12,8 +13,10 @@ import { COLORS, SANS, SERIF, EvidenceMeter, primaryButton, secondaryButton } fr
 export const CONSENT_TEXT =
   "To answer, MedCheck sends the words you typed to Anthropic's Claude, an AI service. " +
   "It doesn't send your name or email. The AI searches PubMed, the U.S. National Library of Medicine's " +
-  "database of studies, and a second AI checks the answer against those studies. A person on the " +
-  "MedCheck team reviews it later, not before you see it. AI can be wrong, so this isn't medical advice.";
+  "database of studies, and trusted health websites such as MedlinePlus, the CDC, the NHS and Mayo Clinic " +
+  "(Anthropic runs that web search). The AI only summarizes those sources, and a second AI checks every " +
+  "sentence against them. If it passes, your question (never your name) may be added to MedCheck as a claim " +
+  "labeled \"Summarized by AI\". No person reviews it first. AI can be wrong, so this isn't medical advice.";
 
 /** Asks the database whether AI answers are on. Off if anything goes wrong. */
 export function useAiAnswersOn() {
@@ -96,7 +99,10 @@ export default function AiAnswer({ query, user, onGoToAccount }) {
 function AnswerBody({ out }) {
   if (out.status !== "ai_answer") return <p role="status" style={{ margin: 0 }}>{out.message}</p>;
   const sources = out.sources || [];
-  const cite = (pmids) => pmids.map((p) => sources.findIndex((s) => s.pmid === p) + 1).filter((n) => n > 0);
+  const cite = (line) => [
+    ...(line.pmids || []).map((p) => sources.findIndex((s) => s.pmid === p) + 1),
+    ...(line.sites || []).map((id) => sources.findIndex((s) => s.site_id === id) + 1),
+  ].filter((n) => n > 0);
   return (
     <section aria-label="AI answer" style={{ fontFamily: SANS, color: COLORS.dark }}>
       <p style={{ display: "inline-flex", alignItems: "center", gap: 6, margin: "0 0 10px", padding: "4px 10px", borderRadius: 999, background: "#F1ECE2", fontSize: 12, fontWeight: 700 }}>
@@ -106,7 +112,7 @@ function AnswerBody({ out }) {
       {out.short && <p style={{ fontFamily: SERIF, fontSize: 16, margin: "10px 0" }}>{out.short}</p>}
       <ul style={{ paddingLeft: 20, margin: "0 0 10px" }}>
         {(out.sentences || []).map((s, i) => (
-          <li key={i}>{s.text} <sup>{cite(s.pmids).map((n) => `[${n}]`).join("")}</sup></li>
+          <li key={i}>{s.text} <sup aria-label={`Sources ${cite(s).join(", ")}`}>{cite(s).map((n) => `[${n}]`).join("")}</sup></li>
         ))}
       </ul>
       {out.limitations?.length > 0 && (
@@ -121,7 +127,7 @@ function AnswerBody({ out }) {
       <p style={{ fontWeight: 600, margin: "0 0 4px" }}>Sources</p>
       <ol style={{ paddingLeft: 20, margin: "0 0 6px" }}>
         {sources.map((s) => (
-          <li key={s.pmid}>
+          <li key={s.url}>
             <a href={s.url} target="_blank" rel="noreferrer" style={{ color: COLORS.teal }}>
               {s.title} <ExternalLink size={12} aria-hidden="true" />
               <span className="sr-only">(opens in a new window)</span>

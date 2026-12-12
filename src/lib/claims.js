@@ -1,22 +1,24 @@
 // Loads the claims: from the database first, then the last copy saved on this device,
 // then the 20 claims built into the app. The app works offline and without Supabase.
 import { TOPICS } from "../topics-data.js";
+import { noDashes } from "./no-dashes.js";
 import { supabase } from "./supabase.js";
 
 const CACHE_KEY = "medcheck.claims.v1";
 
 // Database rows use snake_case; the screens use the same shape as topics-data.js.
+// Written text loses any em dash (the team's style), even in claims saved before that rule.
 export function rowToTopic(row) {
   return {
     id: row.id,
-    claim: row.claim,
+    claim: noDashes(row.claim),
     aliases: row.aliases || [],
     verdict: row.verdict,
-    short: row.short,
-    explanation: row.explanation,
-    limitations: row.limitations,
-    wouldChange: row.would_change,
-    caution: row.caution || undefined,
+    short: noDashes(row.short),
+    explanation: noDashes(row.explanation),
+    limitations: noDashes(row.limitations),
+    wouldChange: noDashes(row.would_change),
+    caution: noDashes(row.caution) || undefined,
     reviewedOn: row.reviewed_on || undefined,
     aiAssisted: Boolean(row.ai_assisted),
     checkedBy: row.checked_by || "team",

@@ -29,7 +29,7 @@ export function useAiAnswersOn() {
     let live = true;
     // Asks the server, which checks both switches: AI_ANSWERS_ENABLED for this deployment, and the
     // database switch with a passed accuracy test.
-    getApi("ai-status", {}).then((d) => live && setOn(d.on === true), () => {});
+    getApi("ai-consent", {}).then((d) => live && setOn(d.on === true), () => {});
     return () => { live = false; };
   }, []);
   return on;

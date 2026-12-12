@@ -107,7 +107,7 @@ How many claims a day for free: each claim takes about 5 requests to the draftin
 
 ## AI answers on the Fact Check screen
 
-When a search isn't one of MedCheck's claims, a signed-in person can have the AI search PubMed and the trusted health sites for it (one tap on Fact Check; automatic in the Ask chat). Loosely similar claims are not listed, because they answer a different question. While the AI is off, the app says so, and the screenshot checker and the claim form show a note instead of disappearing. The app asks the server (`/api/ai-status`) whether to show AI features, so they stay hidden on a deployment where `AI_ANSWERS_ENABLED` isn't `true` (for example Production, while only Preview has it). It is off until all three are true:
+When a search isn't one of MedCheck's claims, a signed-in person can have the AI search PubMed and the trusted health sites for it (one tap on Fact Check; automatic in the Ask chat). Loosely similar claims are not listed, because they answer a different question. While the AI is off, the app says so, and the screenshot checker and the claim form show a note instead of disappearing. The app asks the server (`GET /api/ai-consent`) whether to show AI features, so they stay hidden on a deployment where `AI_ANSWERS_ENABLED` isn't `true` (for example Production, while only Preview has it). It is off until all three are true:
 1. `AI_ANSWERS_ENABLED=true` in Vercel.
 2. `GEMINI_API_KEY` is set.
 3. In Supabase, `review_settings.ai_auto_publish` is true and `accuracy_test_passed_on` has a date (the same switch as publishing without a person; see docs/ai-double-check.md).
@@ -149,4 +149,4 @@ All of them use Gemini, need `AI_ANSWERS_ENABLED=true`, and count toward the dai
 
 ## Vercel's limit of 12 functions
 
-Vercel's free Hobby plan allows at most 12 files in the `api` folder (files in `api/_lib` don't count). MedCheck uses all 12, so a new server feature has to join an existing file (like `api/team-tools.ts`, which holds the Add claims and Accuracy test tools) or the deployment fails.
+Vercel's free Hobby plan allows at most 12 functions: the files in the `api` folder, `.ts` and `.js` (files in `api/_lib` don't count). MedCheck uses all 12, so a new server feature has to join an existing file (like `api/team-tools.ts`, which holds the Add claims and Accuracy test tools) or the deployment fails.

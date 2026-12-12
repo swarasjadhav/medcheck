@@ -5,6 +5,7 @@ import { ChevronRight, LogOut, Trash2, ExternalLink, KeyRound, ClipboardCheck } 
 import { supabase, accountsEnabled } from "../lib/supabase.js";
 import { WEBSITE_URL, publicOrigin, isNativeApp } from "../config.js";
 import { getTextSize, setTextSize, TEXT_SIZES } from "../lib/text-size.js";
+import { canSpeak, getVoiceChoice, loadVoices, pickVoice, rankVoices, setVoiceChoice, speak, stopSpeaking } from "../lib/speech.js";
 import { COLORS, SANS, SERIF, Disclaimer, ScreenTitle, SectionLabel, primaryButton, secondaryButton } from "../ui.jsx";
 
 const MIN_PASSWORD = 8;
@@ -596,6 +597,42 @@ function TextSizePicker() {
   );
 }
 
+// The voice for Listen. Only the voices on this device or browser; all free, nothing leaves the device.
+function VoicePicker() {
+  const [voices, setVoices] = useState([]);
+  const [choice, setChoice] = useState(getVoiceChoice);
+  const [note, setNote] = useState("");
+  useEffect(() => {
+    if (!canSpeak()) return undefined;
+    let live = true;
+    const load = () => loadVoices().then((v) => { if (live) setVoices(rankVoices(v, "en-US").slice(0, 15)); });
+    load();
+    window.speechSynthesis.addEventListener?.("voiceschanged", load);
+    return () => { live = false; window.speechSynthesis.removeEventListener?.("voiceschanged", load); stopSpeaking(); };
+  }, []);
+  if (!canSpeak() || voices.length === 0) return null;
+  const auto = pickVoice(voices, "en-US");
+  const pick = (name) => { setChoice(name); setVoiceChoice(name); setNote(""); };
+  const tryIt = () => {
+    setNote("");
+    speak("This is how MedCheck will read claims to you.", { voiceName: choice, onError: setNote });
+  };
+  return (
+    <div style={{ ...card, marginTop: 16 }}>
+      <label htmlFor="voice-choice" style={{ ...labelStyle, fontSize: 14, fontWeight: 700 }}>Voice for Listen</label>
+      <select id="voice-choice" value={choice} onChange={(e) => pick(e.target.value)} style={{ ...inputStyle, marginBottom: 10 }}>
+        <option value="">Automatic{auto ? ` (${auto.name})` : ""}</option>
+        {voices.map((v) => <option key={v.name} value={v.name}>{v.name}{v.localService ? "" : " (needs internet)"}</option>)}
+      </select>
+      <button onClick={tryIt} style={{ ...secondaryButton, width: "100%" }}>Try this voice</button>
+      <Message kind="error">{note}</Message>
+      <p style={{ fontFamily: SANS, fontSize: 12.5, color: COLORS.muted, margin: "8px 0 0" }}>
+        These are the voices built into this device or browser. On a Mac or iPhone, nicer voices can be added for free in Settings, under Accessibility, then Spoken Content, then Voices.
+      </p>
+    </div>
+  );
+}
+
 export default function AccountScreen({ auth, savedCount, onOpenHowWeRate, onOpenVolunteer, onOpenReview }) {
   const [deleted, setDeleted] = useState(false);
   const [passwordChanged, setPasswordChanged] = useState(false);
@@ -645,6 +682,7 @@ export default function AccountScreen({ auth, savedCount, onOpenHowWeRate, onOpe
       />
       {body}
       <TextSizePicker />
+      <VoicePicker />
       <AboutLinks onOpenHowWeRate={onOpenHowWeRate} onOpenVolunteer={onOpenVolunteer} />
     </div>
   );

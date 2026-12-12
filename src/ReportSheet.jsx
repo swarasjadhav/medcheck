@@ -50,7 +50,7 @@ export default function ReportButton({ claimId = null, aiDraftId = null }) {
           <fieldset style={{ border: "none", padding: 0, margin: "0 0 10px" }}>
             <legend style={{ fontSize: 13, color: COLORS.muted, marginBottom: 6 }}>What's the problem?</legend>
             {REPORT_REASONS.map((r) => (
-              <label key={r.id} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, padding: "4px 0" }}>
+              <label key={r.id} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, padding: "4px 0", minHeight: 44 }}>
                 <input type="radio" name="reason" value={r.id} checked={reason === r.id} onChange={() => setReason(r.id)} />
                 {r.label}
               </label>

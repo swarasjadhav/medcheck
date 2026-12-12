@@ -4,6 +4,8 @@ import React, { useEffect, useState } from "react";
 import { Home, FileSearch, HelpCircle, Bookmark, User } from "lucide-react";
 import { cachedClaims, loadClaims } from "./lib/claims.js";
 import { pathFor, parsePath } from "./routes.js";
+import { parseAppLink } from "./lib/deep-link.js";
+import { isNativeApp } from "./config.js";
 import { useAuth } from "./lib/useAuth.js";
 import { useSavedClaims } from "./lib/useSavedClaims.js";
 import { COLORS, SANS, SERIF, Logo } from "./ui.jsx";
@@ -71,6 +73,11 @@ export default function App() {
   // like /claim/vitamin-c-colds opens straight to that claim.
   const [route, setRoute] = useState(() => parsePath(window.location.pathname));
   const [returnScreen, setReturnScreen] = useState("feed");
+  // A search started from outside the screen: /check?q=... on the web, or the widget's search.
+  const [search, setSearch] = useState(() => ({
+    query: parsePath(window.location.pathname).screen === "check" ? (new URLSearchParams(window.location.search).get("q") || "").slice(0, 200) : "",
+    n: 0,
+  }));
 
   // Claims: start with the copy on this device (or the built-in 20), then load the latest.
   const [TOPICS, setTopics] = useState(cachedClaims);
@@ -117,6 +124,24 @@ export default function App() {
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
 
+  // The phone apps: a tap on the home screen widget opens medcheck://check?q=... or medcheck://claim/<id>.
+  useEffect(() => {
+    if (!isNativeApp()) return undefined;
+    let remove = () => {};
+    const open = (link) => {
+      const to = parseAppLink(link);
+      if (!to) return;
+      if (to.screen === "check") setSearch((s) => ({ query: to.query, n: s.n + 1 }));
+      go(to.screen, to.claimId);
+    };
+    import("@capacitor/app").then(({ App: CapApp }) => {
+      CapApp.getLaunchUrl().then((r) => r?.url && open(r.url)).catch(() => {});
+      CapApp.addListener("appUrlOpen", ({ url }) => open(url)).then((h) => { remove = () => h.remove(); });
+    }).catch(() => {});
+    return () => remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // A password-reset email link opens the Account screen to choose a new password.
   useEffect(() => {
     if (auth.recovering && screen !== "account") go("account");
@@ -157,8 +182,8 @@ export default function App() {
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            width: 34,
-            height: 34,
+            width: 44, // 44 points: Apple's smallest comfortable tap target
+            height: 44,
             borderRadius: 999,
             border: `1px solid ${dark ? "rgba(250,248,244,0.35)" : COLORS.border}`,
             background: auth.user ? COLORS.teal : "none",
@@ -174,7 +199,7 @@ export default function App() {
         {screen === "feed" && (
           <FeedScreen topics={TOPICS} onOpenTopic={openTopic} isSaved={saves.isSaved} onToggleSave={saves.toggle} />
         )}
-        {screen === "check" && <FactCheckScreen topics={TOPICS} onOpenTopic={openTopic} user={auth.user} onGoToAccount={() => go("account")} />}
+        {screen === "check" && <FactCheckScreen key={search.n} initialQuery={search.query} topics={TOPICS} onOpenTopic={openTopic} user={auth.user} onGoToAccount={() => go("account")} />}
         {screen === "quiz" && <QuizScreen topics={TOPICS} onOpenTopic={openTopic} />}
         {screen === "saved" && (
           <SavedScreen

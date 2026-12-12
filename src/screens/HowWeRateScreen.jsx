@@ -41,6 +41,8 @@ export default function HowWeRateScreen({ onBack }) {
             fontFamily: SANS,
             fontSize: 14,
             padding: 6,
+            minHeight: 44,
+            minWidth: 44,
           }}
         >
           <ChevronLeft size={18} aria-hidden="true" />

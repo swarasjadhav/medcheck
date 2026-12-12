@@ -26,6 +26,8 @@ We were inspired by how often we saw health claims online that sounded convincin
 - **Saved claims:** tap Save on any claim. Saves stay on the device, or sync to an optional account.
 - **Account (optional):** email and password sign-in, password reset, and in-app account deletion.
 - **How we rate evidence:** a page explaining the four ratings and how claims are reviewed.
+- **Text size:** a setting on the Account screen for larger text, plus stronger color contrast and bigger tap targets.
+- **Home screen widget:** the claim of the day and a Search button, for iPhone and Android (built, not yet tested on a phone; see `docs/widget.md`).
 - **Works offline** on the website, and is built to be wrapped as iPhone and Android apps with Capacitor.
 - **Safety caution:** topics with a possible safety concern, such as mouth taping, show a warning.
 - **Education only:** every evidence page says MedCheck is not medical advice.
@@ -80,7 +82,7 @@ npm run app:android   # open Android Studio (any computer)
 npm run app:ios       # open Xcode (Mac with Xcode 26 or newer)
 ```
 
-Run `npm run app:sync` after every change, before building a new release. If you change the icon or splash screens in `assets/`, run `npm run app:icons` first. Signing, testing and store upload are in our build and launch guide. Signing keys (`.jks`) must never be committed.
+Run `npm run app:sync` after every change, before building a new release. The home screen widget needs one extra setup step in Xcode: see `docs/widget.md`. If you change the icon or splash screens in `assets/`, run `npm run app:icons` first. Signing, testing and store upload are in our build and launch guide. Signing keys (`.jks`) must never be committed.
 
 ## How the code is organized
 

@@ -82,8 +82,8 @@ function NotReviewedCard({ query, closeOnly, aiOn, user, onGoToAccount }) {
   );
 }
 
-export default function FactCheckScreen({ topics, onOpenTopic, user = null, onGoToAccount }) {
-  const [query, setQuery] = useState("");
+export default function FactCheckScreen({ topics, onOpenTopic, user = null, onGoToAccount, initialQuery = "" }) {
+  const [query, setQuery] = useState(initialQuery);
   const aiOn = useAiAnswersOn();
 
   const { results, closeOnly, searched } = useMemo(() => {

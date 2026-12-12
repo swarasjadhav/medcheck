@@ -57,7 +57,7 @@ Add them in Vercel → Project → Settings → Environment Variables, and in yo
 
 ```bash
 npm install
-npm test          # 68 tests: safety gate, rubric, PubMed, trusted websites, drafter, checker, AI answers, weekly job, volunteer forms
+npm test          # 75 tests: safety gate, rubric, PubMed, trusted websites, drafter, checker, AI answers, weekly job, volunteer forms, widget, no em dashes
 npm run typecheck
 npm run build
 ```

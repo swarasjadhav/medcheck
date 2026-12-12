@@ -53,7 +53,7 @@ function ListenButton({ topic }) {
     <button
       onClick={toggle}
       aria-pressed={speaking}
-      style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "none", border: `1px solid ${COLORS.border}`, borderRadius: 999, padding: "6px 12px", cursor: "pointer", fontFamily: SANS, fontSize: 13, color: COLORS.dark, marginBottom: 16 }}
+      style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "none", border: `1px solid ${COLORS.border}`, borderRadius: 999, padding: "6px 14px", minHeight: 44, cursor: "pointer", fontFamily: SANS, fontSize: 13, color: COLORS.dark, marginBottom: 16 }}
     >
       {speaking ? <Square size={14} aria-hidden="true" /> : <Volume2 size={14} aria-hidden="true" />}
       {speaking ? "Stop reading" : "Listen"}
@@ -120,6 +120,8 @@ export default function ClaimScreen({ topic, onBack, saved, onToggleSave, onOpen
             fontFamily: SANS,
             fontSize: 14,
             padding: 6,
+            minHeight: 44,
+            minWidth: 44,
           }}
         >
           <ChevronLeft size={18} aria-hidden="true" />
@@ -174,8 +176,9 @@ export default function ClaimScreen({ topic, onBack, saved, onToggleSave, onOpen
               display: "inline-flex",
               alignItems: "center",
               gap: 2,
-              marginTop: 10,
+              marginTop: 4,
               padding: 0,
+              minHeight: 44,
               background: "none",
               border: "none",
               cursor: "pointer",

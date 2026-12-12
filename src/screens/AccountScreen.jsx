@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { ChevronRight, LogOut, Trash2, ExternalLink, KeyRound } from "lucide-react";
 import { supabase, accountsEnabled } from "../lib/supabase.js";
 import { WEBSITE_URL, publicOrigin } from "../config.js";
+import { getTextSize, setTextSize, TEXT_SIZES } from "../lib/text-size.js";
 import { COLORS, SANS, SERIF, Disclaimer, ScreenTitle, SectionLabel, primaryButton, secondaryButton } from "../ui.jsx";
 
 const MIN_PASSWORD = 8;
@@ -265,6 +266,7 @@ const linkButton = {
   background: "none",
   border: "none",
   padding: 6,
+  minHeight: 44,
   cursor: "pointer",
   fontFamily: SANS,
   fontSize: 13.5,
@@ -543,6 +545,35 @@ function AboutLinks({ onOpenHowWeRate, onOpenVolunteer }) {
 
 // ---------------------------------------------------------------------------
 
+function TextSizePicker() {
+  const [size, setSize] = useState(getTextSize);
+  return (
+    <fieldset style={{ ...card, marginTop: 16, border: `1px solid ${COLORS.border}` }}>
+      <legend style={{ fontFamily: SANS, fontSize: 14, fontWeight: 700, color: COLORS.dark, padding: "0 4px" }}>Text size</legend>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        {TEXT_SIZES.map((s) => (
+          <label
+            key={s.id}
+            style={{
+              display: "inline-flex", alignItems: "center", gap: 8, minHeight: 44, padding: "0 14px",
+              borderRadius: 10, cursor: "pointer", fontFamily: SANS, fontSize: 14 * s.scale, color: COLORS.dark,
+              border: `1.5px solid ${size === s.id ? COLORS.teal : COLORS.border}`,
+              background: size === s.id ? "#256B5E14" : COLORS.white,
+            }}
+          >
+            <input
+              type="radio" name="text-size" value={s.id} checked={size === s.id}
+              onChange={() => { setTextSize(s.id); setSize(s.id); }}
+              style={{ width: 18, height: 18, accentColor: COLORS.teal, margin: 0 }}
+            />
+            {s.label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
 export default function AccountScreen({ auth, savedCount, onOpenHowWeRate, onOpenVolunteer }) {
   const [deleted, setDeleted] = useState(false);
   const [passwordChanged, setPasswordChanged] = useState(false);
@@ -591,6 +622,7 @@ export default function AccountScreen({ auth, savedCount, onOpenHowWeRate, onOpe
         subtitle={accountsEnabled ? "An account keeps your saved claims on all your devices. It's optional." : undefined}
       />
       {body}
+      <TextSizePicker />
       <AboutLinks onOpenHowWeRate={onOpenHowWeRate} onOpenVolunteer={onOpenVolunteer} />
     </div>
   );

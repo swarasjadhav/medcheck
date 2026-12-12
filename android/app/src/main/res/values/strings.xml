@@ -4,4 +4,11 @@
     <string name="title_activity_main">MedCheck</string>
     <string name="package_name">io.github.swarasjadhav.medcheck</string>
     <string name="custom_url_scheme">io.github.swarasjadhav.medcheck</string>
+    <string name="widget_name">MedCheck claim of the day</string>
+    <string name="widget_description">A health claim and how strong its evidence is, new every day, plus a search button.</string>
+    <string name="widget_heading">Claim of the day</string>
+    <string name="widget_search">Search claims</string>
+    <string name="widget_loading">Opening today\'s claim…</string>
+    <!-- The web app's address. The widget reads /api/claim-of-the-day from it. -->
+    <string name="widget_api_url" translatable="false">https://medcheck-steel.vercel.app/api/claim-of-the-day</string>
 </resources>

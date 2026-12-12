@@ -21,7 +21,7 @@ input {
 }
 
 a {
-  color: #2d7d6e;
+  color: #256b5e;
 }
 
 /* ---------- App layout ----------
@@ -49,6 +49,7 @@ a {
 .app-main {
   flex: 1;
   min-height: 0;
+  zoom: var(--text-scale, 1); /* the Text size setting on the Account screen */
   display: flex;
   flex-direction: column;
   outline: none;
@@ -86,7 +87,7 @@ a {
 
 /* A clear outline for keyboard users, on light and dark backgrounds. */
 :focus-visible {
-  outline: 3px solid #2d7d6e;
+  outline: 3px solid #256b5e;
   outline-offset: 2px;
   border-radius: 6px;
 }
@@ -95,7 +96,7 @@ a {
   outline-color: #8fc9bc;
 }
 .search-box:focus-within {
-  outline: 3px solid #2d7d6e;
+  outline: 3px solid #256b5e;
   outline-offset: 2px;
 }
 
@@ -131,7 +132,7 @@ a {
 /* Small uppercase headings inside screens. */
 .section-heading {
   font-family: Inter, sans-serif;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.3px;
   text-transform: uppercase;

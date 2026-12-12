@@ -1,11 +1,12 @@
 // Feed: one claim per screen, swipe up for the next.
 import React from "react";
 import { AlertTriangle, ChevronUp, ChevronDown } from "lucide-react";
-import { EVIDENCE_LEVELS } from "../evidence-levels.js";
+import { EVIDENCE_LEVELS, LEVEL_THEMES } from "../evidence-levels.js";
 import { EvidenceMeter, SaveButton, SANS, SERIF } from "../ui.jsx";
 
 function FeedCard({ topic, onOpen, saved, onToggleSave, index, total }) {
   const info = EVIDENCE_LEVELS[topic.verdict];
+  const [top, bottom] = (LEVEL_THEMES[topic.verdict] || LEVEL_THEMES.unclear).dark;
   return (
     <article
       aria-label={`Claim ${index + 1} of ${total}`}
@@ -18,7 +19,7 @@ function FeedCard({ topic, onOpen, saved, onToggleSave, index, total }) {
         justifyContent: "center",
         padding: "32px 24px",
         boxSizing: "border-box",
-        background: "linear-gradient(180deg, #1A2E35 0%, #16262C 100%)",
+        background: `radial-gradient(120% 80% at 100% 0%, rgba(255,255,255,0.07) 0%, rgba(255,255,255,0) 60%), linear-gradient(180deg, ${top} 0%, ${bottom} 100%)`,
         color: "#FAF8F4",
         position: "relative",
         flexShrink: 0,

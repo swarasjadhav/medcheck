@@ -1,5 +1,5 @@
 // Shared setup for the scripts. Keys come from your own terminal environment, never from the repo.
-import Anthropic from "@anthropic-ai/sdk";
+import { makeGen } from "../api/_lib/gemini.js";
 import { createClient } from "@supabase/supabase-js";
 
 export function need(name: string): string {
@@ -16,7 +16,7 @@ export function db() {
   return createClient(url, need("SUPABASE_SECRET_KEY"), { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
-export function claude() {
-  need("ANTHROPIC_API_KEY");
-  return new Anthropic();
+export function gemini() {
+  need("GEMINI_API_KEY");
+  return makeGen();
 }

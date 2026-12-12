@@ -21,3 +21,16 @@ export async function callApi(path, body) {
   if (!res.ok) throw new Error(data.error || `Something went wrong (${res.status}). Please try again.`);
   return data;
 }
+
+// A public GET from MedCheck's own server functions (cached by Vercel, no sign-in needed).
+export async function getApi(path, params) {
+  const res = await fetch(`${publicOrigin()}/api/${path}?${new URLSearchParams(params)}`);
+  let data = {};
+  try {
+    data = await res.json();
+  } catch {
+    // no JSON body
+  }
+  if (!res.ok) throw new Error(data.error || `Something went wrong (${res.status}). Please try again.`);
+  return data;
+}

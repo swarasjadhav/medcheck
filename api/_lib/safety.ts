@@ -35,8 +35,8 @@ export function gate(raw: unknown): Gate {
   return { ok: true, text };
 }
 
-// Questions about a person's own health. Anthropic's Usage Policy treats these as high-risk medical
-// use that needs a qualified person: diagnosing a condition, choosing, starting, stopping or changing
+// Questions about a person's own health. These are high-risk medical uses that need a qualified
+// person: diagnosing a condition, choosing, starting, stopping or changing
 // a treatment or medicine, and reading someone's own symptoms or test results. They never get a
 // public AI answer and never auto-publish; they go to the team's Review list instead.
 // The AI's sorting step catches more of these; this list is the first, free check.

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { Check, X, RotateCcw, ArrowRight } from "lucide-react";
 import { EVIDENCE_LEVELS, LEVEL_ORDER } from "../evidence-levels.js";
 import { COLORS, SANS, SERIF, ClaimRow, SectionLabel, primaryButton, secondaryButton } from "../ui.jsx";
+import DailyMyth from "../DailyMyth.jsx";
 
 const QUESTIONS_PER_ROUND = 6;
 
@@ -125,7 +126,8 @@ export default function QuizScreen({ topics, onOpenTopic }) {
         overflowY: "auto",
       }}
     >
-      <h1 className="sr-only">Quiz: how strong is the evidence?</h1>
+      <h1 className="sr-only">Quiz: today's myth check, and how strong is the evidence?</h1>
+      {index === 0 && answers.length === 0 && <DailyMyth topics={topics} onOpenTopic={onOpenTopic} />}
       <div
         role="progressbar"
         aria-label="Quiz progress"

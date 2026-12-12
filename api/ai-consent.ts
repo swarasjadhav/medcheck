@@ -1,5 +1,5 @@
 // POST /api/ai-consent  { agree: true }
-// Records that a signed-in person agreed to send their search text to Anthropic's Claude
+// Records that a signed-in person agreed to send their questions and screenshots to Google's Gemini
 // (Apple guideline 5.1.2(i)). POST { agree: false } withdraws it.
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { CONSENT_VERSION } from "./_lib/answer.js";

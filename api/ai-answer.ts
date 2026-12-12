@@ -6,9 +6,9 @@
 // Every answer is checked by a second AI. One that passes every check, about a general health
 // claim, is published as a claim labeled "Summarized by AI" (the database re-checks every rule in
 // auto_publish_ai_draft). Anything else is held as a draft and not shown. Order: api/_lib/answer.ts.
-import Anthropic from "@anthropic-ai/sdk";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { draftClaim, makeAsk } from "./_lib/agent.js";
+import { makeGen } from "./_lib/gemini.js";
 import { makeFindSites } from "./_lib/sites.js";
 import { CACHE_DAYS, runAnswer, type StoredAnswer } from "./_lib/answer.js";
 import { saveAgentDraft } from "./_lib/drafts.js";
@@ -21,9 +21,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!startPost(req, res)) return;
   if (process.env.AI_ANSWERS_ENABLED !== "true") return res.status(503).json({ error: "AI answers are turned off right now." });
   const admin = adminClient();
-  if (!admin || !process.env.ANTHROPIC_API_KEY) return res.status(503).json({ error: "AI answers aren't set up yet." });
+  if (!admin || !process.env.GEMINI_API_KEY) return res.status(503).json({ error: "AI answers aren't set up yet." });
   const user = await userFromRequest(admin, req);
-  const client = new Anthropic();
+  const gen = makeGen();
   const limit = Math.max(0, Number(process.env.AI_DAILY_LIMIT_PER_USER ?? "3")) || 3;
 
   try {
@@ -52,8 +52,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const { data, error } = await admin.rpc("take_ai_quota", { p_user: user!.id, p_user_limit: limit, p_budget_usd: dailyBudgetUsd() });
         return !error && data === true;
       },
-      draft: (claim) => draftClaim(claim, { ask: makeAsk(client), findSites: makeFindSites(client) }),
-      verify: (claim, d) => verifyDraft(claim, d, { client }),
+      draft: (claim) => draftClaim(claim, { ask: makeAsk(gen), findSites: makeFindSites(gen) }),
+      verify: (claim, d) => verifyDraft(claim, d, { gen }),
       addSpend: async (usd) => { await admin.rpc("add_ai_spend", { p_cost_usd: usd }); },
       record: async (claim, normalized, stored, cost) => {
         const { data } = await admin.from("ai_drafts")

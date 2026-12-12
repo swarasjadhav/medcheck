@@ -15,7 +15,8 @@ import type { CheckResult } from "./verify.js";
 // The team's wording: the AI only summarizes the sources it shows; it doesn't make anything up.
 export const AI_ANSWER_LABEL = "Summarized by AI";
 // 2: the AI also searches trusted health websites, so everyone is asked again.
-export const CONSENT_VERSION = 2;
+// 3: the AI is now Google's Gemini, and screenshots can be sent too, so everyone is asked again.
+export const CONSENT_VERSION = 3;
 // Never pay twice for the same question: a checked answer is reused for 180 days, and a question
 // the AI couldn't answer isn't retried for 30 days (the team has it on their list by then).
 export const CACHE_DAYS = 180;

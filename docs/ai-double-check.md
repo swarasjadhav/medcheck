@@ -9,12 +9,12 @@ those sources, and labels everything it writes **"Summarized by AI"**.
 |---|---|---|
 | PubMed (studies) | NCBI's free E-utilities | Free |
 | MedlinePlus (NIH health topics) | The free MedlinePlus web service | Free |
-| CDC, NIH, WHO, FDA, Mayo Clinic, Cleveland Clinic, NHS, Cochrane | Anthropic's web search, limited to these sites | About 1 cent a search |
+| CDC, NIH, WHO, FDA, Mayo Clinic, Cleveland Clinic, NHS, Cochrane | Optional: Gemini's Google search, limited to these sites. Code opens each page itself and copies the quotes | Free up to Google's daily limit, then $35 per 1,000 searches (paid tier, Dec 12, 2026) |
 
 The list of trusted websites is in one place: `HEALTH_SITES` in `api/_lib/sites.ts`. Add or remove a
 site there. Any page outside the list is thrown away in code, whatever the AI says.
 
-Set `AI_WEB_SEARCH=off` to use only the two free sources.
+The website search is off unless `GEMINI_SITE_SEARCH=on`. Off means the AI uses only the two free sources.
 
 ## How one claim is made
 
@@ -36,10 +36,11 @@ Every check is saved in `ai_checks` with its reasons.
 
 ## Which model checks
 
-The checker is Claude Haiku 5.5 by default, to keep costs low. It's the same model as the first AI,
-just with fresh instructions and fresh copies of the sources, so it's a weaker check than a different,
-stronger model. `AI_CHECKER_MODEL=claude-sonnet-5-5` makes it a stronger, separate check for about
-$0.04 to $0.08 more per claim (an estimate). Rerun the accuracy test after any change.
+Both AIs are Google Gemini models. The first AI (drafter) is Gemini 2.5 Flash-Lite, the cheapest. The
+checker is Gemini 3.5 Flash-Lite, a different and newer model, so the two are less likely to make the
+same mistake. Each gets its own instructions and its own fresh copies of the sources. On Google's free
+tier both cost nothing within its daily limits; on the paid tier a claim costs about 1 cent (an
+estimate). `GEMINI_MODEL` and `GEMINI_CHECKER_MODEL` change them. Rerun the accuracy test after any change.
 
 ## What the check can catch
 
@@ -51,7 +52,7 @@ $0.04 to $0.08 more per claim (an estimate). Rerun the accuracy test after any c
 
 ## What it can't catch
 
-- Both AI calls making the same mistake, which is likelier with the same model.
+- Both AI calls making the same mistake.
 - Good studies or pages the search didn't find. The rating is only as good as the search.
 - Problems inside a study, or a trusted site being out of date.
 - Whether the claim is worded fairly.
@@ -61,8 +62,8 @@ That's why every AI claim carries its label, shows its sources and pauses after 
 ## Never published by the AI
 
 Claims about diagnoses, choosing, starting, stopping or changing a treatment or medicine, doses, or
-reading a person's own symptoms or test results. Anthropic's Usage Policy treats these as high-risk
-medical use that needs a qualified person, so they go to the team's Review list instead. General health
+reading a person's own symptoms or test results. These need a qualified person, so they go to the
+team's Review list instead. General health
 education and wellness myths (sleep, nutrition, exercise and the like) are what the AI may publish, always
 labeled "Summarized by AI". The code (`adviceKind`, the sorting step and the checker) and the database refuse
 the rest. The database only lets general health claims through (`auto_publish_ai_draft` in `supabase/migrations/0006_ai_checked.sql`).
@@ -115,8 +116,9 @@ no person reviewed it.
 
 ## Open questions
 
-- Anthropic's Usage Policy asks for extra care with health content shown to the public. Does a general
-  evidence rating with no person reviewing it fit within it? Worth asking Anthropic before launch.
+- Google's Gemini API terms and its Generative AI Prohibited Use Policy have their own rules for health
+  content. Does a general evidence rating with no person reviewing it fit within them? A parent should
+  read them before launch.
 - Apple and Google may look harder at health content no person checked. In the App Review notes and
   the Google Play listing, say plainly how the checker works and that every AI claim is labeled, shows
   its sources, has a Report button and pauses after 2 reports.

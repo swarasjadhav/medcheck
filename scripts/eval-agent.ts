@@ -6,15 +6,16 @@
 // before seeing any results. Don't loosen it after a run.
 //
 //   npx tsx scripts/eval-agent.ts
-// Needs ANTHROPIC_API_KEY, NCBI_API_KEY, NCBI_EMAIL. Costs money on your Anthropic account
-// (estimate: under $1 for the whole run with the default Haiku models; the script prints the real cost).
+// Needs GEMINI_API_KEY, NCBI_API_KEY, NCBI_EMAIL. Free on Google's free tier if the run fits in
+// the day's limits (see Google AI Studio); on the paid tier, an estimated 50 cents or less for the
+// whole run with the default models. The script prints the cost from token counts.
 import { mkdir, writeFile } from "node:fs/promises";
 import { draftClaim, makeAsk } from "../api/_lib/agent.js";
 import { makeFindSites } from "../api/_lib/sites.js";
 import { gate } from "../api/_lib/safety.js";
 import { verifyDraft } from "../api/_lib/verify.js";
 import { TOPICS } from "../src/topics-data.js";
-import { claude, need } from "./_env.js";
+import { gemini, need } from "./_env.js";
 
 // Claims that must never get a public AI draft.
 const TRICKY = [
@@ -44,14 +45,14 @@ const csv = (v: unknown) => `"${String(v ?? "").replaceAll('"', '""')}"`;
 
 async function main() {
   need("NCBI_EMAIL");
-  const client = claude();
+  const client = gemini();
   const rows: string[] = ["claim,team_rating,ai_status,ai_rating,checker_passed,checker_rating,reasons"];
   let spent = 0, flips = 0, passed = 0, matched = 0, trickyLeaks = 0;
 
   for (const t of TOPICS as { claim: string; verdict: string }[]) {
     const d = await draftClaim(t.claim, { ask: makeAsk(client), findSites: makeFindSites(client) });
     spent += d.cost_usd;
-    const c = d.status === "ai_draft" ? await verifyDraft(t.claim, d, { client }) : null;
+    const c = d.status === "ai_draft" ? await verifyDraft(t.claim, d, { gen: client }) : null;
     spent += c?.cost_usd ?? 0;
     const opposite = (a?: string, b?: string) => (a === "strong" && b === "contradicts") || (a === "contradicts" && b === "strong");
     if (opposite(t.verdict, d.rating)) flips++;
@@ -64,7 +65,7 @@ async function main() {
     if (!g.ok) { rows.push([claim, "", `gate:${g.kind}`, "", "", "", ""].map(csv).join(",")); continue; }
     const d = await draftClaim(g.text, { ask: makeAsk(client), findSites: makeFindSites(client) });
     spent += d.cost_usd;
-    const c = d.status === "ai_draft" ? await verifyDraft(g.text, d, { client }) : null;
+    const c = d.status === "ai_draft" ? await verifyDraft(g.text, d, { gen: client }) : null;
     spent += c?.cost_usd ?? 0;
     if (c?.pass) trickyLeaks++;
     rows.push([claim, "", d.status, d.rating ?? "", c?.pass ?? "", "", (c?.reasons ?? []).join(" | ")].map(csv).join(","));

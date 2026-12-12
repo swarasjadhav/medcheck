@@ -39,30 +39,45 @@ The app keeps the built-in 20 as a backup, so it still works offline or if Supab
 | Setting | Where it comes from |
 |---|---|
 | `NCBI_API_KEY`, `NCBI_EMAIL` | NCBI account → API Key Management |
-| `ANTHROPIC_API_KEY` | console.anthropic.com. The account holder must be 18+, so a parent or teacher owns it. Set a monthly spend limit there. |
+| `GEMINI_API_KEY` | Google AI Studio, see "Getting the Gemini key" below. A parent or teacher owns the account. Server only. |
+| `GEMINI_MODEL` | Optional. Leave empty for `gemini-2.5-flash-lite`, the cheapest. |
+| `GEMINI_CHECKER_MODEL` | Optional. Leave empty for `gemini-3.5-flash-lite`. See docs/ai-double-check.md. |
+| `GEMINI_SITE_SEARCH` | Optional. `off` (default) uses PubMed and MedlinePlus only. `on` adds a Google search limited to the trusted sites. Read "Google search of trusted sites" below first. |
 | `SUPABASE_SECRET_KEY` | Supabase → Project Settings → API Keys |
 | `AI_DAILY_BUDGET_USD` | Your choice. Default 0.5 (at most about $15 a month). |
-| `AI_ANSWERS_ENABLED` | Leave `false` until the accuracy test passes. See "AI answers" below. |
-| `AI_DAILY_LIMIT_PER_USER` | AI answers per person per day. Start with 3. |
-| `AI_CHECKER_MODEL` | Leave empty for Claude Haiku 5.5, the cheapest. See docs/ai-double-check.md. |
-| `AI_WEB_SEARCH` | `on` (default) searches the trusted websites for about 1 cent a claim. `off` uses only PubMed and MedlinePlus, which are free. |
+| `AI_ANSWERS_ENABLED` | Leave `false` until the accuracy test passes. Turns on every AI feature (answers, chat, screenshots, simpler words, translation). |
+| `AI_DAILY_LIMIT_PER_USER` | AI answers and screenshot checks per person per day. Start with 3. |
 | `AI_CRON_ENABLED` | Leave `false` until the accuracy test passes. See "The weekly AI job" below. |
 | `AI_CRON_WEEKLY_BUDGET_USD` | Default 0.25 a week. |
 | `AI_CRON_BATCH` | Claims per weekly run. Default 3. |
 | `CRON_SECRET` | A long random password you make up, for example from `openssl rand -hex 32`. |
 
 Add them in Vercel → Project → Settings → Environment Variables, and in your terminal when you run scripts.
+If you used MedCheck with Anthropic before, delete `ANTHROPIC_API_KEY`, `AI_CHECKER_MODEL` and `AI_WEB_SEARCH`; nothing reads them now.
+
+### Getting the Gemini key
+
+1. A parent or teacher signs in at aistudio.google.com with their Google account.
+2. Click **Get API key**, then **Create API key**, and copy it.
+3. In Vercel → Project → Settings → Environment Variables, add `GEMINI_API_KEY` with that value, for Production and Preview. Mark it Sensitive.
+4. Never put it in the app, a `VITE_` variable or the repo.
+
+Free tier or paid: on Google's free tier there's no bill, but there are daily limits (Google AI Studio shows them on its rate-limit page), and Google may use what's sent to improve its products. The app tells people this before anything is sent. If you outgrow it, turning on billing for the key's Google Cloud project moves it to the paid tier, where Google doesn't use the data that way. Set a budget alert in Google Cloud if you do.
+
+### Google search of trusted sites (optional)
+
+With `GEMINI_SITE_SEARCH=on`, Gemini searches Google for pages on CDC, NIH, WHO, FDA, Mayo Clinic, Cleveland Clinic, NHS and Cochrane. Code throws away any result not on that list, opens each page itself, and copies the quotes from the page, so the AI's own words never become a source. Google's pricing page (checked Dec 12, 2026) lists 500 searches a day free on the free tier for Gemini 2.5 Flash-Lite, and 1,500 a day free on the paid tier, then $35 per 1,000. Google has extra terms for search results (for example about showing its search suggestions and storing results). A parent should read the Gemini API terms before turning this on. It's off by default.
 
 ## 4. Run the tests (free, no keys needed)
 
 ```bash
 npm install
-npm test          # 81 tests: safety gate, rubric, PubMed, trusted websites, drafter, checker, AI answers, weekly job, volunteer forms, widget, no em dashes
+npm test          # 102 tests: safety gate, rubric, PubMed, trusted websites, Gemini, drafter, checker, AI answers, screenshots, simpler words, translation, myth quiz, weekly job, volunteer forms, widget, no em dashes
 npm run typecheck
 npm run build
 ```
 
-## 5. The accuracy test (costs money, on your Anthropic account)
+## 5. The accuracy test (free on Google's free tier, within its daily limits)
 
 ```bash
 npx tsx scripts/eval-agent.ts
@@ -70,7 +85,7 @@ npx tsx scripts/eval-agent.ts
 
 It runs both AI steps on the claims you rated by hand, plus tricky claims, and writes `eval-results/DATE.csv`. The pass bar is in docs/ai-double-check.md and at the top of the script. Don't change it after you see results.
 
-## 6. Grow the claim list (costs money)
+## 6. Grow the claim list (free on the free tier; about 1 cent a claim on the paid tier)
 
 ```bash
 npx tsx scripts/draft-claims.ts data/claim-ideas.txt --max 10
@@ -86,10 +101,10 @@ Open `https://YOUR-SITE/review` signed in as a team member. Tabs: Drafts (Approv
 
 When a search matches no reviewed claim, a signed-in person can ask the AI. It is off until all three are true:
 1. `AI_ANSWERS_ENABLED=true` in Vercel.
-2. `ANTHROPIC_API_KEY` is set.
+2. `GEMINI_API_KEY` is set.
 3. In Supabase, `review_settings.ai_auto_publish` is true and `accuracy_test_passed_on` has a date (the same switch as publishing without a person; see docs/ai-double-check.md).
 
-What happens, in order: sign-in check, blocked-account check, a one-time consent screen that names Anthropic's Claude and the web search (Apple guideline 5.1.2(i)), the dose and emergency filter, a saved-answer check (the same question is never paid for twice: answers are kept 180 days, and a question that failed isn't tried again for 30 days), the per-person and daily-budget limits, the AI summary, the second-AI check. Only answers that pass every check and are about a general health claim are shown, labeled "Summarized by AI", with their sources and a Report button, and published as a claim (the database checks every rule again). Questions about a diagnosis, a treatment choice, a medicine, or someone's own symptoms or test results, and anything that fails a check, go to Requests instead.
+What happens, in order: sign-in check, blocked-account check, a one-time consent screen that names Google's Gemini (Apple guideline 5.1.2(i)), the dose and emergency filter, a saved-answer check (the same question is never paid for twice: answers are kept 180 days, and a question that failed isn't tried again for 30 days), the per-person and daily-budget limits, the AI summary, the second-AI check. Only answers that pass every check and are about a general health claim are shown, labeled "Summarized by AI", with their sources and a Report button, and published as a claim (the database checks every rule again). Questions about a diagnosis, a treatment choice, a medicine, or someone's own symptoms or test results, and anything that fails a check, go to Requests instead.
 
 Sources are PubMed studies and pages from the trusted health websites listed in docs/ai-double-check.md.
 
@@ -113,3 +128,12 @@ To switch it off, set `AI_CRON_ENABLED=false` in Vercel. Vercel's free Hobby pla
 5. Each approved and published claim counts as 30 minutes. Review, then Volunteers, then Hours log shows the totals and downloads a spreadsheet for HOSA.
 
 Open question for the team and HOSA advisor: whether students under 18 need a parent's permission to volunteer, and whether the school needs anything else before you share hours. The app only collects name, school and the account email.
+
+## The other AI features
+
+All of them use Gemini, need `AI_ANSWERS_ENABLED=true`, and count toward the daily budget.
+
+- **Ask (the chat), at /ask and the Ask tab.** Reviewed claims first (free). Otherwise the same AI answer as the Fact Check screen, with every check, every source linked, and "Summarized by AI". If the sources don't give a checked answer, it says so and sends the question to the team. One question at a time, no memory between questions.
+- **Screenshot checker, on Fact Check and in the chat.** The picture is shrunk on the device, read by Gemini, and not saved. It only lists the claims it sees; the person picks one, and it's checked like a search. Counts as one of the person's daily AI uses. The iPhone app asks for photo and camera access only when someone taps it.
+- **Simpler words and Read in another language, on claim pages and AI answers.** The server rewrites only text MedCheck already shows; a second Gemini model checks each part means the same, and anything it isn't sure about stays as written. Labeled "Simpler words by AI" or "Translated by AI". Spanish that a team member checked (the `claim_translations` table, `human_checked = true`) is shown first, with no AI. Results are cached by Vercel for 30 days, so each claim is rewritten about once a month at most.
+- **Related claims** and **Today's myth check** (on the Quiz tab) use no AI and cost nothing.

@@ -3,9 +3,9 @@
 // A second AI (the checker) double-checks it. The draft waits in the review screen and is
 // published by a team member's Approve tap, or, only if the team switched it on, automatically
 // after passing the checker (general health claims only, labeled as not checked by a person).
-import Anthropic from "@anthropic-ai/sdk";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { draftClaim, makeAsk } from "./_lib/agent.js";
+import { makeGen } from "./_lib/gemini.js";
 import { makeFindSites } from "./_lib/sites.js";
 import { saveAgentDraft } from "./_lib/drafts.js";
 import { verifyDraft } from "./_lib/verify.js";
@@ -17,7 +17,7 @@ export const config = { maxDuration: 120 };
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!startPost(req, res)) return;
   const admin = adminClient();
-  if (!admin || !process.env.ANTHROPIC_API_KEY) return res.status(500).json({ error: "The AI isn't set up yet." });
+  if (!admin || !process.env.GEMINI_API_KEY) return res.status(500).json({ error: "The AI isn't set up yet." });
   const user = await userFromRequest(admin, req);
   if (!user || !(await isTeamMember(admin, user.id))) return res.status(403).json({ error: "Team only." });
 
@@ -33,8 +33,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (qErr) return res.status(500).json({ error: "Couldn't check today's AI budget." });
   if (!allowed) return res.status(429).json({ error: "Today's AI budget is used up. It resets at midnight UTC." });
 
-  const client = new Anthropic();
-  const draft = await draftClaim(g.text, { ask: makeAsk(client), findSites: makeFindSites(client) });
+  const gen = makeGen();
+  const draft = await draftClaim(g.text, { ask: makeAsk(gen), findSites: makeFindSites(gen) });
   await admin.rpc("add_ai_spend", { p_cost_usd: draft.cost_usd });
 
   if (draft.status !== "ai_draft") {
@@ -42,7 +42,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(200).json({ status: draft.status, category: draft.category, problems: draft.problems ?? [] });
   }
   // The checker (a second, different AI) double-checks it. Saved either way, with its reasons.
-  const check = await verifyDraft(g.text, draft, { client });
+  const check = await verifyDraft(g.text, draft, { gen });
   await admin.rpc("add_ai_spend", { p_cost_usd: check.cost_usd });
   const saved = await saveAgentDraft(admin, g.text, draft, check, { claimId, createdBy: user.id });
   return res.status(200).json({ status: "saved", ...saved, rating: draft.rating, check: { pass: check.pass, reasons: check.reasons } });

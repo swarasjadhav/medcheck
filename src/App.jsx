@@ -1,7 +1,7 @@
 // The app shell: header, screens, tab bar, and moving between screens.
 // Each screen lives in src/screens/. Shared UI is in src/ui.jsx.
 import React, { useEffect, useState } from "react";
-import { Home, FileSearch, HelpCircle, Bookmark, User } from "lucide-react";
+import { Home, FileSearch, HelpCircle, Bookmark, User, MessageCircle } from "lucide-react";
 import { cachedClaims, loadClaims } from "./lib/claims.js";
 import { pathFor, parsePath } from "./routes.js";
 import { parseAppLink } from "./lib/deep-link.js";
@@ -18,10 +18,13 @@ import SavedScreen from "./screens/SavedScreen.jsx";
 import AccountScreen from "./screens/AccountScreen.jsx";
 import HowWeRateScreen from "./screens/HowWeRateScreen.jsx";
 import ReviewScreen from "./screens/ReviewScreen.jsx";
+import ChatScreen from "./screens/ChatScreen.jsx";
+import Welcome, { shouldShowWelcome } from "./Welcome.jsx";
 
 const TABS = [
   { id: "feed", label: "Feed", Icon: Home },
   { id: "check", label: "Fact Check", Icon: FileSearch },
+  { id: "ask", label: "Ask", Icon: MessageCircle },
   { id: "quiz", label: "Quiz", Icon: HelpCircle },
   { id: "saved", label: "Saved", Icon: Bookmark },
 ];
@@ -29,6 +32,7 @@ const TABS = [
 const PAGE_TITLES = {
   feed: "MedCheck: what the evidence says about health claims",
   check: "Check a claim · MedCheck",
+  ask: "Ask MedCheck · MedCheck",
   quiz: "Quiz · MedCheck",
   saved: "Saved claims · MedCheck",
   account: "Account · MedCheck",
@@ -89,6 +93,7 @@ export default function App() {
     };
   }, []);
 
+  const [welcome, setWelcome] = useState(() => shouldShowWelcome(parsePath(window.location.pathname).screen));
   const auth = useAuth();
   const saves = useSavedClaims(auth.user);
 
@@ -200,6 +205,7 @@ export default function App() {
           <FeedScreen topics={TOPICS} onOpenTopic={openTopic} isSaved={saves.isSaved} onToggleSave={saves.toggle} />
         )}
         {screen === "check" && <FactCheckScreen key={search.n} initialQuery={search.query} topics={TOPICS} onOpenTopic={openTopic} user={auth.user} onGoToAccount={() => go("account")} />}
+        {screen === "ask" && <ChatScreen topics={TOPICS} onOpenTopic={openTopic} user={auth.user} onGoToAccount={() => go("account")} />}
         {screen === "quiz" && <QuizScreen topics={TOPICS} onOpenTopic={openTopic} />}
         {screen === "saved" && (
           <SavedScreen
@@ -225,11 +231,14 @@ export default function App() {
             saved={activeTopic ? saves.isSaved(activeTopic.id) : false}
             onToggleSave={saves.toggle}
             onOpenHowWeRate={() => go("howWeRate")}
+            topics={TOPICS}
+            onOpenTopic={openTopic}
           />
         )}
       </main>
 
       <TabBar active={activeTab} onChange={(next) => go(next)} />
+      {welcome && <Welcome onDone={() => setWelcome(false)} onAsk={() => { setWelcome(false); go("ask"); }} />}
     </div>
   );
 }

@@ -4,7 +4,8 @@ import { draftClaim, WOULD_CHANGE, type Draft } from "../api/_lib/agent.js";
 import { AI_ANSWER_LABEL } from "../api/_lib/answer.js";
 import { parseMedlinePlus } from "../api/_lib/medlineplus.js";
 import { rate } from "../api/_lib/rubric.js";
-import { HEALTH_SITES, makeFindSites, pagesFromAnswer, quoteOnPage, siteFor, textFromFetches, type SitePage } from "../api/_lib/sites.js";
+import { HEALTH_SITES, htmlToText, makeFetchPages, makeFindSites, makeSiteSearch, pickQuotes, quoteOnPage, readPage, resolveLink, siteFor, type SitePage } from "../api/_lib/sites.js";
+import type { GenFn } from "../api/_lib/gemini.js";
 import { verifyDraft } from "../api/_lib/verify.js";
 import { fakeAsk, RECORDS, SUPPORTING_NOTES } from "./helpers.js";
 
@@ -26,27 +27,97 @@ test("only https pages on the allow-list count as website sources", () => {
   for (const s of HEALTH_SITES) assert.match(s.domain, /^[a-z0-9.-]+$/);
 });
 
-const cite = (url: string, cited_text: string, title = "Page") => ({ type: "web_search_result_location", url, title, cited_text });
+const html = (body: string) => `<!doctype html><html><head><title>T</title><style>p{color:red}</style><script>alert("x")</script></head>
+<body><nav>Home | About | Donate</nav><main><h1>About Handwashing</h1><p>Washing hands with soap and water removes germs from hands.</p>
+<p>Clean hands can stop germs from spreading from one person to another &amp; across an entire community.</p>${body}</main><footer>Page last reviewed</footer></body></html>`;
 
-test("website pages come only from the search tool's own citations, on allowed sites", () => {
-  const pages = pagesFromAnswer([
-    { type: "text", text: "The CDC says...", citations: [cite("https://www.cdc.gov/a", "Washing hands with soap removes germs from hands."), cite("https://www.cdc.gov/a", "Second quote from the same page is kept too.")] },
-    { type: "text", text: "A blog says...", citations: [cite("https://blog.example.com/x", "Anything at all")] },
-    { type: "text", text: "Uncited words the AI wrote are never used as quotes." },
-    { type: "text", text: "NHS", citations: [cite("https://www.nhs.uk/b", "The NHS page text."), cite("https://www.who.int/c", "WHO text."), cite("https://www.fda.gov/d", "FDA text.")] },
-  ]);
-  assert.deepEqual(pages.map((p) => [p.id, p.site]), [["S1", "CDC"], ["S2", "NHS"], ["S3", "WHO"]]); // capped at 3
-  assert.equal(pages[0].quotes.length, 2);
-  assert.ok(!pages.some((p) => p.url.includes("example.com")));
+type Fake = { status?: number; type?: string; body?: string; url?: string; location?: string };
+function fakeFetch(pages: Record<string, Fake>, log: string[] = []) {
+  return (async (url: string) => {
+    log.push(url);
+    const p = pages[url];
+    if (!p) throw new Error("network");
+    const headers = new Headers({ "content-type": p.type ?? "text/html; charset=utf-8", ...(p.location ? { location: p.location } : {}) });
+    const res = new Response(p.body ?? "", { status: p.status ?? 200, headers });
+    Object.defineProperty(res, "url", { value: p.url ?? url });
+    return res;
+  }) as never;
+}
+
+test("a web page's text keeps the words and drops scripts, styles, menus and footers", () => {
+  const t = htmlToText(html(""));
+  assert.match(t, /Washing hands with soap and water removes germs from hands\./);
+  assert.match(t, /one person to another & across/);
+  for (const gone of ["alert", "color:red", "Donate", "last reviewed"]) assert.ok(!t.includes(gone), gone);
 });
 
-test("fresh page text is read from the fetch tool's result for the links asked for", () => {
-  const m = textFromFetches([
-    { type: "web_fetch_tool_result", content: { type: "web_fetch_result", url: "https://www.cdc.gov/a", content: { type: "document", source: { type: "text", data: "Fresh page" } } } },
-    { type: "web_fetch_tool_result", content: { type: "web_fetch_tool_result_error", error_code: "url_not_accessible" } },
-  ], ["https://www.cdc.gov/a", "https://www.nhs.uk/b"]);
-  assert.equal(m.get("https://www.cdc.gov/a"), "Fresh page");
-  assert.equal(m.get("https://www.nhs.uk/b"), null);
+test("pages are read only from allowed sites, and a redirect off the list is refused", async () => {
+  const long = "<p>" + "Hand hygiene matters for everyone at home and at school. ".repeat(5) + "</p>";
+  const f = fakeFetch({
+    "https://www.cdc.gov/clean-hands/": { body: html(long) },
+    "https://www.cdc.gov/moved": { body: html(long), url: "https://evil.example/landing" },
+    "https://www.cdc.gov/file.pdf": { body: "%PDF", type: "application/pdf" },
+    "https://www.cdc.gov/missing": { status: 404 },
+  });
+  assert.match((await readPage("https://www.cdc.gov/clean-hands/", f))!, /removes germs/);
+  assert.equal(await readPage("https://www.cdc.gov/moved", f), null);
+  assert.equal(await readPage("https://www.cdc.gov/file.pdf", f), null);
+  assert.equal(await readPage("https://www.cdc.gov/missing", f), null);
+  assert.equal(await readPage("https://blog.example.com/x", f), null);
+  const got = await makeFetchPages(f)(["https://www.cdc.gov/clean-hands/", "https://www.cdc.gov/missing"]);
+  assert.equal(got.cost_usd, 0);
+  assert.ok(got.pages.get("https://www.cdc.gov/clean-hands/"));
+  assert.equal(got.pages.get("https://www.cdc.gov/missing"), null);
+});
+
+test("quotes are whole sentences copied from the page, picked by the claim's words", () => {
+  const text = htmlToText(html("<p>Our office is open on weekdays from nine to five for questions.</p>"));
+  const q = pickQuotes(text, "Washing hands with soap removes germs");
+  assert.ok(q.length >= 1);
+  assert.equal(q[0], "Washing hands with soap and water removes germs from hands.");
+  for (const x of q) assert.ok(quoteOnPage(x, text), x);
+  assert.ok(!q.some((x) => x.includes("office")));
+  assert.deepEqual(pickQuotes(text, "the of and"), []);
+});
+
+test("Google's redirect links are followed only to allowed sites", async () => {
+  const f = fakeFetch({
+    "https://vertexaisearch.cloud.google.com/grounding-api-redirect/a": { status: 302, location: "https://www.nhs.uk/live-well/hand-washing/" },
+    "https://vertexaisearch.cloud.google.com/grounding-api-redirect/b": { status: 302, location: "https://evil.example/" },
+  });
+  assert.equal(await resolveLink("https://vertexaisearch.cloud.google.com/grounding-api-redirect/a", f), "https://www.nhs.uk/live-well/hand-washing/");
+  assert.equal(await resolveLink("https://vertexaisearch.cloud.google.com/grounding-api-redirect/b", f), null);
+  assert.equal(await resolveLink("https://example.com/redirect?to=cdc.gov", f), null);
+  assert.equal(await resolveLink("https://www.cdc.gov/a#top", f), "https://www.cdc.gov/a");
+});
+
+test("the optional Google search keeps only allowed sites, and the quotes come from the page itself", async () => {
+  const long = "<p>" + "Germs spread easily between people at school and at home. ".repeat(4) + "</p>";
+  const f = fakeFetch({
+    "https://vertexaisearch.cloud.google.com/grounding-api-redirect/a": { status: 302, location: "https://www.cdc.gov/clean-hands/" },
+    "https://www.cdc.gov/clean-hands/": { body: html(long) },
+    "https://vertexaisearch.cloud.google.com/grounding-api-redirect/b": { status: 302, location: "https://healthblog.example/soap" },
+  });
+  const prompts: string[] = [];
+  const gen: GenFn = async (req) => {
+    prompts.push(req.prompt);
+    assert.equal(req.googleSearch, true);
+    return {
+      text: "The CDC page says washing hands removes germs. A wellness blog says soap cures colds.",
+      finishReason: "STOP", blockReason: null,
+      web: [
+        { uri: "https://vertexaisearch.cloud.google.com/grounding-api-redirect/a", title: "cdc.gov", domain: "cdc.gov" },
+        { uri: "https://vertexaisearch.cloud.google.com/grounding-api-redirect/b", title: "healthblog.example", domain: "healthblog.example" },
+      ],
+      usage: { input_tokens: 1000, output_tokens: 100 },
+    };
+  };
+  const r = await makeSiteSearch(gen, f)("Washing hands with soap removes germs", ["handwashing"]);
+  assert.deepEqual(r.pages.map((p) => [p.id, p.site, p.url]), [["S1", "CDC", "https://www.cdc.gov/clean-hands/"]]);
+  assert.ok(r.pages[0].quotes.includes("Washing hands with soap and water removes germs from hands."));
+  assert.ok(!r.pages[0].quotes.some((q) => q.includes("cures")), "the AI's own words never become quotes");
+  assert.match(prompts[0], /site:cdc\.gov OR site:nih\.gov/);
+  assert.ok(r.cost_usd > 0 && r.cost_usd < 0.001);
 });
 
 test("a quote matches its page despite spacing, case and a cut-off ending", () => {
@@ -78,7 +149,7 @@ const mlp: SitePage = { id: "", url: "https://medlineplus.gov/handwashing.html",
 const cdc: SitePage = { id: "", url: "https://www.cdc.gov/clean-hands/", title: "About Handwashing", site: "CDC", quotes: ["Washing hands with soap and water removes germs from hands."] };
 const nhs: SitePage = { id: "", url: "https://www.nhs.uk/live-well/hand-washing/", title: "Hand washing", site: "NHS", quotes: ["Washing your hands properly is one of the most important things you can do to stop the spread of germs."] };
 
-test("the free source comes first; the paid search can be switched off", async () => {
+test("the free source comes first; the optional search can be switched off", async () => {
   const both = await makeFindSites({} as never, { medlineplus: async () => [mlp], webSearch: async () => ({ pages: [cdc, nhs], cost_usd: 0.012 }) })("c", ["hands"]);
   assert.deepEqual(both.pages.map((p) => `${p.id} ${p.site}`), ["S1 MedlinePlus", "S2 CDC", "S3 NHS"]);
   assert.equal(both.cost_usd, 0.012);

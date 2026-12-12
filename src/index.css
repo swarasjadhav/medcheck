@@ -151,3 +151,75 @@ a {
     scroll-snap-type: none !important;
   }
 }
+
+/* ---------- Welcome screen ---------- */
+.welcome {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom));
+  background: radial-gradient(120% 70% at 100% 0%, rgba(143, 201, 188, 0.22) 0%, rgba(143, 201, 188, 0) 55%),
+    linear-gradient(170deg, #1f5e52 0%, #1a2e35 60%, #142228 100%);
+  overflow-y: auto;
+  animation: welcome-in 0.35s ease-out;
+}
+.welcome-card {
+  width: 100%;
+  max-width: 380px;
+}
+.welcome :focus-visible {
+  outline-color: #8fc9bc;
+}
+.welcome-primary,
+.welcome-secondary {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  border-radius: 999px;
+  font-family: Inter, sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.welcome-primary {
+  background: #faf8f4;
+  color: #1a2e35;
+  border: none;
+  margin-bottom: 10px;
+}
+.welcome-secondary {
+  background: none;
+  color: #faf8f4;
+  border: 1.5px solid rgba(250, 248, 244, 0.6);
+}
+@keyframes welcome-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- A little more polish ---------- */
+.tab-bar button {
+  min-height: 52px;
+}
+.tab-bar button[aria-current="page"] {
+  position: relative;
+}
+.tab-bar button[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 28%;
+  right: 28%;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: #256b5e;
+}

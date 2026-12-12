@@ -5,6 +5,7 @@ import { searchTopics } from "../lib/search.js";
 import { COLORS, SANS, SERIF, ClaimRow, ScreenTitle, SectionLabel, secondaryButton } from "../ui.jsx";
 import { requestClaim } from "../lib/reports.js";
 import AiAnswer, { useAiAnswersOn } from "../AiAnswer.jsx";
+import ScreenshotCheck from "../ScreenshotCheck.jsx";
 
 // Shown when we haven't reviewed a claim, so people can check it themselves.
 const CHECK_IT_YOURSELF = [
@@ -37,7 +38,7 @@ function AskTheTeam({ query }) {
   );
 }
 
-function NotReviewedCard({ query, closeOnly, aiOn, user, onGoToAccount }) {
+function NotReviewedCard({ query, closeOnly, aiOn, user, onGoToAccount, topics, onOpenTopic }) {
   return (
     <div
       style={{
@@ -59,6 +60,11 @@ function NotReviewedCard({ query, closeOnly, aiOn, user, onGoToAccount }) {
         That doesn't mean it's true or false. We only rate claims we've checked against real sources.
         {closeOnly && " The closest claims we've reviewed are below."}
       </p>
+      {aiOn && (
+        <div style={{ marginBottom: 14 }}>
+          <AiAnswer query={query} user={user} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} />
+        </div>
+      )}
       <div style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 600, color: COLORS.dark, marginBottom: 6 }}>
         <Lightbulb size={15} aria-hidden="true" /> Check it yourself
       </div>
@@ -77,7 +83,6 @@ function NotReviewedCard({ query, closeOnly, aiOn, user, onGoToAccount }) {
         <span className="sr-only">(opens in a new window)</span>
       </a>
       <AskTheTeam query={query} />
-      {aiOn && <AiAnswer query={query} user={user} onGoToAccount={onGoToAccount} />}
     </div>
   );
 }
@@ -132,13 +137,18 @@ export default function FactCheckScreen({ topics, onOpenTopic, user = null, onGo
             }}
           />
         </div>
+        {aiOn && (
+          <div style={{ marginTop: 10 }}>
+            <ScreenshotCheck user={user} onGoToAccount={onGoToAccount} onPick={setQuery} />
+          </div>
+        )}
       </div>
 
       <div style={{ padding: "8px 20px 20px" }}>
         <p role="status" aria-live="polite" className="sr-only">
           {searched ? (nothingFound ? "No reviewed claims match." : `${results.length} claims found.`) : ""}
         </p>
-        {(nothingFound || closeOnly) && <NotReviewedCard query={query} closeOnly={closeOnly} aiOn={aiOn} user={user} onGoToAccount={onGoToAccount} />}
+        {(nothingFound || closeOnly) && <NotReviewedCard query={query} closeOnly={closeOnly} aiOn={aiOn} user={user} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} />}
         {searched && results.length > 0 && (
           <SectionLabel>{closeOnly ? "Closest claims we've reviewed" : "Claims we've reviewed"}</SectionLabel>
         )}

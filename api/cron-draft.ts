@@ -4,11 +4,11 @@
 // Vercel sends with every cron call, so nobody else can start it. A draft that passes every check
 // is published as "Summarized by AI" (the database re-checks the rules); the rest are held.
 // What it picks and its limits: api/_lib/autodraft.ts.
-import Anthropic from "@anthropic-ai/sdk";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { draftClaim, makeAsk } from "./_lib/agent.js";
+import { makeGen } from "./_lib/gemini.js";
 import { runAutoDraft, envSettings } from "./_lib/autodraft.js";
 import { knownClaims } from "./_lib/dedupe.js";
 import { saveAgentDraft } from "./_lib/drafts.js";
@@ -25,11 +25,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const settings = envSettings(process.env);
   if (!settings.enabled) return res.status(200).json({ ran: false, reason: "AI_CRON_ENABLED isn't true." });
   const admin = adminClient();
-  if (!admin || !process.env.ANTHROPIC_API_KEY) return res.status(500).json({ error: "The AI isn't set up yet." });
+  if (!admin || !process.env.GEMINI_API_KEY) return res.status(500).json({ error: "The AI isn't set up yet." });
   // No accuracy test recorded, or publishing without a person switched off: don't spend anything.
   const { data: on } = await admin.rpc("ai_answers_enabled");
   if (on !== true) return res.status(200).json({ ran: false, reason: "Turn on publishing without a person (after the accuracy test passes) first." });
-  const client = new Anthropic();
+  const gen = makeGen();
   const started = Date.now();
 
   const out = await runAutoDraft({
@@ -56,13 +56,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return !error && data === true;
     },
     draft: async (claim) => {
-      const d = await draftClaim(claim, { ask: makeAsk(client), findSites: makeFindSites(client) });
+      const d = await draftClaim(claim, { ask: makeAsk(gen), findSites: makeFindSites(gen) });
       let cost = d.cost_usd;
       if (d.status !== "ai_draft") {
         await admin.rpc("add_ai_spend", { p_cost_usd: cost });
         return { cost_usd: cost, outcome: d.status };
       }
-      const check = await verifyDraft(claim, d, { client });
+      const check = await verifyDraft(claim, d, { gen });
       cost += check.cost_usd;
       await admin.rpc("add_ai_spend", { p_cost_usd: cost });
       const saved = await saveAgentDraft(admin, claim, d, check, { autoPublish: true, startedBy: STARTED_BY });

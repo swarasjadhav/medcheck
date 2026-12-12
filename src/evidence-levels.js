@@ -12,6 +12,17 @@ export const EVIDENCE_LEVELS = {
   contradicts: { label: "Contradicts claim", value: 1, color: "#C4571F", text: "#9E4417" },
 };
 
+// Card colors, so claims don't all look the same. Each rating has a light tint (lists) and a dark
+// background (the Feed), plus bar colors for dark backgrounds. Checked: the rating's text color is
+// at least 4.8:1 on its tint, cream text at least 11:1 on its dark background, and the light bars
+// at least 5:1 on every dark background.
+export const LEVEL_THEMES = {
+  strong: { tint: "#E6F3EF", dark: ["#143E36", "#0F302A"], barOnDark: "#6FC2AF" },
+  limited: { tint: "#E8EFF8", dark: ["#1C3150", "#152640"], barOnDark: "#8FB0E0" },
+  unclear: { tint: "#F2EFEA", dark: ["#302C36", "#25222A"], barOnDark: "#B8B0A5" },
+  contradicts: { tint: "#FBEAE1", dark: ["#4A2014", "#3A180F"], barOnDark: "#EE9268" },
+};
+
 // Strongest to weakest, for lists and the quiz.
 export const LEVEL_ORDER = ["strong", "limited", "unclear", "contradicts"];
 

@@ -21,7 +21,10 @@
   ],
   "functions": {
     "api/cron-draft.ts": {
-      "includeFiles": "data/claim-ideas.txt"
+      "includeFiles": "data/**"
+    },
+    "api/team-batch.ts": {
+      "includeFiles": "data/**"
     }
   },
   "crons": [

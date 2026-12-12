@@ -58,8 +58,12 @@ test("pages are read only from allowed sites, and a redirect off the list is ref
     "https://www.cdc.gov/moved": { body: html(long), url: "https://evil.example/landing" },
     "https://www.cdc.gov/file.pdf": { body: "%PDF", type: "application/pdf" },
     "https://www.cdc.gov/missing": { status: 404 },
+    "https://www.cdc.gov/hop": { status: 301, location: "/clean-hands/" },
+    "https://www.cdc.gov/away": { status: 302, location: "https://evil.example/x" },
   });
   assert.match((await readPage("https://www.cdc.gov/clean-hands/", f))!, /removes germs/);
+  assert.match((await readPage("https://www.cdc.gov/hop", f))!, /removes germs/);
+  assert.equal(await readPage("https://www.cdc.gov/away", f), null);
   assert.equal(await readPage("https://www.cdc.gov/moved", f), null);
   assert.equal(await readPage("https://www.cdc.gov/file.pdf", f), null);
   assert.equal(await readPage("https://www.cdc.gov/missing", f), null);

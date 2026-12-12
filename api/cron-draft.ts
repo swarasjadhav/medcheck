@@ -14,6 +14,7 @@ import { knownClaims } from "./_lib/dedupe.js";
 import { saveAgentDraft } from "./_lib/drafts.js";
 import { adminClient, dailyBudgetUsd } from "./_lib/server.js";
 import { makeFindSites } from "./_lib/sites.js";
+import { findPopularClaims, pagesForToday, parsePageList } from "./_lib/popular.js";
 import { verifyDraft } from "./_lib/verify.js";
 
 export const config = { maxDuration: 300 };
@@ -45,6 +46,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const { data } = await admin.from("claim_requests").select("claim_text").eq("status", "new")
         .order("created_at", { ascending: true }).limit(200);
       return (data ?? []).map((r) => r.claim_text as string);
+    },
+    popular: async () => {
+      const list = await readFile(path.join(process.cwd(), "data", "myth-pages.txt"), "utf8").catch(() => "");
+      const found = await findPopularClaims(gen, pagesForToday(parsePageList(list), 1));
+      if (found.cost_usd) await admin.rpc("add_ai_spend", { p_cost_usd: found.cost_usd });
+      return found;
     },
     ideas: async () => {
       const text = await readFile(path.join(process.cwd(), "data", "claim-ideas.txt"), "utf8").catch(() => "");

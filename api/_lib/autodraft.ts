@@ -6,7 +6,8 @@
 //
 // Where topics come from, in order:
 //   1. Questions people asked that MedCheck had no claim for (claim_requests, oldest first).
-//   2. The idea list in data/claim-ideas.txt, top to bottom.
+//   2. Popular beliefs listed on the trusted sites' myth-and-fact pages (api/_lib/popular.ts).
+//   3. The idea list in data/claim-ideas.txt, top to bottom.
 // Claims MedCheck already has, as a claim or a draft, are skipped before any money is spent.
 //
 // Limits: AI_CRON_ENABLED must be "true" (off by default) and the accuracy test recorded, at most one run a week, at most
@@ -18,6 +19,8 @@ import { isKnown, remember, type Known } from "./dedupe.js";
 export type AutoDraftDeps = {
   alreadyRanThisWeek: () => Promise<boolean>;
   requests: () => Promise<string[]>;
+  /** Popular claims from the trusted sites' myth pages, with what finding them cost. */
+  popular?: () => Promise<{ claims: string[]; cost_usd: number }>;
   ideas: () => Promise<string[]>;
   known: () => Promise<Known>;
   /** The app's daily AI budget. False once today's budget is used up. */
@@ -48,11 +51,11 @@ export function envSettings(env: Record<string, string | undefined>) {
   };
 }
 
-/** Picks the next topics: requests first, then ideas. Skips unsafe, empty and known claims. */
-export function pickTopics(requests: string[], ideas: string[], known: Known, max: number): string[] {
+/** Picks the next topics: requests first, then popular claims, then ideas. Skips unsafe, empty and known claims. */
+export function pickTopics(requests: string[], ideas: string[], known: Known, max: number, popular: string[] = []): string[] {
   const out: string[] = [];
   const seen: Known = { texts: new Set(known.texts), slugs: new Set(known.slugs) };
-  for (const raw of [...requests, ...ideas]) {
+  for (const raw of [...requests, ...popular, ...ideas]) {
     if (out.length >= max) break;
     const g = gate(raw);
     if (!g.ok || isKnown(seen, g.text)) continue;
@@ -67,7 +70,14 @@ export async function runAutoDraft(deps: AutoDraftDeps): Promise<AutoDraftResult
   if (deps.batch <= 0 || deps.weeklyBudgetUsd <= 0) return { ...result, reason: "The batch size or weekly budget is 0." };
   if (await deps.alreadyRanThisWeek()) return { ...result, reason: "Already ran this week." };
   const [requests, ideas, known] = await Promise.all([deps.requests(), deps.ideas(), deps.known()]);
-  const topics = pickTopics(requests, ideas, known, deps.batch);
+  // Only look for popular claims when people's questions don't fill the batch.
+  let popular: string[] = [];
+  if (deps.popular && pickTopics(requests, [], known, deps.batch).length < deps.batch) {
+    const found = await deps.popular().catch(() => ({ claims: [] as string[], cost_usd: 0 }));
+    popular = found.claims;
+    result.spent_usd = found.cost_usd;
+  }
+  const topics = pickTopics(requests, ideas, known, deps.batch, popular);
   if (!topics.length) return { ...result, reason: "No new topics: every request and idea is already a claim or draft." };
   result.ran = true;
   for (const claim of topics) {

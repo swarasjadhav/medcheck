@@ -5,7 +5,7 @@
 // be reported. Nothing is sent to the AI until the person agrees (Apple guideline 5.1.2(i)).
 import React, { useEffect, useState } from "react";
 import { Bot, ExternalLink } from "lucide-react";
-import { callApi } from "./lib/api.js";
+import { callApi, getApi } from "./lib/api.js";
 import { supabase } from "./lib/supabase.js";
 import ReportButton from "./ReportSheet.jsx";
 import { relatedClaims } from "./lib/related.js";
@@ -27,8 +27,9 @@ export function useAiAnswersOn() {
   const [on, setOn] = useState(false);
   useEffect(() => {
     let live = true;
-    if (!supabase) return undefined;
-    supabase.rpc("ai_answers_enabled").then(({ data }) => live && setOn(data === true), () => {});
+    // Asks the server, which checks both switches: AI_ANSWERS_ENABLED for this deployment, and the
+    // database switch with a passed accuracy test.
+    getApi("ai-status", {}).then((d) => live && setOn(d.on === true), () => {});
     return () => { live = false; };
   }, []);
   return on;
@@ -88,7 +89,7 @@ export default function AiAnswer({ query, user, onGoToAccount, topics = [], onOp
   if (!user) {
     return (
       <div style={box}>
-        <p style={{ margin: "0 0 8px" }}>Sign in to ask the AI to look for studies on this claim.</p>
+        <p style={{ margin: "0 0 8px" }}>Sign in and the AI will search PubMed and trusted health sites for articles on this claim.</p>
         <button style={secondaryButton} onClick={onGoToAccount}>Sign in</button>
       </div>
     );
@@ -99,9 +100,9 @@ export default function AiAnswer({ query, user, onGoToAccount, topics = [], onOp
   if (state.step === "done") return <div style={box}><AnswerBody out={state.out} query={claim} topics={topics} onOpenTopic={onOpenTopic} /></div>;
   return (
     <div style={box}>
-      <button style={secondaryButton} onClick={ask} disabled={state.step === "asking"}>
+      <button style={primaryButton} onClick={ask} disabled={state.step === "asking"}>
         <Bot size={15} aria-hidden="true" style={{ marginRight: 6, verticalAlign: "-2px" }} />
-        {state.step === "asking" ? "The AI is reading PubMed and trusted health sites… this can take a minute" : "Ask the AI to check trusted sources"}
+        {state.step === "asking" ? "Searching PubMed and trusted health sites… this can take a minute" : "Search trusted health sites for this claim"}
       </button>
       {state.step === "error" && <p role="alert" style={{ color: COLORS.rust, margin: "6px 0 0" }}>{state.error}</p>}
     </div>

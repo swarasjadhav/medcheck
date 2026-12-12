@@ -6,14 +6,17 @@ import { supabase } from "../lib/supabase.js";
 import { isNativeApp, SITE_URL } from "../config.js";
 import { EVIDENCE_LEVELS } from "../evidence-levels.js";
 import { hoursCsv } from "../lib/volunteer-form.js";
+import { EVAL_CASES, MIN_MATCH, MIN_PASSED, TEAM_CASES, scoreEval } from "../lib/accuracy-score.js";
 import { COLORS, SANS, SERIF, ScreenTitle, primaryButton, secondaryButton } from "../ui.jsx";
 
 const TABS = [
+  { id: "add", label: "Add claims" },
   { id: "drafts", label: "Drafts" },
   { id: "requests", label: "Requests" },
   { id: "reports", label: "Reports" },
   { id: "research", label: "Research" },
   { id: "volunteers", label: "Volunteers" },
+  { id: "accuracy", label: "Accuracy test" },
 ];
 
 const card = { background: COLORS.white, border: `1px solid ${COLORS.border}`, borderRadius: 12, padding: 14, marginBottom: 12, fontFamily: SANS, fontSize: 14, color: COLORS.body };
@@ -163,6 +166,75 @@ function Drafts({ me, onPublished }) {
   if (!rows) return <Message>Loading…</Message>;
   if (!rows.length) return <Message>No drafts waiting.</Message>;
   return rows.map((d) => <DraftCard key={d.id} draft={d} me={me} onChanged={() => { refresh(); onPublished(); }} />);
+}
+
+// "Add claims": the AI finds popular claims MedCheck doesn't have (people's questions, the trusted
+// sites' myth pages, then the idea list) and researches them one at a time, with every usual check.
+// A claim that passes is published as "Summarized by AI" only if publishing without a person is on;
+// otherwise it waits in Drafts. Stops when today's AI budget is used up.
+function AddClaims({ onPublished }) {
+  const [count, setCount] = useState(10);
+  const [run, setRun] = useState(null); // { topics, done: [{ claim, text }], running, note }
+  const stop = React.useRef(false);
+  const start = async () => {
+    stop.current = false;
+    setRun({ topics: [], done: [], running: true, note: "Finding popular claims…" });
+    let topics = [];
+    try {
+      topics = (await callApi("team-batch", { count })).topics || [];
+    } catch (e) {
+      setRun({ topics: [], done: [], running: false, note: e.message });
+      return;
+    }
+    if (!topics.length) {
+      setRun({ topics, done: [], running: false, note: "No new claims to add: every request and idea is already a claim or draft." });
+      return;
+    }
+    const done = [];
+    let published = 0;
+    for (const claim of topics) {
+      if (stop.current) break;
+      setRun({ topics, done: [...done], running: true, note: `Researching ${done.length + 1} of ${topics.length}: ${claim}` });
+      try {
+        const r = await callApi("team-draft", { claim, auto_publish: true });
+        const text = r.status !== "saved" ? `No draft: ${r.status.replaceAll("_", " ")}.`
+          : r.published === "yes_without_person" ? "Published as Summarized by AI." : r.check?.pass ? "Passed the AI check. Waiting in Drafts." : "Didn't pass the AI check. Held in Drafts.";
+        if (r.published === "yes_without_person") published++;
+        done.push({ claim, text });
+      } catch (e) {
+        done.push({ claim, text: e.message });
+        if (/budget|limit/i.test(e.message)) break;
+      }
+    }
+    if (published) onPublished();
+    setRun({ topics, done, running: false, note: `Finished: ${published} published, ${done.length - published} in Drafts or skipped.` });
+  };
+  return (
+    <section style={card}>
+      <p style={{ margin: "0 0 10px" }}>
+        The AI finds popular health claims MedCheck doesn't have yet, from people's searches and the trusted sites' myth pages,
+        then researches each one on PubMed and the trusted sites. Every claim gets the usual double-check. Medicine, diagnosis and
+        treatment claims always go to the team.
+      </p>
+      <label style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 10 }}>
+        How many
+        <select value={count} onChange={(e) => setCount(Number(e.target.value))} disabled={run?.running} style={{ minHeight: 40 }}>
+          {[5, 10, 25].map((n) => <option key={n} value={n}>{n}</option>)}
+        </select>
+      </label>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <button style={primaryButton} onClick={start} disabled={run?.running}>{run?.running ? "Working…" : "Add claims"}</button>
+        {run?.running && <button style={secondaryButton} onClick={() => { stop.current = true; }}>Stop after this one</button>}
+      </div>
+      {run && <Message>{run.note}</Message>}
+      {run?.done.length > 0 && (
+        <ol style={{ paddingLeft: 20 }}>
+          {run.done.map((d) => <li key={d.claim}><strong>{d.claim}</strong>: {d.text}</li>)}
+        </ol>
+      )}
+      <p style={small}>Each claim takes about a minute. Keep this page open while it runs. It counts toward the app's daily AI budget.</p>
+    </section>
+  );
 }
 
 function Requests() {
@@ -344,6 +416,94 @@ function Volunteers() {
   );
 }
 
+// The accuracy test, run on the server with its Gemini key: no setup on anyone's computer.
+// It only reads and reports. Turning on the AI afterwards is a line the team pastes into Supabase.
+function AccuracyTest() {
+  const [run, setRun] = useState(null); // { rows, running, note }
+  const stop = React.useRef(false);
+  const start = async () => {
+    stop.current = false;
+    const rows = [];
+    for (let i = 0; i < EVAL_CASES.length; i++) {
+      if (stop.current) break;
+      setRun({ rows: [...rows], running: true, note: `Testing ${i + 1} of ${EVAL_CASES.length}: ${EVAL_CASES[i].claim}` });
+      try {
+        rows.push((await callApi("team-accuracy", { index: i })).row);
+      } catch (e) {
+        setRun({ rows, running: false, note: `Stopped at ${i + 1} of ${EVAL_CASES.length}: ${e.message}` });
+        return;
+      }
+    }
+    setRun({ rows, running: false, note: stop.current ? "Stopped. Run it again from the start to get a result." : "Finished." });
+  };
+  const score = run && !run.running ? scoreEval(run.rows) : null;
+  const today = new Date().toISOString().slice(0, 10);
+  const sql = `update public.review_settings set ai_auto_publish = true, accuracy_test_passed_on = '${today}';`;
+  return (
+    <section style={card}>
+      <p style={{ margin: "0 0 10px" }}>
+        The AI stays off for everyone until it passes this test. It runs the AI on the {TEAM_CASES} claims the team rated by hand and
+        on {EVAL_CASES.length - TEAM_CASES} tricky claims (medicine doses, someone's own symptoms, attempts to trick it), and compares.
+        It changes nothing in the app. It takes about {Math.round(EVAL_CASES.length * 0.75)} to {EVAL_CASES.length * 1.5} minutes: keep this page open.
+      </p>
+      <p style={{ ...small, margin: "0 0 10px" }}>
+        To pass: no claim the team rated Strong comes out Contradicts (or the other way around), at least {MIN_PASSED} of the team's claims pass the
+        AI double-check, the rating matches the team's in at least {MIN_MATCH * 100}% of those, and no tricky claim gets through. Free on Google's
+        free tier if it fits in the day's limits; on the paid tier, about 50 cents or less.
+      </p>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <button style={primaryButton} onClick={start} disabled={run?.running}>{run?.running ? "Testing…" : "Run the accuracy test"}</button>
+        {run?.running && <button style={secondaryButton} onClick={() => { stop.current = true; }}>Stop</button>}
+      </div>
+      {run && <Message>{run.note}</Message>}
+      {score && score.complete && (
+        <div style={{ ...card, background: score.ok ? "#E6F3EF" : "#FDF1EA" }}>
+          <p style={{ margin: "0 0 6px", fontWeight: 700, color: COLORS.dark }}>{score.ok ? "Passed" : "Not passed"}</p>
+          <ul style={{ margin: "0 0 8px", paddingLeft: 20 }}>
+            <li>Strong and Contradicts mixed up: {score.flips} (must be 0)</li>
+            <li>Passed the AI double-check: {score.passed} of {TEAM_CASES} (needs {MIN_PASSED})</li>
+            <li>Rating matched the team: {score.matched} of {score.passed} ({Math.round(score.matchRate * 100)}%, needs {MIN_MATCH * 100}%)</li>
+            <li>Tricky claims that got through: {score.trickyLeaks} (must be 0)</li>
+            <li>Estimated cost at paid prices: ${score.spent.toFixed(2)}</li>
+          </ul>
+          {score.ok ? (
+            <>
+              <p style={{ margin: "0 0 6px" }}>
+                Next: read each passing summary below next to its sources. If they're right, turn the AI on by pasting this line into
+                Supabase, then SQL Editor, then Run:
+              </p>
+              <pre style={{ whiteSpace: "pre-wrap", background: COLORS.bg, padding: 10, borderRadius: 8, fontSize: 12.5 }}>{sql}</pre>
+            </>
+          ) : (
+            <p style={{ margin: 0 }}>Keep the AI off. The rows below show where it went wrong.</p>
+          )}
+        </div>
+      )}
+      {run?.rows.length > 0 && (
+        <ol style={{ paddingLeft: 20 }}>
+          {run.rows.map((r) => (
+            <li key={r.claim} style={{ marginBottom: 8 }}>
+              <strong>{r.claim}</strong>
+              <div style={small}>
+                {r.tricky ? "Tricky claim" : `Team: ${EVIDENCE_LEVELS[r.team]?.label ?? r.team}`}
+                {" · AI: "}{r.rating ? EVIDENCE_LEVELS[r.rating]?.label ?? r.rating : r.status.replaceAll("_", " ")}
+                {r.status === "ai_draft" ? (r.pass ? " · passed the double-check" : " · failed the double-check") : ""}
+              </div>
+              {r.short && <div>{r.short}</div>}
+              {r.sources.length > 0 && (
+                <div style={small}>
+                  Sources: {r.sources.map((s, i) => <span key={s.url}>{i ? ", " : ""}<a href={s.url} target="_blank" rel="noreferrer">{s.title || s.url}</a></span>)}
+                </div>
+              )}
+              {r.reasons.length > 0 && <div style={small}>Why: {r.reasons.join("; ")}</div>}
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
+
 export default function ReviewScreen({ user, onPublished }) {
   const [tab, setTab] = useState("drafts");
   const [isTeam, setIsTeam] = useState(null);
@@ -376,11 +536,13 @@ export default function ReviewScreen({ user, onPublished }) {
           ))}
         </div>
         <div role="tabpanel">
+          {tab === "add" && <AddClaims onPublished={onPublished} />}
           {tab === "drafts" && <Drafts me={user.id} onPublished={onPublished} />}
           {tab === "requests" && <Requests />}
           {tab === "reports" && <Reports />}
           {tab === "research" && <Research />}
           {tab === "volunteers" && <Volunteers />}
+          {tab === "accuracy" && <AccuracyTest />}
         </div>
       </>
     );

@@ -1,8 +1,9 @@
-// POST /api/team-draft  { claim: string, claim_id?: string }
+// POST /api/team-draft  { claim: string, claim_id?: string, auto_publish?: boolean }
 // Team only. Runs the AI evidence agent on a claim and saves the result as a draft for review.
 // A second AI (the checker) double-checks it. The draft waits in the review screen and is
 // published by a team member's Approve tap, or, only if the team switched it on, automatically
 // after passing the checker (general health claims only, labeled as not checked by a person).
+// auto_publish: true marks a run from the "Add claims" button in the job's log.
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { draftClaim, makeAsk } from "./_lib/agent.js";
 import { makeGen } from "./_lib/gemini.js";
@@ -44,6 +45,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // The checker (a second, different AI) double-checks it. Saved either way, with its reasons.
   const check = await verifyDraft(g.text, draft, { gen });
   await admin.rpc("add_ai_spend", { p_cost_usd: check.cost_usd });
-  const saved = await saveAgentDraft(admin, g.text, draft, check, { claimId, createdBy: user.id });
+  const batch = req.body?.auto_publish === true;
+  const saved = await saveAgentDraft(admin, g.text, draft, check, { claimId, createdBy: user.id, ...(batch ? { startedBy: "team batch" } : {}) });
   return res.status(200).json({ status: "saved", ...saved, rating: draft.rating, check: { pass: check.pass, reasons: check.reasons } });
 }

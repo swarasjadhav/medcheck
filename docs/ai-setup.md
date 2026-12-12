@@ -79,6 +79,10 @@ npm run build
 
 ## 5. The accuracy test (free on Google's free tier, within its daily limits)
 
+Easiest way: open `https://YOUR-SITE/review` on the web, signed in as a team member, and open the **Accuracy test** tab. Press **Run the accuracy test** and keep the page open (about 20 to 45 minutes). It runs on the server with the Gemini key, changes nothing, and shows Passed or Not passed with every summary and its sources. If it passed and the summaries look right, it shows the one line to paste into Supabase (SQL Editor, then Run) to turn the AI on. The server never turns the AI on by itself.
+
+Or, on a computer with the code:
+
 ```bash
 npx tsx scripts/eval-agent.ts
 ```
@@ -95,11 +99,15 @@ Start with 10. Each claim is summarized from its sources and double-checked by t
 
 ## 7. Review screen
 
-Open `https://YOUR-SITE/review` signed in as a team member. Tabs: Drafts (Approve, Ask for changes, Publish, Reject), Requests (Draft with AI), Reports, Research (PubMed search).
+Open `https://YOUR-SITE/review` signed in as a team member. Tabs: Add claims, Drafts (Approve, Ask for changes, Publish, Reject), Requests (Draft with AI), Reports, Research (PubMed search).
+
+**Add claims** runs a bigger batch now instead of waiting for Monday. Pick 5, 10 or 25. The server picks the topics (people's searches with no claim first, then popular health myths it finds on the trusted sites' myth pages, then `data/claim-ideas.txt`), skipping claims MedCheck already has. Each one is then drafted, double-checked and, if it passes and publishing without a person is on, published as "Summarized by AI". You can stop after the current claim. Every claim counts toward the daily budget (`AI_DAILY_BUDGET_USD`, default $0.50) and stops when it runs out.
+
+How many claims a day for free: each claim takes about 5 requests to the drafting model (gemini-2.5-flash-lite) and 1 to the checking model, plus 1 more when popular claims are looked up. Google's free-tier limits per model are shown at aistudio.google.com/rate-limit; we haven't confirmed the numbers. On the paid tier a claim costs about 1 cent, so the $0.50 budget allows roughly 40 to 50 claims a day (an estimate).
 
 ## AI answers on the Fact Check screen
 
-When a search matches no reviewed claim, a signed-in person can ask the AI. It is off until all three are true:
+When a search isn't one of MedCheck's claims, a signed-in person can have the AI search PubMed and the trusted health sites for it (one tap on Fact Check; automatic in the Ask chat). Loosely similar claims are not listed, because they answer a different question. While the AI is off, the app says so, and the screenshot checker and the claim form show a note instead of disappearing. The app asks the server (`/api/ai-status`) whether to show AI features, so they stay hidden on a deployment where `AI_ANSWERS_ENABLED` isn't `true` (for example Production, while only Preview has it). It is off until all three are true:
 1. `AI_ANSWERS_ENABLED=true` in Vercel.
 2. `GEMINI_API_KEY` is set.
 3. In Supabase, `review_settings.ai_auto_publish` is true and `accuracy_test_passed_on` has a date (the same switch as publishing without a person; see docs/ai-double-check.md).
@@ -110,7 +118,7 @@ Sources are PubMed studies and pages from the trusted health websites listed in 
 
 ## The weekly AI job
 
-Every Monday at 14:00 UTC (8 AM in Chicago in winter), Vercel runs `/api/cron-draft`. It picks topics in this order: searches people made that had no claim (Requests, oldest first), then `data/claim-ideas.txt`. It skips anything MedCheck already has, before spending anything. Each claim goes through the same steps as above and is published as "Summarized by AI" only if it passes.
+Every Monday at 14:00 UTC (8 AM in Chicago in winter), Vercel runs `/api/cron-draft`. It picks topics in this order: searches people made that had no claim (Requests, oldest first), then popular health myths the AI finds on one page from `data/myth-pages.txt` (the pages take turns, one a week), then `data/claim-ideas.txt`. The myth pages are trusted-site pages that list common beliefs; the AI only lists the beliefs, and each one is then researched from scratch like any other claim. A page that can't be opened is skipped at no cost. Add or remove pages in that file (https pages on the trusted list only). It skips anything MedCheck already has, before spending anything. Each claim goes through the same steps as above and is published as "Summarized by AI" only if it passes.
 
 It runs only when all of these are true:
 1. `AI_CRON_ENABLED=true` and `CRON_SECRET` are set in Vercel.
@@ -137,3 +145,4 @@ All of them use Gemini, need `AI_ANSWERS_ENABLED=true`, and count toward the dai
 - **Screenshot checker, on Fact Check and in the chat.** The picture is shrunk on the device, read by Gemini, and not saved. It only lists the claims it sees; the person picks one, and it's checked like a search. Counts as one of the person's daily AI uses. The iPhone app asks for photo and camera access only when someone taps it.
 - **Simpler words and Read in another language, on claim pages and AI answers.** The server rewrites only text MedCheck already shows; a second Gemini model checks each part means the same, and anything it isn't sure about stays as written. Labeled "Simpler words by AI" or "Translated by AI". Spanish that a team member checked (the `claim_translations` table, `human_checked = true`) is shown first, with no AI. Results are cached by Vercel for 30 days, so each claim is rewritten about once a month at most.
 - **Related claims** and **Today's myth check** (on the Quiz tab) use no AI and cost nothing.
+- **Add a claim you saw online, on Fact Check.** A signed-in person gives the claim, a summary of what a trusted site says, the link and the rating they think fits. The link must be https and on the trusted list (redirects are checked at every hop, and a redirect off the list is refused). Gemini checks that the page talks about this claim and that each sentence of the summary is on the page. Then the claim is researched like any other, with their page as one of the sources, and double-checked; code compares the person's rating with the evidence's. Only when everything matches is it published as "Summarized by AI", with a summary written from the sources (not the person's words). Otherwise the person sees what didn't match and the draft waits in Review. Claims about a diagnosis, treatment, medicine or someone's own symptoms go to the team. It counts as one of the person's daily AI uses.

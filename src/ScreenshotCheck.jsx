@@ -8,7 +8,7 @@ import { shrinkImage } from "./lib/image.js";
 import { ConsentBox, agreeToAi } from "./AiAnswer.jsx";
 import { COLORS, SANS, secondaryButton } from "./ui.jsx";
 
-export default function ScreenshotCheck({ user, onGoToAccount, onPick, compact = false }) {
+export default function ScreenshotCheck({ user, onGoToAccount, onPick, compact = false, aiOn = true }) {
   const input = useRef(null);
   const [state, setState] = useState({ step: "idle" });
 
@@ -33,6 +33,19 @@ export default function ScreenshotCheck({ user, onGoToAccount, onPick, compact =
     }
   };
 
+  if (!aiOn) {
+    // Shown, not hidden, so people know the feature exists.
+    return (
+      <div style={{ fontFamily: SANS, fontSize: 13, color: COLORS.muted }}>
+        <button style={{ ...secondaryButton, minHeight: 44, opacity: 0.6, cursor: "default" }} disabled aria-describedby="shot-off" aria-label={compact ? "Check a screenshot of a post (not on yet)" : undefined}>
+          <ImageUp size={15} aria-hidden="true" style={{ marginRight: compact ? 0 : 6, verticalAlign: "-2px" }} />
+          {!compact && "Check a screenshot of a post"}
+        </button>
+        {!compact && <p id="shot-off" style={{ margin: "4px 0 0" }}>The screenshot checker uses AI, which isn't turned on in this version of the app yet.</p>}
+        {compact && <span id="shot-off" className="sr-only">The screenshot checker uses AI, which isn't turned on yet.</span>}
+      </div>
+    );
+  }
   if (!user) {
     return (
       <button style={secondaryButton} onClick={onGoToAccount}>

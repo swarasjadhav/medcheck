@@ -16,6 +16,10 @@ site there. Any page outside the list is thrown away in code, whatever the AI sa
 
 The website search is off unless `GEMINI_SITE_SEARCH=on`. Off means the AI uses only the two free sources.
 
+Whenever the server opens a page, it follows redirects itself, one hop at a time (at most 3), and checks each address against the list before opening it. A redirect to a site that isn't on the list is refused.
+
+A page a person gives in "Add a claim you saw online" is used the same way: it must be on the list, Gemini checks the person's summary against the page, and the claim then goes through every step below with that page as one of the sources.
+
 ## How one claim is made
 
 1. **Safety filter (code).** Emergencies, doses and empty claims stop here.

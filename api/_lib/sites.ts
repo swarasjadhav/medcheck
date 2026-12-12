@@ -140,22 +140,33 @@ export function htmlToText(html: string): string {
 
 export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
-/** The text of one allowed page, or null. Redirects must stay on the allow-list. */
+/** The text of one allowed page, or null. Every redirect is checked against the allow-list before
+ *  it's followed (at most 3), so a link can't send our server to a site off the list. */
 export async function readPage(url: string, fetchImpl: FetchLike = fetch): Promise<string | null> {
-  if (!siteFor(url)) return null;
+  let at = url;
   try {
-    const res = await fetchImpl(url, {
-      headers: { "user-agent": USER_AGENT, accept: "text/html,text/plain" },
-      redirect: "follow",
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    });
-    if (!res.ok || (res.url && !siteFor(res.url))) return null;
-    const type = res.headers.get("content-type") ?? "";
-    if (!/text\/html|text\/plain|application\/xhtml/.test(type)) return null;
-    const body = await res.text();
-    if (body.length > MAX_PAGE_BYTES) return null;
-    const text = type.includes("html") ? htmlToText(body) : body;
-    return text.length >= 200 ? text : null;
+    for (let hop = 0; hop <= 3; hop++) {
+      if (!siteFor(at)) return null;
+      const res = await fetchImpl(at, {
+        headers: { "user-agent": USER_AGENT, accept: "text/html,text/plain" },
+        redirect: "manual",
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      });
+      if (res.status >= 300 && res.status < 400) {
+        const next = res.headers.get("location");
+        if (!next) return null;
+        at = new URL(next, at).toString();
+        continue;
+      }
+      if (!res.ok || (res.url && !siteFor(res.url))) return null;
+      const type = res.headers.get("content-type") ?? "";
+      if (!/text\/html|text\/plain|application\/xhtml/.test(type)) return null;
+      const body = await res.text();
+      if (body.length > MAX_PAGE_BYTES) return null;
+      const text = type.includes("html") ? htmlToText(body) : body;
+      return text.length >= 200 ? text : null;
+    }
+    return null;
   } catch {
     return null;
   }
@@ -258,7 +269,7 @@ export function makeSiteSearch(gen: GenFn, fetchImpl: FetchLike = fetch): SiteSe
   };
 }
 
-function titleFrom(text: string, fallback: string | undefined, url: string): string {
+export function titleFrom(text: string, fallback: string | undefined, url: string): string {
   const first = text.split("\n").map((l) => l.replace(/\.$/, "").trim()).find((l) => l.length >= 8 && l.length <= 120);
   return first ?? (fallback && !/^[a-z0-9.-]+$/i.test(fallback) ? fallback : siteFor(url)!.name);
 }

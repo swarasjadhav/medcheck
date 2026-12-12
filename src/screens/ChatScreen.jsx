@@ -13,13 +13,14 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Bot, Send } from "lucide-react";
 import { callApi } from "../lib/api.js";
-import { sameClaims, searchTopics } from "../lib/search.js";
+import { sameClaims } from "../lib/search.js";
 import { AnswerBody, ConsentBox, agreeToAi, useAiAnswersOn } from "../AiAnswer.jsx";
 import ScreenshotCheck from "../ScreenshotCheck.jsx";
 import { COLORS, SANS, ClaimRow, ScreenTitle, Verdict, secondaryButton } from "../ui.jsx";
 
 const STARTERS = ["Does cracking your knuckles cause arthritis?", "Is sugar bad for kids' behavior?", "Do energy drinks dehydrate you?"];
 const NOT_COVERED = "The trusted sources didn't give a checked answer for this, so I won't guess.";
+const AI_OFF = "This claim isn't in MedCheck yet. Searching trusted health sites with AI isn't turned on in this version of the app yet, so I can't look it up right now.";
 
 let saved = []; // keeps the conversation while switching screens, until the app is closed
 
@@ -59,13 +60,14 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, o
       add({ from: "bot", kind: "reviewed", question, results: same });
       return;
     }
-    const { results } = searchTopics(topics, question);
+    // Not one of MedCheck's claims: the AI searches PubMed and the trusted health sites. Loosely
+    // similar claims aren't listed, because they answer a different question.
     if (!aiOn) {
-      add({ from: "bot", kind: "close", question, results: results.slice(0, 3), text: "We haven't reviewed that claim yet." });
+      add({ from: "bot", kind: "text", text: AI_OFF });
       return;
     }
     if (!user) {
-      add({ from: "bot", kind: "signin", question, results: results.slice(0, 3) });
+      add({ from: "bot", kind: "signin", question });
       return;
     }
     const id = `${Date.now()}-ai`;
@@ -116,7 +118,7 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, o
         onSubmit={(e) => { e.preventDefault(); send(text); }}
         style={{ borderTop: `1px solid ${COLORS.border}`, background: COLORS.white, padding: "10px 12px", display: "flex", gap: 8, alignItems: "flex-end" }}
       >
-        {aiOn && <ScreenshotCheck compact user={user} onGoToAccount={onGoToAccount} onPick={send} />}
+        <ScreenshotCheck compact aiOn={aiOn} user={user} onGoToAccount={onGoToAccount} onPick={send} />
         <label htmlFor="chat-input" className="sr-only">Your question</label>
         <input
           id="chat-input"
@@ -149,22 +151,18 @@ function BotReply({ m, topics, onOpenTopic, onGoToAccount, onAgree, onCancel }) 
       </>
     );
   }
-  if (m.kind === "close" || m.kind === "signin") {
+  if (m.kind === "signin") {
     return (
       <>
-        <p style={{ margin: "0 0 10px" }}>
-          {m.kind === "signin" ? "We haven't reviewed that claim yet. Sign in and I'll check PubMed and trusted health sites for you." : m.text}
-        </p>
-        {m.kind === "signin" && <button style={{ ...secondaryButton, marginBottom: 10 }} onClick={onGoToAccount}>Sign in</button>}
-        {m.results.length > 0 && <p style={{ margin: "0 0 8px", color: COLORS.muted }}>The closest claims we've reviewed:</p>}
-        {rows(m.results)}
+        <p style={{ margin: "0 0 10px" }}>This claim isn't in MedCheck yet. Sign in and I'll search PubMed and trusted health sites for you.</p>
+        <button style={secondaryButton} onClick={onGoToAccount}>Sign in</button>
       </>
     );
   }
   if (m.kind === "waiting") {
     return (
       <p style={{ margin: 0, display: "flex", alignItems: "center", gap: 8 }}>
-        <Bot size={16} aria-hidden="true" /> Reading PubMed and trusted health sites… this can take a minute.
+        <Bot size={16} aria-hidden="true" /> Searching PubMed and trusted health sites for articles… this can take a minute.
       </p>
     );
   }

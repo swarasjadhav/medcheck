@@ -6,15 +6,24 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build && node scripts/prerender-claims.mjs",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "app:sync": "npm run build && npx cap sync",
+    "app:icons": "capacitor-assets generate --android --ios",
+    "app:android": "npx cap open android",
+    "app:ios": "npx cap open ios"
   },
   "dependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/ios": "^8.6.3",
     "@supabase/supabase-js": "^2.110.0",
     "lucide-react": "^0.383.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^8.6.3",
     "@vitejs/plugin-react": "^4.3.1",
     "vite": "^5.4.1"
   },

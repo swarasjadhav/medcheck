@@ -12,10 +12,9 @@ Plain HTML and CSS, no build step. This is the public site for MedCheck: the hom
 
 ## Before you publish
 
-1. Replace every `team-email@example.com` with your real team email. Check with:
-   `grep -rn "example.com" website/` (it should print nothing).
+1. Check that `medcheck.contact@gmail.com` is still the team email on every page.
 2. Have a parent, teacher or adviser read `privacy.html` and `terms.html`.
-3. When the store listings go live, replace the two "Coming soon" lines in `index.html` with the store links.
+3. When the store listings go live, paste the two store links into `site-config.js`. The "Coming soon" buttons turn into download buttons. That's the only file to change.
 
 ## Preview on your computer
 

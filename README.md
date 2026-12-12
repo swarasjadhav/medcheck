@@ -66,6 +66,22 @@ Then open the address it prints, usually http://localhost:5173.
 
 To make a production build: `npm run build`.
 
+## Build the phone apps
+
+The iPhone and Android apps use [Capacitor](https://capacitorjs.com), which puts the same app inside a real phone app. The `android/` and `ios/` folders are the native projects.
+
+- App ID: `io.github.swarasjadhav.medcheck`. It can't change after the first upload to a store.
+- Store version: 1.0.0 (build 1). Raise `versionCode` in `android/app/build.gradle` and the build number in Xcode for every upload.
+
+```bash
+npm install
+npm run app:sync      # build the app and copy it into both phone projects
+npm run app:android   # open Android Studio (any computer)
+npm run app:ios       # open Xcode (Mac with Xcode 26 or newer)
+```
+
+Run `npm run app:sync` after every change, before building a new release. If you change the icon or splash screens in `assets/`, run `npm run app:icons` first. Signing, testing and store upload are in our build and launch guide. Signing keys (`.jks`) must never be committed.
+
 ## How the code is organized
 
 ```

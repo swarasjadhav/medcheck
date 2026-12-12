@@ -1,7 +1,7 @@
-// Account: sign in, create an account, reset a password, sign out, delete the account,
+// Account: sign in, create an account, reset or change a password, sign out, delete the account,
 // plus links about MedCheck. Uses Supabase email + password accounts.
 import React, { useState } from "react";
-import { ChevronRight, LogOut, Trash2, ExternalLink } from "lucide-react";
+import { ChevronRight, LogOut, Trash2, ExternalLink, KeyRound } from "lucide-react";
 import { supabase, accountsEnabled } from "../lib/supabase.js";
 import { WEBSITE_URL, publicOrigin } from "../config.js";
 import { COLORS, SANS, SERIF, Disclaimer, ScreenTitle, SectionLabel, primaryButton, secondaryButton } from "../ui.jsx";
@@ -72,11 +72,29 @@ function SignInForms() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [needsConfirm, setNeedsConfirm] = useState(false);
+
+  const resendConfirmation = async () => {
+    setError("");
+    setBusy(true);
+    const { error: err } = await supabase.auth.resend({
+      type: "signup",
+      email: email.trim(),
+      options: { emailRedirectTo: `${publicOrigin()}/account` },
+    });
+    setBusy(false);
+    if (err) setError(friendlyError(err));
+    else {
+      setNeedsConfirm(false);
+      setNotice(`We sent a new confirmation link to ${email.trim()}.`);
+    }
+  };
 
   const switchMode = (next) => {
     setMode(next);
     setError("");
     setNotice("");
+    setNeedsConfirm(false);
   };
 
   const submit = async (event) => {
@@ -96,7 +114,10 @@ function SignInForms() {
     try {
       if (mode === "signIn") {
         const { error: err } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
-        if (err) setError(friendlyError(err));
+        if (err) {
+          setError(friendlyError(err));
+          setNeedsConfirm(/email not confirmed/i.test(err.message || ""));
+        }
       } else if (mode === "signUp") {
         const { data, error: err } = await supabase.auth.signUp({
           email: cleanEmail,
@@ -164,6 +185,11 @@ function SignInForms() {
         )}
         <Message kind="error">{error}</Message>
         <Message kind="notice">{notice}</Message>
+        {needsConfirm && (
+          <button type="button" onClick={resendConfirmation} disabled={busy} style={{ ...linkButton, display: "block", margin: "0 auto 10px" }}>
+            Send the confirmation email again
+          </button>
+        )}
 
         <label htmlFor="account-email" style={labelStyle}>
           Email
@@ -252,12 +278,14 @@ const linkButton = {
 
 function NewPasswordForm({ onDone }) {
   const [password, setPassword] = useState("");
+  const [again, setAgain] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   const submit = async (event) => {
     event.preventDefault();
     if (password.length < MIN_PASSWORD) return setError(`Use a password with at least ${MIN_PASSWORD} characters.`);
+    if (password !== again) return setError("The two passwords don't match.");
     setBusy(true);
     const { error: err } = await supabase.auth.updateUser({ password });
     setBusy(false);
@@ -280,9 +308,82 @@ function NewPasswordForm({ onDone }) {
         onChange={(e) => setPassword(e.target.value)}
         style={inputStyle}
       />
+      <label htmlFor="new-password-again" style={labelStyle}>
+        Type it again
+      </label>
+      <input
+        id="new-password-again"
+        type="password"
+        autoComplete="new-password"
+        value={again}
+        onChange={(e) => setAgain(e.target.value)}
+        style={inputStyle}
+      />
       <button type="submit" disabled={busy} style={{ ...primaryButton, width: "100%", opacity: busy ? 0.6 : 1 }}>
         {busy ? "Saving…" : "Save new password"}
       </button>
+    </form>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Change password while signed in
+// ---------------------------------------------------------------------------
+
+function ChangePasswordForm({ email, onDone, onCancel }) {
+  const [current, setCurrent] = useState("");
+  const [password, setPassword] = useState("");
+  const [again, setAgain] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const submit = async (event) => {
+    event.preventDefault();
+    setError("");
+    if (!current) return setError("Enter your current password.");
+    if (password.length < MIN_PASSWORD) return setError(`Use a new password with at least ${MIN_PASSWORD} characters.`);
+    if (password !== again) return setError("The two new passwords don't match.");
+    if (password === current) return setError("Choose a password that's different from your current one.");
+    setBusy(true);
+    try {
+      // Check the current password first, so someone at an unlocked phone can't change it.
+      const { error: checkErr } = await supabase.auth.signInWithPassword({ email, password: current });
+      if (checkErr) {
+        setError(/invalid login credentials/i.test(checkErr.message || "") ? "Your current password isn't right." : friendlyError(checkErr));
+        return;
+      }
+      const { error: err } = await supabase.auth.updateUser({ password });
+      if (err) setError(friendlyError(err));
+      else onDone();
+    } catch (err) {
+      setError(friendlyError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const field = (id, label, value, setValue, autoComplete) => (
+    <>
+      <label htmlFor={id} style={labelStyle}>{label}</label>
+      <input id={id} type="password" autoComplete={autoComplete} value={value} onChange={(e) => setValue(e.target.value)} style={inputStyle} />
+    </>
+  );
+
+  return (
+    <form onSubmit={submit} noValidate style={{ marginBottom: 12, padding: 14, borderRadius: 10, border: `1px solid ${COLORS.border}` }}>
+      <h2 style={{ fontFamily: SERIF, fontSize: 16, color: COLORS.dark, margin: "0 0 10px" }}>Change your password</h2>
+      <Message kind="error">{error}</Message>
+      {field("current-password", "Current password", current, setCurrent, "current-password")}
+      {field("changed-password", `New password (at least ${MIN_PASSWORD} characters)`, password, setPassword, "new-password")}
+      {field("changed-password-again", "Type the new password again", again, setAgain, "new-password")}
+      <div style={{ display: "flex", gap: 8 }}>
+        <button type="button" onClick={onCancel} disabled={busy} style={{ ...secondaryButton, flex: 1 }}>
+          Cancel
+        </button>
+        <button type="submit" disabled={busy} style={{ ...primaryButton, flex: 1, opacity: busy ? 0.6 : 1 }}>
+          {busy ? "Saving…" : "Save"}
+        </button>
+      </div>
     </form>
   );
 }
@@ -293,6 +394,8 @@ function NewPasswordForm({ onDone }) {
 
 function SignedIn({ user, savedCount, onAccountDeleted }) {
   const [confirming, setConfirming] = useState(false);
+  const [changing, setChanging] = useState(false);
+  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -333,6 +436,27 @@ function SignedIn({ user, savedCount, onAccountDeleted }) {
         {savedCount === 1 ? "1 saved claim" : `${savedCount} saved claims`} in your account
       </p>
       <Message kind="error">{error}</Message>
+      <Message kind="notice">{notice}</Message>
+      {changing ? (
+        <ChangePasswordForm
+          email={user.email}
+          onCancel={() => setChanging(false)}
+          onDone={() => {
+            setChanging(false);
+            setNotice("Your new password is saved.");
+          }}
+        />
+      ) : (
+        <button
+          onClick={() => {
+            setNotice("");
+            setChanging(true);
+          }}
+          style={{ ...secondaryButton, width: "100%", marginBottom: 10 }}
+        >
+          <KeyRound size={15} aria-hidden="true" /> Change password
+        </button>
+      )}
       <button onClick={signOut} style={{ ...secondaryButton, width: "100%", marginBottom: 10 }}>
         <LogOut size={15} aria-hidden="true" /> Sign out
       </button>

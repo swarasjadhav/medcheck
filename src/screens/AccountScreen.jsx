@@ -1,9 +1,9 @@
 // Account: sign in, create an account, reset or change a password, sign out, delete the account,
 // plus links about MedCheck. Uses Supabase email + password accounts.
-import React, { useState } from "react";
-import { ChevronRight, LogOut, Trash2, ExternalLink, KeyRound } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { ChevronRight, LogOut, Trash2, ExternalLink, KeyRound, ClipboardCheck } from "lucide-react";
 import { supabase, accountsEnabled } from "../lib/supabase.js";
-import { WEBSITE_URL, publicOrigin } from "../config.js";
+import { WEBSITE_URL, publicOrigin, isNativeApp } from "../config.js";
 import { getTextSize, setTextSize, TEXT_SIZES } from "../lib/text-size.js";
 import { COLORS, SANS, SERIF, Disclaimer, ScreenTitle, SectionLabel, primaryButton, secondaryButton } from "../ui.jsx";
 
@@ -394,7 +394,24 @@ function ChangePasswordForm({ email, onDone, onCancel }) {
 // Signed in
 // ---------------------------------------------------------------------------
 
-function SignedIn({ user, savedCount, onAccountDeleted }) {
+// True when this account is in the team_members table. The review screen is web only,
+// so the app on phones never shows the link.
+function useIsTeam(user) {
+  const [isTeam, setIsTeam] = useState(false);
+  useEffect(() => {
+    setIsTeam(false);
+    if (!supabase || !user || isNativeApp()) return undefined;
+    let live = true;
+    supabase.from("team_members").select("user_id").eq("user_id", user.id).maybeSingle()
+      .then(({ data }) => { if (live) setIsTeam(Boolean(data)); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [user]);
+  return isTeam;
+}
+
+function SignedIn({ user, savedCount, onAccountDeleted, onOpenReview }) {
+  const isTeam = useIsTeam(user);
   const [confirming, setConfirming] = useState(false);
   const [changing, setChanging] = useState(false);
   const [notice, setNotice] = useState("");
@@ -437,6 +454,11 @@ function SignedIn({ user, savedCount, onAccountDeleted }) {
       <p style={{ fontFamily: SANS, fontSize: 13.5, color: COLORS.muted, margin: "0 0 16px" }}>
         {savedCount === 1 ? "1 saved claim" : `${savedCount} saved claims`} in your account
       </p>
+      {isTeam && onOpenReview && (
+        <button onClick={onOpenReview} style={{ ...primaryButton, width: "100%", marginBottom: 10 }}>
+          <ClipboardCheck size={15} aria-hidden="true" /> Team review: drafts, add claims, accuracy test
+        </button>
+      )}
       <Message kind="error">{error}</Message>
       <Message kind="notice">{notice}</Message>
       {changing ? (
@@ -574,7 +596,7 @@ function TextSizePicker() {
   );
 }
 
-export default function AccountScreen({ auth, savedCount, onOpenHowWeRate, onOpenVolunteer }) {
+export default function AccountScreen({ auth, savedCount, onOpenHowWeRate, onOpenVolunteer, onOpenReview }) {
   const [deleted, setDeleted] = useState(false);
   const [passwordChanged, setPasswordChanged] = useState(false);
   const { user, ready, recovering, finishRecovery } = auth;
@@ -603,7 +625,7 @@ export default function AccountScreen({ auth, savedCount, onOpenHowWeRate, onOpe
     body = (
       <>
         <Message kind="notice">{passwordChanged ? "Your new password is saved." : ""}</Message>
-        <SignedIn user={user} savedCount={savedCount} onAccountDeleted={() => setDeleted(true)} />
+        <SignedIn user={user} savedCount={savedCount} onAccountDeleted={() => setDeleted(true)} onOpenReview={onOpenReview} />
       </>
     );
   } else {

@@ -221,7 +221,7 @@ export default function App() {
           />
         )}
         {screen === "account" && (
-          <AccountScreen auth={auth} savedCount={saves.savedIds.length} onOpenHowWeRate={() => go("howWeRate")} onOpenVolunteer={() => go("volunteer")} />
+          <AccountScreen auth={auth} savedCount={saves.savedIds.length} onOpenHowWeRate={() => go("howWeRate")} onOpenVolunteer={() => go("volunteer")} onOpenReview={() => go("review")} />
         )}
         {screen === "volunteer" && <VolunteerScreen user={auth.user} onGoToAccount={() => go("account")} />}
         {screen === "howWeRate" && <HowWeRateScreen onBack={goBack} />}

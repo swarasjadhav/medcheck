@@ -10,7 +10,7 @@ import { supabase } from "./lib/supabase.js";
 import ReportButton from "./ReportSheet.jsx";
 import { relatedClaims } from "./lib/related.js";
 import RewriteTools from "./RewriteTools.jsx";
-import { COLORS, SANS, SERIF, ClaimRow, EvidenceMeter, SectionLabel, primaryButton, secondaryButton } from "./ui.jsx";
+import { COLORS, SANS, SERIF, ClaimRow, EvidenceMeter, SectionLabel, Verdict, primaryButton, secondaryButton } from "./ui.jsx";
 
 export const CONSENT_TEXT =
   "To answer, MedCheck sends what you type, or a screenshot you choose, to Google's Gemini, an AI service. " +
@@ -58,7 +58,7 @@ export function ConsentBox({ onAgree, onCancel }) {
 
 export const agreeToAi = () => callApi("ai-consent", { agree: true });
 
-export default function AiAnswer({ query, user, onGoToAccount, topics = [], onOpenTopic }) {
+export default function AiAnswer({ query, user, onGoToAccount, topics = [], onOpenTopic, onClaimsAdded }) {
   const [state, setState] = useState({ step: "idle" });
   const claim = query.trim();
   useEffect(() => setState({ step: "idle" }), [claim]);
@@ -69,6 +69,7 @@ export default function AiAnswer({ query, user, onGoToAccount, topics = [], onOp
     try {
       const out = await callApi("ai-answer", { claim });
       setState({ step: "done", out });
+      if (out.added_claim_id) onClaimsAdded?.();
     } catch (e) {
       if (e.message === "consent_needed") setState({ step: "consent" });
       else setState({ step: "error", error: e.message });
@@ -128,6 +129,7 @@ export function AnswerBody({ out, query = "", topics = [], onOpenTopic }) {
       <p style={{ display: "inline-flex", alignItems: "center", gap: 6, margin: "0 0 10px", padding: "4px 10px", borderRadius: 999, background: "#F1ECE2", fontSize: 12, fontWeight: 700 }}>
         <Bot size={13} aria-hidden="true" /> {out.label}
       </p>
+      {out.rating && <Verdict level={out.rating} />}
       {out.rating && <EvidenceMeter level={out.rating} />}
       {out.short && <p style={{ fontFamily: SERIF, fontSize: 16, margin: "10px 0" }}>{out.short}</p>}
       <ul style={{ paddingLeft: 20, margin: "0 0 10px" }}>
@@ -168,6 +170,12 @@ export function AnswerBody({ out, query = "", topics = [], onOpenTopic }) {
         ))}
       </ol>
       <p style={{ fontSize: 12, color: COLORS.muted, margin: "0 0 10px" }}>{out.credit}. This isn't medical advice.</p>
+      {out.added_claim_id && (
+        <div role="status" style={{ margin: "0 0 10px", padding: "10px 12px", borderRadius: 10, background: "#E6F3EF" }}>
+          <p style={{ margin: "0 0 8px", fontWeight: 600 }}>This answer passed every check and was added to MedCheck's claims, labeled "Summarized by AI".</p>
+          {onOpenTopic && <button style={secondaryButton} onClick={() => onOpenTopic({ id: out.added_claim_id })}>Open the new claim</button>}
+        </div>
+      )}
       {out.id && <RewriteTools target={{ answer: out.id }} />}
       {out.id && <ReportButton aiDraftId={out.id} />}
       <Related related={related} onOpenTopic={onOpenTopic} />

@@ -46,3 +46,20 @@ test("every rating has its own card colors", () => {
   const tints = new Set(LEVEL_ORDER.map((l) => (LEVEL_THEMES as Record<string, { tint: string }>)[l].tint));
   assert.equal(tints.size, LEVEL_ORDER.length);
 });
+
+test("the chat only calls a claim 'already checked' when it's really the same claim", async () => {
+  const { sameClaims } = await import("../src/lib/search.js");
+  const { TOPICS } = await import("../src/topics-data.js");
+  const ids = (q: string) => (sameClaims(TOPICS, q) as { id: string }[]).map((t) => t.id);
+  assert.deepEqual(ids("does orange juice make u orange"), []);
+  assert.deepEqual(ids("Is sugar bad for kids' behavior?"), []);
+  assert.deepEqual(ids("does vitamin c prevent colds"), ["vitamin-c-colds"]);
+  assert.deepEqual(ids("does sugar make kids hyper"), ["sugar-hyperactivity"]);
+  assert.deepEqual(ids("Does cracking your knuckles cause arthritis?"), ["knuckle-cracking-arthritis"]);
+});
+
+test("every rating has a plain verdict", async () => {
+  const { EVIDENCE_LEVELS } = await import("../src/evidence-levels.js");
+  const v = Object.fromEntries(Object.entries(EVIDENCE_LEVELS).map(([k, x]) => [k, (x as { verdict: string }).verdict]));
+  assert.deepEqual(v, { strong: "True", limited: "Possibly true", unclear: "Unclear", contradicts: "False" });
+});

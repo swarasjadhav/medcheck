@@ -28,13 +28,20 @@ function stem(word) {
   return word;
 }
 
+// Words that mean the same thing for matching ("kids" and "children").
+const SAME_WORD = new Map([
+  ["children", "kid"], ["child", "kid"], ["kid", "kid"], ["teen", "teen"], ["teenager", "teen"],
+  ["hyperactive", "hyper"], ["hyperactivity", "hyper"], ["nearsighted", "myopia"], ["nearsightedness", "myopia"],
+  ["eyesight", "vision"], ["sight", "vision"], ["pimple", "acne"], ["breakout", "acne"],
+]);
+
 export function searchWords(text) {
   return String(text || "")
     .toLowerCase()
     .replace(/['’]/g, "")
     .split(/[^a-z0-9]+/)
     .filter((w) => w.length > 1 && !STOP_WORDS.has(w))
-    .map(stem);
+    .map((w) => SAME_WORD.get(w) || SAME_WORD.get(stem(w)) || stem(w));
 }
 
 // How much a match counts, depending on where the word appears.
@@ -105,4 +112,38 @@ export function searchTopics(topics, query) {
   const strongEnough = WEIGHTS.claim * Math.min(2, queryWords.length);
   const closeOnly = top.missed > 0 || top.score < strongEnough;
   return { results: results.map((s) => s.topic), closeOnly, queryWords };
+}
+
+// Words that rarely change what a claim is about, so a question can leave them out and still be the
+// same claim ("vitamin c and colds" is the claim "Vitamin C prevents the common cold").
+const LOOSE_WORDS = new Set(
+  ("prevent reduce increase improve boost remove treat damage directly automatically dramatically permanently " +
+    "proven benefit beyond common body need day better health healthy adult every daily keep keeps going while " +
+    "shut night from being").split(" ").map(stem)
+);
+
+/**
+ * The claims that are the same claim as the question, for the chat and the "already checked"
+ * answer. Stricter than searchTopics: every key word of the claim (or one of its other wordings)
+ * must be in the question, and most of the question's words must be in the claim. So "does orange
+ * juice make you orange" is not "orange juice for a cold", and goes to the AI instead.
+ */
+export function sameClaims(topics, query, max = 2) {
+  const q = new Set(searchWords(query));
+  if (!q.size) return [];
+  const found = [];
+  for (const topic of topics || []) {
+    let best = 0;
+    for (const phrase of [topic.claim, ...(topic.aliases || [])]) {
+      const p = new Set(searchWords(phrase));
+      const key = [...p].filter((w) => !LOOSE_WORDS.has(w));
+      if (!key.length) continue;
+      if (key.some((w) => !q.has(w))) continue;
+      const shared = [...q].filter((w) => p.has(w)).length;
+      const coverage = shared / q.size;
+      if (coverage >= 0.6) best = Math.max(best, coverage + key.length * 0.01);
+    }
+    if (best) found.push({ topic, best });
+  }
+  return found.sort((a, b) => b.best - a.best).slice(0, max).map((f) => f.topic);
 }

@@ -1,7 +1,7 @@
 // Fact Check: search the claims we've reviewed.
 import React, { useMemo, useState } from "react";
 import { Search, ExternalLink, Lightbulb } from "lucide-react";
-import { searchTopics } from "../lib/search.js";
+import { sameClaims, searchTopics } from "../lib/search.js";
 import { COLORS, SANS, SERIF, ClaimRow, ScreenTitle, SectionLabel, secondaryButton } from "../ui.jsx";
 import { requestClaim } from "../lib/reports.js";
 import AiAnswer, { useAiAnswersOn } from "../AiAnswer.jsx";
@@ -38,7 +38,7 @@ function AskTheTeam({ query }) {
   );
 }
 
-function NotReviewedCard({ query, closeOnly, aiOn, user, onGoToAccount, topics, onOpenTopic }) {
+function NotReviewedCard({ query, closeOnly, aiOn, user, onGoToAccount, topics, onOpenTopic, onClaimsAdded }) {
   return (
     <div
       style={{
@@ -62,7 +62,7 @@ function NotReviewedCard({ query, closeOnly, aiOn, user, onGoToAccount, topics, 
       </p>
       {aiOn && (
         <div style={{ marginBottom: 14 }}>
-          <AiAnswer query={query} user={user} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} />
+          <AiAnswer query={query} user={user} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} onClaimsAdded={onClaimsAdded} />
         </div>
       )}
       <div style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 600, color: COLORS.dark, marginBottom: 6 }}>
@@ -87,13 +87,17 @@ function NotReviewedCard({ query, closeOnly, aiOn, user, onGoToAccount, topics, 
   );
 }
 
-export default function FactCheckScreen({ topics, onOpenTopic, user = null, onGoToAccount, initialQuery = "" }) {
+export default function FactCheckScreen({ topics, onOpenTopic, user = null, onGoToAccount, initialQuery = "", onClaimsAdded }) {
   const [query, setQuery] = useState(initialQuery);
   const aiOn = useAiAnswersOn();
 
   const { results, closeOnly, searched } = useMemo(() => {
     if (!query.trim()) return { results: topics, closeOnly: false, searched: false };
-    return { ...searchTopics(topics, query), searched: true };
+    const found = searchTopics(topics, query);
+    // A question of two or more words that isn't really the same claim as any we have ("does
+    // orange juice make you orange") gets the AI offer, with the closest claims under it.
+    const notTheSame = found.queryWords.length >= 2 && sameClaims(topics, query).length === 0;
+    return { ...found, closeOnly: found.closeOnly || (found.results.length > 0 && notTheSame), searched: true };
   }, [query, topics]);
 
   const nothingFound = searched && results.length === 0;
@@ -148,7 +152,7 @@ export default function FactCheckScreen({ topics, onOpenTopic, user = null, onGo
         <p role="status" aria-live="polite" className="sr-only">
           {searched ? (nothingFound ? "No reviewed claims match." : `${results.length} claims found.`) : ""}
         </p>
-        {(nothingFound || closeOnly) && <NotReviewedCard query={query} closeOnly={closeOnly} aiOn={aiOn} user={user} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} />}
+        {(nothingFound || closeOnly) && <NotReviewedCard query={query} closeOnly={closeOnly} aiOn={aiOn} user={user} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} onClaimsAdded={onClaimsAdded} />}
         {searched && results.length > 0 && (
           <SectionLabel>{closeOnly ? "Closest claims we've reviewed" : "Claims we've reviewed"}</SectionLabel>
         )}

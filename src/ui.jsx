@@ -39,6 +39,20 @@ export function Logo({ size = 22 }) {
 }
 
 // The four-bar evidence meter. Screen readers hear "Evidence: Limited evidence, 3 of 4".
+/** The plain verdict ("True", "False"...) for a rating, with one line on what it means. */
+export function Verdict({ level }) {
+  const info = EVIDENCE_LEVELS[level];
+  if (!info) return null;
+  return (
+    <p style={{ margin: "0 0 8px", display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: 8 }}>
+      <span style={{ fontFamily: SANS, fontWeight: 700, fontSize: 15, color: info.text, background: LEVEL_THEMES[level].tint, border: `1px solid ${info.color}`, borderRadius: 999, padding: "3px 12px" }}>
+        Verdict: {info.verdict}
+      </span>
+      <span style={{ fontFamily: SANS, fontSize: 13, color: COLORS.muted }}>{info.verdictNote}</span>
+    </p>
+  );
+}
+
 export function EvidenceMeter({ level, size = "md", onDark = false }) {
   const info = EVIDENCE_LEVELS[level];
   const height = size === "sm" ? 14 : 20;

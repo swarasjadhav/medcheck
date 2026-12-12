@@ -37,8 +37,9 @@ export type AnswerDeps = {
   addSpend: (usd: number) => Promise<void>;
   /** Keeps a private record (ai_drafts). Returns its id, used for reports. */
   record: (claim: string, normalized: string, stored: StoredAnswer, cost: number) => Promise<string | null>;
-  /** Saves the answer as a draft claim; the database publishes it only if every rule holds. */
-  saveDraft: (claim: string, d: Draft, check: CheckResult) => Promise<void>;
+  /** Saves the answer as a draft claim; the database publishes it only if every rule holds.
+   *  Returns the new claim's id when it was published to the claims list. */
+  saveDraft: (claim: string, d: Draft, check: CheckResult) => Promise<string | null | void>;
   sendToTeam: (claim: string) => Promise<void>;
 };
 
@@ -80,12 +81,12 @@ export async function runAnswer(rawClaim: unknown, deps: AnswerDeps): Promise<An
   const id = await deps.record(g.text, normalized, stored, cost);
 
   const shown = d.status === "ai_draft" && check.pass && d.category === "general_health_claim";
-  if (d.status === "ai_draft") await deps.saveDraft(g.text, d, check);
+  const addedClaimId = d.status === "ai_draft" ? await deps.saveDraft(g.text, d, check) : null;
   if (!shown) {
     await deps.sendToTeam(g.text);
     return { http: 200, body: { status: "sent_to_team", message: TO_TEAM } };
   }
-  return { http: 200, body: publicView(id, stored) };
+  return { http: 200, body: { ...publicView(id, stored), ...(addedClaimId ? { added_claim_id: addedClaimId } : {}) } };
 }
 
 /** What the app gets: our own summary with study links. Never the abstracts. */

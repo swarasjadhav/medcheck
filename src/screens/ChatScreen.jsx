@@ -1,26 +1,29 @@
 // Ask MedCheck: a chat for health claims. One question at a time, and every reply follows the
 // same rules as search:
-//   1. Claims the team (or the checker) already reviewed are shown first. Free, no AI.
+//   1. A claim already in MedCheck is shown only when it's really the same claim (sameClaims in
+//      lib/search.js), with its verdict. Free, no AI.
 //   2. Otherwise, with AI answers switched on, the AI answer from /api/ai-answer: only PubMed and
 //      trusted health sites, a second AI checks every sentence, each source is linked, and the
 //      reply is labeled "Summarized by AI". Diagnosis, treatment, medicine and personal-symptom
 //      questions get the safe reply and go to the team.
-//   3. If the sources don't cover it, the reply says so plainly.
+//   3. A checked answer gets a plain verdict (true, false, unclear) worked out from the rating in
+//      code, and is added to the claims list when the database allows publishing without a person.
+//   4. If the sources don't cover it, the reply says so plainly.
 // The chat has no memory between questions on purpose: each question is checked on its own.
 import React, { useEffect, useRef, useState } from "react";
 import { Bot, Send } from "lucide-react";
 import { callApi } from "../lib/api.js";
-import { searchTopics } from "../lib/search.js";
+import { sameClaims, searchTopics } from "../lib/search.js";
 import { AnswerBody, ConsentBox, agreeToAi, useAiAnswersOn } from "../AiAnswer.jsx";
 import ScreenshotCheck from "../ScreenshotCheck.jsx";
-import { COLORS, SANS, ClaimRow, ScreenTitle, secondaryButton } from "../ui.jsx";
+import { COLORS, SANS, ClaimRow, ScreenTitle, Verdict, secondaryButton } from "../ui.jsx";
 
 const STARTERS = ["Does cracking your knuckles cause arthritis?", "Is sugar bad for kids' behavior?", "Do energy drinks dehydrate you?"];
 const NOT_COVERED = "The trusted sources didn't give a checked answer for this, so I won't guess.";
 
 let saved = []; // keeps the conversation while switching screens, until the app is closed
 
-export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount }) {
+export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, onClaimsAdded }) {
   const aiOn = useAiAnswersOn();
   const [messages, setMessages] = useState(saved);
   const [text, setText] = useState("");
@@ -39,6 +42,7 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount })
     try {
       const out = await callApi("ai-answer", { claim: question });
       replace(id, { kind: "ai", out });
+      if (out.added_claim_id) onClaimsAdded?.();
     } catch (e) {
       if (e.message === "consent_needed") replace(id, { kind: "consent" });
       else replace(id, { kind: "text", text: e.message });
@@ -50,11 +54,12 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount })
     if (!question || busy) return;
     setText("");
     add({ from: "you", kind: "text", text: question });
-    const { results, closeOnly } = searchTopics(topics, question);
-    if (results.length && !closeOnly) {
-      add({ from: "bot", kind: "reviewed", question, results: results.slice(0, 3) });
+    const same = sameClaims(topics, question);
+    if (same.length) {
+      add({ from: "bot", kind: "reviewed", question, results: same });
       return;
     }
+    const { results } = searchTopics(topics, question);
     if (!aiOn) {
       add({ from: "bot", kind: "close", question, results: results.slice(0, 3), text: "We haven't reviewed that claim yet." });
       return;
@@ -136,8 +141,11 @@ function BotReply({ m, topics, onOpenTopic, onGoToAccount, onAgree, onCancel }) 
   if (m.kind === "reviewed") {
     return (
       <>
-        <p style={{ margin: "0 0 10px" }}>We've already checked this. Tap a claim to see the evidence and sources.</p>
+        <p style={{ margin: "0 0 10px" }}>MedCheck has already checked this claim.</p>
+        <Verdict level={m.results[0].verdict} />
+        <p style={{ margin: "0 0 10px" }}>{m.results[0].short}</p>
         {rows(m.results)}
+        <p style={{ margin: "6px 0 0", fontSize: 13, color: COLORS.muted }}>Tap the claim to see the evidence and sources.</p>
       </>
     );
   }

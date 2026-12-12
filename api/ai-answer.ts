@@ -63,7 +63,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       },
       // Published only if the database agrees (switch on, accuracy test recorded, general claim,
       // checker passed). Otherwise it's held as a draft and not shown.
-      saveDraft: async (claim, d, check) => { await saveAgentDraft(admin, claim, d, check, { autoPublish: true }); },
+      saveDraft: async (claim, d, check) => {
+        const saved = await saveAgentDraft(admin, claim, d, check, { autoPublish: true });
+        return saved.published === "yes_without_person" ? saved.claimId : null;
+      },
       sendToTeam: async (claim) => { await admin.from("claim_requests").insert({ user_id: user!.id, claim_text: claim }); },
     });
     return res.status(out.http).json(out.body);

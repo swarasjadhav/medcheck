@@ -111,6 +111,8 @@ export default function App() {
   };
 
   const openTopic = (topic) => go("claim", topic.id);
+  // After the AI adds a claim, reload the list so it shows up in Feed, search and the chat.
+  const reloadClaims = () => loadClaims().then(({ topics }) => setTopics(topics), () => {});
 
   const goBack = () => {
     // Opened from inside the app: use the browser's history.
@@ -204,8 +206,8 @@ export default function App() {
         {screen === "feed" && (
           <FeedScreen topics={TOPICS} onOpenTopic={openTopic} isSaved={saves.isSaved} onToggleSave={saves.toggle} />
         )}
-        {screen === "check" && <FactCheckScreen key={search.n} initialQuery={search.query} topics={TOPICS} onOpenTopic={openTopic} user={auth.user} onGoToAccount={() => go("account")} />}
-        {screen === "ask" && <ChatScreen topics={TOPICS} onOpenTopic={openTopic} user={auth.user} onGoToAccount={() => go("account")} />}
+        {screen === "check" && <FactCheckScreen key={search.n} initialQuery={search.query} topics={TOPICS} onOpenTopic={openTopic} user={auth.user} onGoToAccount={() => go("account")} onClaimsAdded={reloadClaims} />}
+        {screen === "ask" && <ChatScreen topics={TOPICS} onOpenTopic={openTopic} user={auth.user} onGoToAccount={() => go("account")} onClaimsAdded={reloadClaims} />}
         {screen === "quiz" && <QuizScreen topics={TOPICS} onOpenTopic={openTopic} />}
         {screen === "saved" && (
           <SavedScreen

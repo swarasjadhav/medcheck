@@ -139,3 +139,9 @@ test("the answer credits MedlinePlus when it uses a MedlinePlus page", async () 
   assert.match(String(r.body.credit), /MedlinePlus\.gov/);
   assert.equal("sites" in r.body, false); // the drafter's quotes stay private
 });
+
+test("an answer added to the claims list says so", async () => {
+  const { d } = deps({ saveDraft: async () => "walking-after-meals" });
+  const r = await runAnswer("Walking after meals lowers blood sugar", d);
+  assert.equal(r.body.added_claim_id, "walking-after-meals");
+});

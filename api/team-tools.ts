@@ -16,7 +16,7 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { runEvalCase } from "./_lib/accuracy.js";
+import { PubMedBusy, runEvalCase } from "./_lib/accuracy.js";
 import { pickTopics } from "./_lib/autodraft.js";
 import { knownClaims } from "./_lib/dedupe.js";
 import { friendlyGeminiError, isDailyLimit, isRateLimit, makeGen } from "./_lib/gemini.js";
@@ -78,6 +78,9 @@ async function accuracy(admin: SupabaseClient, req: VercelRequest, res: VercelRe
     return res.status(200).json({ row, total: EVAL_CASES.length });
   } catch (e) {
     console.error("accuracy test case failed", e);
+    // PubMed busy or down: the Review screen waits a minute and runs this claim again by itself,
+    // so a PubMed outage never shows up as "no evidence".
+    if (e instanceof PubMedBusy) return res.status(503).json({ error: `${e.message} Try again in a few minutes.`, retry: true, reason: "pubmed" });
     // A per-minute limit: the Review screen waits a minute and runs this case again by itself.
     const retry = isRateLimit(e) && !isDailyLimit(e);
     return res.status(retry ? 429 : 502).json({ error: friendlyGeminiError(e), retry });

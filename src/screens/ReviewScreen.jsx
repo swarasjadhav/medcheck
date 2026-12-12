@@ -452,6 +452,7 @@ function AccuracyTest() {
         const head = `Testing ${index + 1} of ${total}: `;
         const note =
           waiting === "rate" ? `${head}Google asked MedCheck to slow down, so the test is waiting a minute before it tries this claim again.`
+          : waiting === "pubmed" ? `${head}PubMed, the study database, is busy, so the test is waiting a minute before it tries this claim again.`
           : waiting === "connection" ? `${head}The connection dropped, so the test is waiting a little and trying this claim again.`
           : `${head}${EVAL_CASES[index].claim}`;
         setRun({ rows: [...rows], running: true, note });

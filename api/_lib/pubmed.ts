@@ -87,12 +87,24 @@ export function buildTerm(topic: string[], outcome: string[], filter: string): s
 }
 
 export async function esearch(term: string, retmax = 8): Promise<{ count: number; pmids: string[] }> {
-  const res = await eutils("esearch.fcgi", {
-    db: "pubmed", term, retmax: String(retmax), retmode: "json", sort: "relevance",
-  });
-  const body = (await res.json()) as { esearchresult?: { count?: string; idlist?: string[] } };
-  const pmids = (body.esearchresult?.idlist ?? []).filter((id) => /^\d{1,9}$/.test(id));
-  return { count: Number(body.esearchresult?.count ?? 0), pmids };
+  // NCBI sometimes answers 200 with an error inside ("API rate limit exceeded", or
+  // esearchresult.ERROR "Search Backend failed") and an empty list. That isn't "no studies":
+  // wait and ask again, and if it keeps happening, say PubMed failed.
+  let problem = "";
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt) await sleep(2000 * 2 ** (attempt - 1));
+    const res = await eutils("esearch.fcgi", {
+      db: "pubmed", term, retmax: String(retmax), retmode: "json", sort: "relevance",
+    });
+    const body = (await res.json().catch(() => ({ error: "unreadable answer" }))) as {
+      error?: string; esearchresult?: { count?: string; idlist?: string[]; ERROR?: string };
+    };
+    problem = body.error || body.esearchresult?.ERROR || (body.esearchresult ? "" : "no search result in the answer");
+    if (problem) continue;
+    const pmids = (body.esearchresult?.idlist ?? []).filter((id) => /^\d{1,9}$/.test(id));
+    return { count: Number(body.esearchresult?.count ?? 0), pmids };
+  }
+  throw new Error(`PubMed search had an error: ${String(problem).slice(0, 80)}`);
 }
 
 export type PubMedRecord = {

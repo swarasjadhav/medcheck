@@ -30,6 +30,7 @@ export async function callApi(path, body) {
     const err = new Error(data.error || `Something went wrong (${res.status}). Please try again.`);
     err.status = res.status;
     err.retry = data.retry === true;
+    err.reason = typeof data.reason === "string" ? data.reason : "";
     throw err;
   }
   return data;

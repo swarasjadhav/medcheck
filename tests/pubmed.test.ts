@@ -49,3 +49,20 @@ test("esearch and efetch send tool, email and key, and retry when NCBI says slow
   assert.equal(u.searchParams.get("api_key"), "test-key");
   assert.equal(calls, 3);
 });
+
+test("an error inside a 200 answer is retried, not read as zero studies", async () => {
+  let calls = 0;
+  _setTestHooks({
+    sleep: async () => {},
+    fetch: async () => {
+      calls++;
+      if (calls === 1) return Response.json({ error: "API rate limit exceeded" });
+      if (calls === 2) return Response.json({ esearchresult: { ERROR: "Search Backend failed", idlist: [] } });
+      return Response.json({ esearchresult: { count: "1", idlist: ["11111111"] } });
+    },
+  });
+  assert.deepEqual((await esearch("x")).pmids, ["11111111"]);
+  assert.equal(calls, 3);
+  _setTestHooks({ sleep: async () => {}, fetch: async () => Response.json({ esearchresult: { ERROR: "Search Backend failed" } }) });
+  await assert.rejects(esearch("x"), /PubMed search had an error: Search Backend failed/);
+});

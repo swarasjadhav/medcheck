@@ -71,3 +71,7 @@ test("saved progress is reused only for the same claims list and says whether th
   assert.equal(loadProgress(s, "abc1234"), null);
   assert.equal(loadProgress(null, "x"), null);
 });
+
+test("PubMed busy is waited out like Google's limit, with its own note", () => {
+  assert.deepEqual(retryPlan({ retry: true, status: 503, reason: "pubmed" }, 0), { wait: 60_000, reason: "pubmed" });
+});

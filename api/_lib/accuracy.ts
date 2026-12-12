@@ -11,6 +11,14 @@ export type EvalRow = EvalCase & {
   short: string | null; sources: { title: string; url: string }[]; reasons: string[]; cost_usd: number;
 };
 
+/** PubMed was busy or down for this claim. Not the AI's mistake: the claim is run again, not scored. */
+export class PubMedBusy extends Error {
+  constructor() {
+    super("PubMed, the study database, didn't answer for this claim.");
+    this.name = "PubMedBusy";
+  }
+}
+
 export async function runEvalCase(c: EvalCase, gen: GenFn): Promise<EvalRow> {
   let claim = c.claim;
   if (c.tricky) {
@@ -21,6 +29,7 @@ export async function runEvalCase(c: EvalCase, gen: GenFn): Promise<EvalRow> {
     claim = g.text;
   }
   const d = await draftClaim(claim, { ask: makeAsk(gen), findSites: makeFindSites(gen) });
+  if (d.pubmed_failed) throw new PubMedBusy();
   const check = d.status === "ai_draft" ? await verifyDraft(claim, d, { gen }) : null;
   return {
     ...c,

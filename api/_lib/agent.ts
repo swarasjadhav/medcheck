@@ -149,6 +149,8 @@ export type Draft = {
   sites?: SitePage[];
   trace?: string[];
   problems?: string[];
+  /** PubMed itself couldn't be searched (busy or down), so this result isn't a real "no studies". */
+  pubmed_failed?: boolean;
   tokens: { input: number; output: number };
   cost_usd: number;
 };
@@ -163,6 +165,8 @@ export type AgentDeps = {
   findEvidence?: (topic: string[], outcome: string[]) => Promise<PubMedRecord[]>;
   /** The trusted-website search. Left out, the drafter uses PubMed only. */
   findSites?: SiteSearchFn;
+  /** Tests skip the real wait before a PubMed retry. */
+  sleep?: (ms: number) => Promise<unknown>;
 };
 
 export const costUsd = (t: { input: number; output: number }, model = draftModel()) => geminiCostUsd(model, t);
@@ -173,8 +177,9 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
   const tokens = { input: 0, output: 0 };
   let extraUsd = 0; // the website search, priced separately (it includes search fees)
   const add = (u: Usage) => { tokens.input += u.input_tokens; tokens.output += u.output_tokens; };
+  let pubmedDown = false; // set when PubMed couldn't be searched at all, even on the second try
   const done = (d: Omit<Draft, "tokens" | "cost_usd">): Draft =>
-    ({ ...d, tokens, cost_usd: Math.round((costUsd(tokens) + extraUsd) * 1e6) / 1e6 });
+    ({ ...d, ...(pubmedDown ? { pubmed_failed: true } : {}), tokens, cost_usd: Math.round((costUsd(tokens) + extraUsd) * 1e6) / 1e6 });
 
   try {
     // Diagnosis, treatment choices and someone's own symptoms or results go to the team, with no AI cost.
@@ -204,7 +209,13 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
     // Exact phrases can miss: PubMed matches them word for word. With few results, try once more
     // with shorter, everyday search words before giving up.
     let records = firstRecords;
-    if (records.length < 3) {
+    if (pubmedError) {
+      // PubMed was busy or down, not empty: wait a little and run the same search once more.
+      // Simpler words wouldn't help here, and would only add more requests to a busy PubMed.
+      await (deps.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms))))(5000);
+      pubmedError = "";
+      records = await searchPubMed(words.data.topic, words.data.outcome);
+    } else if (records.length < 3) {
       const simpler = await ask("words", WordsSchema, RULES,
         `A PubMed search with these phrases found almost nothing: topic ${JSON.stringify(words.data.topic)}, outcome ${JSON.stringify(words.data.outcome)}. ` +
         `Give simpler search phrases of 1 or 2 common words each, including other common names for the same things ` +
@@ -213,6 +224,7 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
       const more = await searchPubMed(simpler.data.topic, simpler.data.outcome);
       records = [...records, ...more.filter((r) => !records.some((x) => x.pmid === r.pmid))];
     }
+    pubmedDown = Boolean(pubmedError) && records.length === 0;
     if (records.length === 0 && pages.length === 0) {
       return done({ status: "no_evidence", category, problems: [pubmedError
         ? `PubMed couldn't be searched (${pubmedError}), and the trusted health websites found nothing.`

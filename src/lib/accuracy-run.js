@@ -11,7 +11,8 @@ export const casesSignature = (cases = EVAL_CASES) => cases.map((c) => c.claim).
 /** What the waiting rules say for this error: { wait, reason } to try again, or null to stop. */
 export function retryPlan(err, tries) {
   // Google's per-minute limit: wait a minute and run the same claim again, up to 3 times.
-  if (err?.retry && tries < 3) return { wait: 60_000, reason: "rate" };
+  // PubMed busy: same, so a PubMed outage is never scored as "no evidence".
+  if (err?.retry && tries < 3) return { wait: 60_000, reason: err.reason === "pubmed" ? "pubmed" : "rate" };
   // No answer at all ("Failed to fetch": the connection dropped, the Wi-Fi blinked, the computer
   // slept), or Vercel's own gateway errors (500, 503, 504: the function crashed or ran out of time).
   // Try the same claim twice more, waiting 20 then 40 seconds.

@@ -123,11 +123,43 @@ test("when the first PubMed search finds almost nothing, it tries simpler words 
 });
 
 test("no evidence says why, and a PubMed outage is named instead of hidden", async () => {
+  let searches = 0;
+  const log: { step: string; prompt: string; system: string }[] = [];
   const d = await draftClaim("Vitamin C prevents the common cold", {
-    ask: fakeAsk({ ...base }), findEvidence: async () => { throw new Error("PubMed esearch.fcgi failed with HTTP 403"); }, findSites: noSites,
+    ask: fakeAsk({ ...base }, log), findEvidence: async () => { searches++; throw new Error("PubMed esearch.fcgi failed with HTTP 403"); },
+    findSites: noSites, sleep: async () => {},
   });
   assert.equal(d.status, "no_evidence");
+  assert.equal(d.pubmed_failed, true);
+  assert.equal(searches, 2); // the same search once more, not simpler words
+  assert.equal(log.filter((l) => l.step === "words").length, 1);
   assert.match(d.problems![0], /PubMed couldn't be searched \(PubMed esearch.fcgi failed with HTTP 403\)/);
+});
+
+test("PubMed busy once: the same search runs again and the claim still gets its studies", async () => {
+  let searches = 0;
+  const waits: number[] = [];
+  const d = await draftClaim("Exercise helps treat depression", {
+    ask: fakeAsk({ ...base, summary: GOOD_SUMMARY }),
+    findEvidence: async () => { if (++searches === 1) throw new Error("PubMed esearch.fcgi kept failing after 4 tries"); return RECORDS; },
+    findSites: noSites, sleep: async (ms) => void waits.push(ms),
+  });
+  assert.equal(d.status, "ai_draft");
+  assert.equal(d.pubmed_failed, undefined);
+  assert.deepEqual(waits, [5000]);
+  assert.ok((d.sources ?? []).length > 0);
+});
+
+test("claims that found studies before still get a sourced draft (exercise and depression, outdoors and nearsightedness)", async () => {
+  for (const claim of ["Exercise helps treat depression", "Spending time outdoors reduces nearsightedness in kids"]) {
+    let searches = 0;
+    const d = await draftClaim(claim, {
+      ask: fakeAsk({ ...base, summary: GOOD_SUMMARY }), findEvidence: async () => { searches++; return RECORDS; }, findSites: noSites,
+    });
+    assert.equal(d.status, "ai_draft", claim);
+    assert.equal(searches, 1, "no extra search when the first one found enough");
+    assert.ok((d.sources ?? []).length > 0, claim);
+  }
 });
 
 test("study notes written as \"PMID 11111111\" still count", async () => {

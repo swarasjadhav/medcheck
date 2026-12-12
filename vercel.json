@@ -23,7 +23,7 @@
     "api/cron-draft.ts": {
       "includeFiles": "data/**"
     },
-    "api/team-batch.ts": {
+    "api/team-tools.ts": {
       "includeFiles": "data/**"
     }
   },

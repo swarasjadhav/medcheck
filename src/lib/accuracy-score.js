@@ -1,5 +1,5 @@
 // The accuracy test's cases and pass bar, shared by scripts/eval-agent.ts, the server
-// (api/team-accuracy.ts) and the Review screen's Accuracy test tab. The bar was written before any
+// (api/team-tools.ts) and the Review screen's Accuracy test tab. The bar was written before any
 // results were seen. Don't loosen it after a run.
 import { TOPICS } from "../topics-data.js";
 

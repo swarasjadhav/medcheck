@@ -181,7 +181,7 @@ function AddClaims({ onPublished }) {
     setRun({ topics: [], done: [], running: true, note: "Finding popular claims…" });
     let topics = [];
     try {
-      topics = (await callApi("team-batch", { count })).topics || [];
+      topics = (await callApi("team-tools", { action: "batch", count })).topics || [];
     } catch (e) {
       setRun({ topics: [], done: [], running: false, note: e.message });
       return;
@@ -428,7 +428,7 @@ function AccuracyTest() {
       if (stop.current) break;
       setRun({ rows: [...rows], running: true, note: `Testing ${i + 1} of ${EVAL_CASES.length}: ${EVAL_CASES[i].claim}` });
       try {
-        rows.push((await callApi("team-accuracy", { index: i })).row);
+        rows.push((await callApi("team-tools", { action: "accuracy", index: i })).row);
       } catch (e) {
         setRun({ rows, running: false, note: `Stopped at ${i + 1} of ${EVAL_CASES.length}: ${e.message}` });
         return;

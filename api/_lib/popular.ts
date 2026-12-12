@@ -1,5 +1,5 @@
 // Finding popular health claims to add, so MedCheck grows by itself. Used by the weekly job
-// (api/cron-draft.ts) and the team's "Add claims" button (api/team-batch.ts).
+// (api/cron-draft.ts) and the team's "Add claims" button (api/team-tools.ts).
 //
 // Where popular claims come from, in order:
 //   1. What people searched for that MedCheck had no claim for (claim_requests).

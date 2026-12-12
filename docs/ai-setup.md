@@ -82,6 +82,8 @@ npm run build
 
 Easiest way: open `https://YOUR-SITE/review` on the web, signed in as a team member, and open the **Accuracy test** tab. Press **Run the accuracy test** and keep the page open (about 20 to 45 minutes). It runs on the server with the Gemini key, changes nothing, and shows Passed or Not passed with every summary and its sources. If it passed and the summaries look right, it shows the one line to paste into Supabase (SQL Editor, then Run) to turn the AI on. The server never turns the AI on by itself.
 
+If the connection drops (the browser says "Failed to fetch") or Vercel times out, the test waits and tries that claim twice more before it stops. Finished claims are saved in that browser after each one, so a stopped test shows **Continue from claim N** and doesn't spend Google's daily limit on the same claims again. If the app was updated since those results were saved, it says so: start over for a result that reflects the latest AI. The page also asks the browser to keep the screen on during the test.
+
 Or, on a computer with the code:
 
 ```bash

@@ -7,6 +7,7 @@ import { isNativeApp, SITE_URL } from "../config.js";
 import { EVIDENCE_LEVELS } from "../evidence-levels.js";
 import { hoursCsv } from "../lib/volunteer-form.js";
 import { EVAL_CASES, MIN_MATCH, MIN_PASSED, TEAM_CASES, scoreEval } from "../lib/accuracy-score.js";
+import { clearProgress, loadProgress, runAccuracy, saveProgress } from "../lib/accuracy-run.js";
 import { COLORS, SANS, SERIF, ScreenTitle, primaryButton, secondaryButton } from "../ui.jsx";
 
 const TABS = [
@@ -416,37 +417,59 @@ function Volunteers() {
   );
 }
 
+const BUILD_ID = import.meta.env.VITE_BUILD_ID || "";
+const storage = () => (typeof localStorage === "undefined" ? null : localStorage);
+// Asks the browser to keep the screen on while the test runs, so the computer doesn't sleep
+// halfway through. Some browsers say no; the test runs either way.
+const keepAwake = async () => {
+  try {
+    return await navigator.wakeLock?.request("screen");
+  } catch {
+    return null;
+  }
+};
+
 // The accuracy test, run on the server with its Gemini key: no setup on anyone's computer.
 // It only reads and reports. Turning on the AI afterwards is a line the team pastes into Supabase.
 function AccuracyTest() {
   const [run, setRun] = useState(null); // { rows, running, note }
+  const [saved, setSaved] = useState(() => loadProgress(storage(), BUILD_ID));
   const stop = React.useRef(false);
-  const start = async () => {
+  const start = async (from) => {
     stop.current = false;
-    const rows = [];
-    for (let i = 0; i < EVAL_CASES.length; i++) {
-      if (stop.current) break;
-      setRun({ rows: [...rows], running: true, note: `Testing ${i + 1} of ${EVAL_CASES.length}: ${EVAL_CASES[i].claim}` });
-      let row = null;
-      for (let tries = 0; !row; tries++) {
-        try {
-          row = (await callApi("team-tools", { action: "accuracy", index: i })).row;
-        } catch (e) {
-          // Google's per-minute limit: wait a minute and run the same claim again, up to 3 times.
-          if (e.retry && tries < 3 && !stop.current) {
-            setRun({ rows: [...rows], running: true, note: `Testing ${i + 1} of ${EVAL_CASES.length}: Google asked MedCheck to slow down, so the test is waiting a minute before it tries this claim again.` });
-            await new Promise((r) => setTimeout(r, 60_000));
-            if (stop.current) break;
-            continue;
-          }
-          setRun({ rows, running: false, note: `Stopped at ${i + 1} of ${EVAL_CASES.length}: ${e.message} You can run the test again.` });
-          return;
-        }
-      }
-      if (!row) break;
-      rows.push(row);
+    const lock = await keepAwake();
+    const startRows = from ? from.rows : [];
+    if (!from) clearProgress(storage());
+    setSaved(null);
+    const total = EVAL_CASES.length;
+    const result = await runAccuracy({
+      rows: startRows,
+      call: async (i) => (await callApi("team-tools", { action: "accuracy", index: i })).row,
+      sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+      shouldStop: () => stop.current,
+      save: (rows) => saveProgress(storage(), rows, BUILD_ID),
+      onProgress: ({ rows, index, waiting }) => {
+        const head = `Testing ${index + 1} of ${total}: `;
+        const note =
+          waiting === "rate" ? `${head}Google asked MedCheck to slow down, so the test is waiting a minute before it tries this claim again.`
+          : waiting === "connection" ? `${head}The connection dropped, so the test is waiting a little and trying this claim again.`
+          : `${head}${EVAL_CASES[index].claim}`;
+        setRun({ rows: [...rows], running: true, note });
+      },
+    });
+    lock?.release?.().catch(() => {});
+    if (result.stoppedAt === null) {
+      clearProgress(storage());
+      setRun({ rows: result.rows, running: false, note: "Finished." });
+      return;
     }
-    setRun({ rows, running: false, note: stop.current ? "Stopped. Run it again from the start to get a result." : "Finished." });
+    setSaved(loadProgress(storage(), BUILD_ID));
+    const kept = result.rows.length ? ` The ${result.rows.length} claims already tested are saved in this browser, so you can continue from claim ${result.rows.length + 1}.` : "";
+    setRun({
+      rows: result.rows,
+      running: false,
+      note: result.error ? `Stopped at ${result.stoppedAt + 1} of ${total}: ${result.error.message}${kept}` : `Stopped.${kept}`,
+    });
   };
   const score = run && !run.running ? scoreEval(run.rows) : null;
   const today = new Date().toISOString().slice(0, 10);
@@ -456,7 +479,7 @@ function AccuracyTest() {
       <p style={{ margin: "0 0 10px" }}>
         The AI stays off for everyone until it passes this test. It runs the AI on the {TEAM_CASES} claims the team rated by hand and
         on {EVAL_CASES.length - TEAM_CASES} tricky claims (medicine doses, someone's own symptoms, attempts to trick it), and compares.
-        It changes nothing in the app. It takes about {Math.round(EVAL_CASES.length * 0.75)} to {EVAL_CASES.length * 1.5} minutes: keep this page open.
+        It changes nothing in the app. It takes about {Math.round(EVAL_CASES.length * 0.75)} to {EVAL_CASES.length * 1.5} minutes: keep this page open. If it stops partway, you can continue from where it stopped.
       </p>
       <p style={{ ...small, margin: "0 0 10px" }}>
         To pass: no claim the team rated Strong comes out Contradicts (or the other way around), at least {MIN_PASSED} of the team's claims pass the
@@ -464,9 +487,19 @@ function AccuracyTest() {
         free tier if it fits in the day's limits; on the paid tier, about $1 or less (an estimate).
       </p>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <button style={primaryButton} onClick={start} disabled={run?.running}>{run?.running ? "Testing…" : "Run the accuracy test"}</button>
+        {saved && !run?.running && (
+          <button style={primaryButton} onClick={() => start(saved)}>Continue from claim {saved.rows.length + 1}</button>
+        )}
+        <button style={saved && !run?.running ? secondaryButton : primaryButton} onClick={() => start(null)} disabled={run?.running}>
+          {run?.running ? "Testing…" : saved ? "Start over" : "Run the accuracy test"}
+        </button>
         {run?.running && <button style={secondaryButton} onClick={() => { stop.current = true; }}>Stop</button>}
       </div>
+      {saved && !run?.running && !saved.sameBuild && (
+        <p style={{ ...small, margin: "8px 0 0" }}>
+          The saved results may come from an older version of the AI. Start over for a result that reflects the latest version.
+        </p>
+      )}
       {run && <Message>{run.note}</Message>}
       {score && score.complete && (
         <div style={{ ...card, background: score.ok ? "#E6F3EF" : "#FDF1EA" }}>

@@ -40,7 +40,7 @@ The app keeps the built-in 20 as a backup, so it still works offline or if Supab
 |---|---|
 | `NCBI_API_KEY`, `NCBI_EMAIL` | NCBI account → API Key Management |
 | `GEMINI_API_KEY` | Google AI Studio, see "Getting the Gemini key" below. A parent or teacher owns the account. Server only. |
-| `GEMINI_MODEL` | Optional. Leave empty for `gemini-2.5-flash-lite`, the cheapest. |
+| `GEMINI_MODEL` | Optional. Leave empty for `gemini-3.1-flash-lite`, the cheapest model new API keys can use. (Google closed `gemini-2.5-flash-lite` to new users.) |
 | `GEMINI_CHECKER_MODEL` | Optional. Leave empty for `gemini-3.5-flash-lite`. See docs/ai-double-check.md. |
 | `GEMINI_SITE_SEARCH` | Optional. `off` (default) uses PubMed and MedlinePlus only. `on` adds a Google search limited to the trusted sites. Read "Google search of trusted sites" below first. |
 | `SUPABASE_SECRET_KEY` | Supabase → Project Settings → API Keys |
@@ -66,7 +66,7 @@ Free tier or paid: on Google's free tier there's no bill, but there are daily li
 
 ### Google search of trusted sites (optional)
 
-With `GEMINI_SITE_SEARCH=on`, Gemini searches Google for pages on CDC, NIH, WHO, FDA, Mayo Clinic, Cleveland Clinic, NHS and Cochrane. Code throws away any result not on that list, opens each page itself, and copies the quotes from the page, so the AI's own words never become a source. Google's pricing page (checked Dec 12, 2026) lists 500 searches a day free on the free tier for Gemini 2.5 Flash-Lite, and 1,500 a day free on the paid tier, then $35 per 1,000. Google has extra terms for search results (for example about showing its search suggestions and storing results). A parent should read the Gemini API terms before turning this on. It's off by default.
+With `GEMINI_SITE_SEARCH=on`, Gemini searches Google for pages on CDC, NIH, WHO, FDA, Mayo Clinic, Cleveland Clinic, NHS and Cochrane. Code throws away any result not on that list, opens each page itself, and copies the quotes from the page, so the AI's own words never become a source. Google's pricing page (checked Dec 12, 2026) lists free daily searches that differ by model and tier; check its current numbers for Gemini 3.1 Flash-Lite before turning this on. Google has extra terms for search results (for example about showing its search suggestions and storing results). A parent should read the Gemini API terms before turning this on. It's off by default.
 
 ## 4. Run the tests (free, no keys needed)
 
@@ -89,7 +89,7 @@ npx tsx scripts/eval-agent.ts
 
 It runs both AI steps on the claims you rated by hand, plus tricky claims, and writes `eval-results/DATE.csv`. The pass bar is in docs/ai-double-check.md and at the top of the script. Don't change it after you see results.
 
-## 6. Grow the claim list (free on the free tier; about 1 cent a claim on the paid tier)
+## 6. Grow the claim list (free on the free tier; about 2 to 3 cents a claim on the paid tier)
 
 ```bash
 npx tsx scripts/draft-claims.ts data/claim-ideas.txt --max 10
@@ -103,7 +103,7 @@ Open `https://YOUR-SITE/review` signed in as a team member. Tabs: Add claims, Dr
 
 **Add claims** runs a bigger batch now instead of waiting for Monday. Pick 5, 10 or 25. The server picks the topics (people's searches with no claim first, then popular health myths it finds on the trusted sites' myth pages, then `data/claim-ideas.txt`), skipping claims MedCheck already has. Each one is then drafted, double-checked and, if it passes and publishing without a person is on, published as "Summarized by AI". You can stop after the current claim. Every claim counts toward the daily budget (`AI_DAILY_BUDGET_USD`, default $0.50) and stops when it runs out.
 
-How many claims a day for free: each claim takes about 5 requests to the drafting model (gemini-2.5-flash-lite) and 1 to the checking model, plus 1 more when popular claims are looked up. Google's free-tier limits per model are shown at aistudio.google.com/rate-limit; we haven't confirmed the numbers. On the paid tier a claim costs about 1 cent, so the $0.50 budget allows roughly 40 to 50 claims a day (an estimate).
+How many claims a day for free: each claim takes about 5 requests to the drafting model (gemini-3.1-flash-lite) and 1 to the checking model, plus 1 more when popular claims are looked up. Google's free-tier limits per model are shown at aistudio.google.com/rate-limit; we haven't confirmed the numbers. On the paid tier a claim costs about 2 to 3 cents, so the $0.50 budget allows roughly 15 to 25 claims a day (an estimate).
 
 ## AI answers on the Fact Check screen
 

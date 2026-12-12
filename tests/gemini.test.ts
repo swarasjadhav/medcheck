@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { z } from "zod";
 import { makeAsk, Refused } from "../api/_lib/agent.js";
-import { checkerModel, draftModel, geminiCostUsd, toGeminiSchema, type GenFn, type GenResult } from "../api/_lib/gemini.js";
+import { checkerModel, draftModel, friendlyGeminiError, geminiCostUsd, toGeminiSchema, type GenFn, type GenResult } from "../api/_lib/gemini.js";
 
 const reply = (over: Partial<GenResult>): GenFn => async () => ({
   text: "{}", finishReason: "STOP", blockReason: null, web: [], usage: { input_tokens: 10, output_tokens: 5 }, ...over,
@@ -33,14 +33,27 @@ test("the schema sent to Gemini lists null in the type, with no $schema key", ()
 test("the drafter and checker are different, cheap models; unknown names fall back to them", () => {
   const before = { ...process.env };
   delete process.env.GEMINI_MODEL; delete process.env.GEMINI_CHECKER_MODEL;
-  assert.equal(draftModel(), "gemini-2.5-flash-lite");
-  assert.equal(checkerModel(), "gemini-3.5-flash-lite");
-  process.env.GEMINI_MODEL = "gemini-made-up";
-  assert.equal(draftModel(), "gemini-2.5-flash-lite");
-  process.env.GEMINI_MODEL = "gemini-3.1-flash-lite";
   assert.equal(draftModel(), "gemini-3.1-flash-lite");
+  assert.equal(checkerModel(), "gemini-3.5-flash-lite");
+  assert.notEqual(draftModel(), checkerModel());
+  process.env.GEMINI_MODEL = "gemini-made-up";
+  assert.equal(draftModel(), "gemini-3.1-flash-lite");
+  // Keys that used 2.5 Flash-Lite before Google closed it to new users can still choose it.
+  process.env.GEMINI_MODEL = "gemini-2.5-flash-lite";
+  assert.equal(draftModel(), "gemini-2.5-flash-lite");
   Object.assign(process.env, before);
   if (!before.GEMINI_MODEL) delete process.env.GEMINI_MODEL;
+});
+
+test("a failed Gemini call becomes a short plain sentence, not Google's raw JSON", () => {
+  const raw = '{"error":{"code":404,"message":"This model models/gemini-2.5-flash-lite is no longer available to new users.","status":"NOT_FOUND"}}';
+  const text = friendlyGeminiError(new Error(raw));
+  assert.equal(text, "The Gemini model MedCheck asked for isn't available to this API key.");
+  assert.ok(!text.includes("{"));
+  assert.match(friendlyGeminiError(Object.assign(new Error("x"), { status: 429 })), /limit/);
+  assert.match(friendlyGeminiError(Object.assign(new Error("API key not valid"), { status: 400 })), /GEMINI_API_KEY/);
+  assert.match(friendlyGeminiError(Object.assign(new Error("t"), { name: "TimeoutError" })), /too long/);
+  assert.equal(friendlyGeminiError(new Error("something odd")), "Gemini didn't answer.");
 });
 
 test("costs use Google's paid-tier prices, so the spending caps still work on the paid tier", () => {

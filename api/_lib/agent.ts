@@ -11,7 +11,7 @@
 //      no doses or advice.
 //   6. The checker in verify.ts double-checks it with a different model.
 //
-// The AI is Google's Gemini (gemini.ts). The drafter is gemini-2.5-flash-lite unless GEMINI_MODEL says otherwise.
+// The AI is Google's Gemini (gemini.ts). The drafter is gemini-3.1-flash-lite unless GEMINI_MODEL says otherwise.
 //
 // Nothing here publishes anything. It returns a draft; the caller saves it.
 import { z } from "zod";

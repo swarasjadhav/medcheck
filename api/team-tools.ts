@@ -19,7 +19,7 @@ import path from "node:path";
 import { runEvalCase } from "./_lib/accuracy.js";
 import { pickTopics } from "./_lib/autodraft.js";
 import { knownClaims } from "./_lib/dedupe.js";
-import { makeGen } from "./_lib/gemini.js";
+import { friendlyGeminiError, makeGen } from "./_lib/gemini.js";
 import { findPopularClaims, pagesForToday, parsePageList } from "./_lib/popular.js";
 import { adminClient, dailyBudgetUsd, isTeamMember, startPost, userFromRequest } from "./_lib/server.js";
 import { EVAL_CASES } from "../src/lib/accuracy-score.js";
@@ -77,6 +77,7 @@ async function accuracy(admin: SupabaseClient, req: VercelRequest, res: VercelRe
     await admin.rpc("add_ai_spend", { p_cost_usd: row.cost_usd });
     return res.status(200).json({ row, total: EVAL_CASES.length });
   } catch (e) {
-    return res.status(502).json({ error: `Gemini didn't answer for this case (${(e as Error).message ?? "unknown error"}). You can run the test again.` });
+    console.error("accuracy test case failed", e);
+    return res.status(502).json({ error: `${friendlyGeminiError(e)} You can run the test again.` });
   }
 }

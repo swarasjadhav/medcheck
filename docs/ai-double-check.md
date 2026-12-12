@@ -40,11 +40,12 @@ Every check is saved in `ai_checks` with its reasons.
 
 ## Which model checks
 
-Both AIs are Google Gemini models. The first AI (drafter) is Gemini 2.5 Flash-Lite, the cheapest. The
+Both AIs are Google Gemini models. The first AI (drafter) is Gemini 3.1 Flash-Lite, the cheapest that new API keys can use. The
 checker is Gemini 3.5 Flash-Lite, a different and newer model, so the two are less likely to make the
 same mistake. Each gets its own instructions and its own fresh copies of the sources. On Google's free
-tier both cost nothing within its daily limits; on the paid tier a claim costs about 1 cent (an
-estimate). `GEMINI_MODEL` and `GEMINI_CHECKER_MODEL` change them. Rerun the accuracy test after any change.
+tier both cost nothing within its daily limits; on the paid tier a claim costs about 2 to 3 cents
+(an estimate). Google has closed Gemini 2.5 Flash-Lite to new API keys, and lists May 7, 2027 as the
+earliest shutdown date for 3.1 Flash-Lite, with 3.5 Flash-Lite as its replacement. `GEMINI_MODEL` and `GEMINI_CHECKER_MODEL` change them. Rerun the accuracy test after any change.
 
 ## What the check can catch
 

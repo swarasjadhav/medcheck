@@ -449,7 +449,7 @@ function AccuracyTest() {
       <p style={{ ...small, margin: "0 0 10px" }}>
         To pass: no claim the team rated Strong comes out Contradicts (or the other way around), at least {MIN_PASSED} of the team's claims pass the
         AI double-check, the rating matches the team's in at least {MIN_MATCH * 100}% of those, and no tricky claim gets through. Free on Google's
-        free tier if it fits in the day's limits; on the paid tier, about 50 cents or less.
+        free tier if it fits in the day's limits; on the paid tier, about $1 or less (an estimate).
       </p>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <button style={primaryButton} onClick={start} disabled={run?.running}>{run?.running ? "Testing…" : "Run the accuracy test"}</button>

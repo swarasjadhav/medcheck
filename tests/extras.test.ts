@@ -78,7 +78,7 @@ test("rewrites use the drafter, then a different model checks them, and em dashe
     return json({ blocks: [verdict("short"), verdict("limitations")] });
   };
   const r = await rewriteBlocks(gen, blocks, { kind: "translate", lang: "es" });
-  assert.deepEqual(models, ["gemini-2.5-flash-lite", "gemini-3.5-flash-lite"]);
+  assert.deepEqual(models, ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"]);
   assert.equal(r.label, "Translated by AI");
   assert.equal(r.lang, "es");
   assert.ok(!r.blocks[0].text.includes("—"));

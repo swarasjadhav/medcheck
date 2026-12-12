@@ -3,9 +3,14 @@
 // Vercel environment variable), never from the repo.
 //
 // Models (change with GEMINI_MODEL and GEMINI_CHECKER_MODEL, then re-run the accuracy test):
-//   - Drafter: gemini-2.5-flash-lite, the cheapest Gemini model, with thinking off.
-//   - Checker: gemini-3.5-flash-lite, a newer model than the drafter, so the check isn't the same
-//     model agreeing with itself.
+//   - Drafter: gemini-3.1-flash-lite, the cheapest Gemini model that new API keys can use, with
+//     thinking at its lowest. (Google closed gemini-2.5-flash-lite to new users; keys that used it
+//     before can still pick it with GEMINI_MODEL.) Google lists May 7, 2027 as the earliest shutdown
+//     date for 3.1 Flash-Lite, with 3.5 Flash-Lite as its replacement: before then, set
+//     GEMINI_MODEL=gemini-3.5-flash-lite and GEMINI_CHECKER_MODEL=gemini-3.8-flash, and re-run the test.
+//   - Checker: gemini-3.5-flash-lite, a different and newer model than the drafter, so the check
+//     isn't the same model agreeing with itself.
+// Model availability checked Dec 12, 2026 on Google's Gemini models and deprecations pages.
 //
 // Prices below are Google's paid-tier list prices, checked Dec 12, 2026 on the Gemini API pricing
 // page. On Google's free tier these calls cost nothing (within its daily limits), but the spending
@@ -22,7 +27,7 @@ export const GEMINI_PRICES: Record<string, [number, number]> = {
   // Gemini 3.8 Flash is $0.75 / $3.75 until Dec 31, 2026 and $1.50 / $7.50 from Jan 1, 2027.
   "gemini-3.8-flash": [1.5, 7.5],
 };
-export const DEFAULT_DRAFT_MODEL = "gemini-2.5-flash-lite";
+export const DEFAULT_DRAFT_MODEL = "gemini-3.1-flash-lite";
 export const DEFAULT_CHECKER_MODEL = "gemini-3.5-flash-lite";
 
 const pick = (name: string, fallback: string) => {
@@ -31,6 +36,24 @@ const pick = (name: string, fallback: string) => {
 };
 export const draftModel = () => pick("GEMINI_MODEL", DEFAULT_DRAFT_MODEL);
 export const checkerModel = () => pick("GEMINI_CHECKER_MODEL", DEFAULT_CHECKER_MODEL);
+
+/** A short, plain sentence for a failed Gemini call, instead of Google's raw JSON. */
+export function friendlyGeminiError(e: unknown): string {
+  const err = e as { status?: number; name?: string; message?: string } | null;
+  const msg = String(err?.message ?? "");
+  const code = Number(err?.status) || Number((msg.match(/"code"\s*:\s*(\d{3})/) ?? [])[1]) || 0;
+  if (err?.name === "TimeoutError" || err?.name === "AbortError" || /timed? ?out|aborted/i.test(msg))
+    return "Gemini took too long to answer.";
+  if (code === 404 || /NOT_FOUND|no longer available/i.test(msg))
+    return "The Gemini model MedCheck asked for isn't available to this API key.";
+  if (code === 429 || /RESOURCE_EXHAUSTED|quota|rate limit/i.test(msg))
+    return "This Gemini key has reached Google's limit for now. Wait a minute, or try again tomorrow if the daily limit is used up.";
+  if (code === 401 || code === 403 || /API key not valid|API_KEY_INVALID|PERMISSION_DENIED/i.test(msg))
+    return "Google didn't accept the Gemini API key. Check GEMINI_API_KEY in Vercel.";
+  if (code >= 500) return "Gemini had a problem on Google's side.";
+  if (/GEMINI_API_KEY isn't set/.test(msg)) return "GEMINI_API_KEY isn't set in Vercel.";
+  return "Gemini didn't answer.";
+}
 
 export type TokenUsage = { input_tokens: number; output_tokens: number };
 

@@ -1,6 +1,7 @@
 // The evidence page for one claim.
 import React from "react";
-import { ChevronLeft, ChevronRight, ExternalLink, AlertTriangle } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, AlertTriangle, Bot, Volume2, Square } from "lucide-react";
+import ReportButton from "../ReportSheet.jsx";
 import { EVIDENCE_LEVELS } from "../evidence-levels.js";
 import {
   COLORS,
@@ -19,6 +20,45 @@ function formatDate(isoDate) {
   if (!y || !m || !d) return isoDate;
   const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   return `${months[m - 1]} ${d}, ${y}`;
+}
+
+// Who checked this claim, said plainly. AI-written claims are always labeled.
+export function reviewLabel(topic) {
+  if (topic.checkedBy === "ai_checker") return "Summarized by AI";
+  if (topic.aiAssisted) return "Drafted with AI help, checked by the MedCheck team";
+  return "Reviewed by the MedCheck student team";
+}
+
+// Reads the claim page aloud with the phone's or browser's own voice (no data leaves the device).
+function ListenButton({ topic }) {
+  const [speaking, setSpeaking] = React.useState(false);
+  const canSpeak = typeof window !== "undefined" && "speechSynthesis" in window;
+  React.useEffect(() => () => canSpeak && window.speechSynthesis.cancel(), [canSpeak]);
+  if (!canSpeak) return null;
+  const toggle = () => {
+    if (speaking) {
+      window.speechSynthesis.cancel();
+      setSpeaking(false);
+      return;
+    }
+    const level = EVIDENCE_LEVELS[topic.verdict];
+    const text = [topic.claim, `Rating: ${level ? level.label : topic.verdict}.`, topic.explanation,
+      topic.limitations && `Limitations: ${topic.limitations}`].filter(Boolean).join(" ");
+    const u = new SpeechSynthesisUtterance(text);
+    u.onend = () => setSpeaking(false);
+    window.speechSynthesis.speak(u);
+    setSpeaking(true);
+  };
+  return (
+    <button
+      onClick={toggle}
+      aria-pressed={speaking}
+      style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "none", border: `1px solid ${COLORS.border}`, borderRadius: 999, padding: "6px 14px", minHeight: 44, cursor: "pointer", fontFamily: SANS, fontSize: 13, color: COLORS.dark, marginBottom: 16 }}
+    >
+      {speaking ? <Square size={14} aria-hidden="true" /> : <Volume2 size={14} aria-hidden="true" />}
+      {speaking ? "Stop reading" : "Listen"}
+    </button>
+  );
 }
 
 function NotFound({ onBack }) {
@@ -80,6 +120,8 @@ export default function ClaimScreen({ topic, onBack, saved, onToggleSave, onOpen
             fontFamily: SANS,
             fontSize: 14,
             padding: 6,
+            minHeight: 44,
+            minWidth: 44,
           }}
         >
           <ChevronLeft size={18} aria-hidden="true" />
@@ -105,6 +147,18 @@ export default function ClaimScreen({ topic, onBack, saved, onToggleSave, onOpen
         >
           "{topic.claim}"
         </h1>
+        <ListenButton topic={topic} />
+        {topic.checkedBy === "ai_checker" && (
+          <div
+            role="note"
+            style={{ display: "flex", alignItems: "flex-start", gap: 8, background: "#EEF3F7", border: "1px solid #B9CCDA", borderRadius: 10, padding: "10px 14px", marginBottom: 16 }}
+          >
+            <Bot size={16} color="#2F5670" style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
+            <span style={{ fontFamily: SANS, fontSize: 13, color: "#1F3D52", lineHeight: 1.5 }}>
+              <strong>Summarized by AI</strong> from the sources listed below. A second AI checked every sentence against those sources. No person reviewed it, so tap Report if anything looks wrong.
+            </span>
+          </div>
+        )}
 
         <div
           style={{
@@ -122,8 +176,9 @@ export default function ClaimScreen({ topic, onBack, saved, onToggleSave, onOpen
               display: "inline-flex",
               alignItems: "center",
               gap: 2,
-              marginTop: 10,
+              marginTop: 4,
               padding: 0,
+              minHeight: 44,
               background: "none",
               border: "none",
               cursor: "pointer",
@@ -236,9 +291,15 @@ export default function ClaimScreen({ topic, onBack, saved, onToggleSave, onOpen
         ))}
 
         <p style={{ fontFamily: SANS, fontSize: 12.5, lineHeight: 1.5, color: COLORS.muted, margin: "14px 0 0" }}>
-          Reviewed by the MedCheck student team
+          {reviewLabel(topic)}
           {topic.reviewedOn ? ` · Last reviewed ${formatDate(topic.reviewedOn)}` : ""}
         </p>
+        {topic.sources.some((s) => s.pmid) && (
+          <p style={{ fontFamily: SANS, fontSize: 12, color: COLORS.muted, margin: "6px 0 0" }}>
+            Study details from PubMed, courtesy of the U.S. National Library of Medicine.
+          </p>
+        )}
+        <ReportButton claimId={topic.id} />
         <Disclaimer />
       </div>
     </div>

@@ -1,0 +1,36 @@
+<?xml version="1.0" ?>
+<!-- SYNTHETIC TEST DATA. Made up for tests in the shape of a PubMed EFetch answer.
+     These are not real studies and the PMIDs are not real records. -->
+<PubmedArticleSet>
+  <PubmedArticle>
+    <MedlineCitation Status="MEDLINE" Owner="NLM">
+      <PMID Version="1">11111111</PMID>
+      <Article PubModel="Print">
+        <Journal><Title>Test Journal of Walking</Title><JournalIssue><PubDate><Year>2024</Year></PubDate></JournalIssue></Journal>
+        <ArticleTitle>Walking after meals and blood sugar: a <i>test</i> review.</ArticleTitle>
+        <Abstract>
+          <AbstractText Label="BACKGROUND">Background words.</AbstractText>
+          <AbstractText Label="RESULTS">Result words.</AbstractText>
+        </Abstract>
+        <PublicationTypeList>
+          <PublicationType UI="D016428">Journal Article</PublicationType>
+          <PublicationType UI="D017418">Meta-Analysis</PublicationType>
+        </PublicationTypeList>
+      </Article>
+    </MedlineCitation>
+  </PubmedArticle>
+  <PubmedArticle>
+    <MedlineCitation Status="MEDLINE" Owner="NLM">
+      <PMID Version="1">22222222</PMID>
+      <Article PubModel="Print">
+        <Journal><Title>Another Test Journal</Title><JournalIssue><PubDate><MedlineDate>2019 Jan-Feb</MedlineDate></PubDate></JournalIssue></Journal>
+        <ArticleTitle>A test trial.</ArticleTitle>
+        <Abstract><AbstractText>One plain abstract.</AbstractText></Abstract>
+        <PublicationTypeList><PublicationType UI="D016449">Randomized Controlled Trial</PublicationType></PublicationTypeList>
+      </Article>
+    </MedlineCitation>
+  </PubmedArticle>
+  <PubmedArticle>
+    <MedlineCitation><PMID>not-a-number</PMID><Article><ArticleTitle>Bad</ArticleTitle></Article></MedlineCitation>
+  </PubmedArticle>
+</PubmedArticleSet>

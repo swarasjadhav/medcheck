@@ -7,7 +7,7 @@ import { claimUrl } from "./routes.js";
 export const COLORS = {
   bg: "#FAF8F4",
   dark: "#1A2E35",
-  teal: "#2D7D6E",
+  teal: "#256B5E", // 5.9:1 on the cream background (WCAG AA needs 4.5:1)
   rust: "#B04D1B",
   border: "#E4DFD6",
   muted: "#6B655C", // dark enough for small text on the cream background
@@ -180,7 +180,7 @@ export function SaveButton({ topic, saved, onToggle, onDark = false, compact = f
         display: "flex",
         alignItems: "center",
         gap: 6,
-        background: saved ? (onDark ? "rgba(250,248,244,0.14)" : "#2D7D6E14") : "none",
+        background: saved ? (onDark ? "rgba(250,248,244,0.14)" : "#256B5E14") : "none",
         border: `1px solid ${onDark ? "rgba(250,248,244,0.4)" : COLORS.border}`,
         borderRadius: 999,
         cursor: "pointer",
@@ -188,10 +188,13 @@ export function SaveButton({ topic, saved, onToggle, onDark = false, compact = f
         fontFamily: SANS,
         fontSize: 13,
         fontWeight: 600,
-        padding: compact ? "8px" : "6px 12px",
+        padding: compact ? "8px" : "6px 14px",
+        minHeight: 44,
+        minWidth: 44,
+        justifyContent: "center",
       }}
     >
-      <Icon size={15} />
+      <Icon size={15} aria-hidden="true" />
       {!compact && (saved ? "Saved" : "Save")}
     </button>
   );
@@ -250,10 +253,11 @@ export function ShareButton({ topic }) {
           fontFamily: SANS,
           fontSize: 13,
           fontWeight: 600,
-          padding: "6px 12px",
+          padding: "6px 14px",
+          minHeight: 44,
         }}
       >
-        <Share2 size={15} />
+        <Share2 size={15} aria-hidden="true" />
         Share
       </button>
     </span>

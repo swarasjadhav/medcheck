@@ -2,18 +2,22 @@
 // Each screen lives in src/screens/. Shared UI is in src/ui.jsx.
 import React, { useEffect, useState } from "react";
 import { Home, FileSearch, HelpCircle, Bookmark, User } from "lucide-react";
-import { TOPICS } from "./topics-data.js";
+import { cachedClaims, loadClaims } from "./lib/claims.js";
 import { pathFor, parsePath } from "./routes.js";
+import { parseAppLink } from "./lib/deep-link.js";
+import { isNativeApp } from "./config.js";
 import { useAuth } from "./lib/useAuth.js";
 import { useSavedClaims } from "./lib/useSavedClaims.js";
 import { COLORS, SANS, SERIF, Logo } from "./ui.jsx";
 import FeedScreen from "./screens/FeedScreen.jsx";
 import FactCheckScreen from "./screens/FactCheckScreen.jsx";
+import VolunteerScreen from "./screens/VolunteerScreen.jsx";
 import ClaimScreen from "./screens/ClaimScreen.jsx";
 import QuizScreen from "./screens/QuizScreen.jsx";
 import SavedScreen from "./screens/SavedScreen.jsx";
 import AccountScreen from "./screens/AccountScreen.jsx";
 import HowWeRateScreen from "./screens/HowWeRateScreen.jsx";
+import ReviewScreen from "./screens/ReviewScreen.jsx";
 
 const TABS = [
   { id: "feed", label: "Feed", Icon: Home },
@@ -29,6 +33,7 @@ const PAGE_TITLES = {
   saved: "Saved claims · MedCheck",
   account: "Account · MedCheck",
   howWeRate: "How we rate evidence · MedCheck",
+  review: "Team review · MedCheck",
 };
 
 function TabBar({ active, onChange }) {
@@ -68,6 +73,21 @@ export default function App() {
   // like /claim/vitamin-c-colds opens straight to that claim.
   const [route, setRoute] = useState(() => parsePath(window.location.pathname));
   const [returnScreen, setReturnScreen] = useState("feed");
+  // A search started from outside the screen: /check?q=... on the web, or the widget's search.
+  const [search, setSearch] = useState(() => ({
+    query: parsePath(window.location.pathname).screen === "check" ? (new URLSearchParams(window.location.search).get("q") || "").slice(0, 200) : "",
+    n: 0,
+  }));
+
+  // Claims: start with the copy on this device (or the built-in 20), then load the latest.
+  const [TOPICS, setTopics] = useState(cachedClaims);
+  useEffect(() => {
+    let alive = true;
+    loadClaims().then(({ topics }) => alive && setTopics(topics));
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const auth = useAuth();
   const saves = useSavedClaims(auth.user);
@@ -102,6 +122,24 @@ export default function App() {
     const onPopState = () => setRoute(parsePath(window.location.pathname));
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  // The phone apps: a tap on the home screen widget opens medcheck://check?q=... or medcheck://claim/<id>.
+  useEffect(() => {
+    if (!isNativeApp()) return undefined;
+    let remove = () => {};
+    const open = (link) => {
+      const to = parseAppLink(link);
+      if (!to) return;
+      if (to.screen === "check") setSearch((s) => ({ query: to.query, n: s.n + 1 }));
+      go(to.screen, to.claimId);
+    };
+    import("@capacitor/app").then(({ App: CapApp }) => {
+      CapApp.getLaunchUrl().then((r) => r?.url && open(r.url)).catch(() => {});
+      CapApp.addListener("appUrlOpen", ({ url }) => open(url)).then((h) => { remove = () => h.remove(); });
+    }).catch(() => {});
+    return () => remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // A password-reset email link opens the Account screen to choose a new password.
@@ -144,8 +182,8 @@ export default function App() {
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            width: 34,
-            height: 34,
+            width: 44, // 44 points: Apple's smallest comfortable tap target
+            height: 44,
             borderRadius: 999,
             border: `1px solid ${dark ? "rgba(250,248,244,0.35)" : COLORS.border}`,
             background: auth.user ? COLORS.teal : "none",
@@ -161,7 +199,7 @@ export default function App() {
         {screen === "feed" && (
           <FeedScreen topics={TOPICS} onOpenTopic={openTopic} isSaved={saves.isSaved} onToggleSave={saves.toggle} />
         )}
-        {screen === "check" && <FactCheckScreen topics={TOPICS} onOpenTopic={openTopic} />}
+        {screen === "check" && <FactCheckScreen key={search.n} initialQuery={search.query} topics={TOPICS} onOpenTopic={openTopic} user={auth.user} onGoToAccount={() => go("account")} />}
         {screen === "quiz" && <QuizScreen topics={TOPICS} onOpenTopic={openTopic} />}
         {screen === "saved" && (
           <SavedScreen
@@ -175,9 +213,11 @@ export default function App() {
           />
         )}
         {screen === "account" && (
-          <AccountScreen auth={auth} savedCount={saves.savedIds.length} onOpenHowWeRate={() => go("howWeRate")} />
+          <AccountScreen auth={auth} savedCount={saves.savedIds.length} onOpenHowWeRate={() => go("howWeRate")} onOpenVolunteer={() => go("volunteer")} />
         )}
+        {screen === "volunteer" && <VolunteerScreen user={auth.user} onGoToAccount={() => go("account")} />}
         {screen === "howWeRate" && <HowWeRateScreen onBack={goBack} />}
+        {screen === "review" && <ReviewScreen user={auth.user} onPublished={() => loadClaims().then(({ topics }) => setTopics(topics))} />}
         {screen === "claim" && (
           <ClaimScreen
             topic={activeTopic}

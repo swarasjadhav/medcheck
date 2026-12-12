@@ -7,24 +7,34 @@
     "dev": "vite",
     "build": "vite build && node scripts/prerender-claims.mjs",
     "preview": "vite preview",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "typecheck": "tsc -p tsconfig.json",
     "app:sync": "npm run build && npx cap sync",
     "app:icons": "capacitor-assets generate --android --ios",
     "app:android": "npx cap open android",
     "app:ios": "npx cap open ios"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
     "@capacitor/android": "^8.6.3",
+    "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.6.3",
     "@capacitor/ios": "^8.6.3",
     "@supabase/supabase-js": "^2.110.0",
+    "fast-xml-parser": "^5.12.1",
     "lucide-react": "^0.383.0",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@capacitor/assets": "^4.0.0",
     "@capacitor/cli": "^8.6.3",
+    "@types/node": "^26.6.12",
+    "@vercel/node": "^39.0.1",
     "@vitejs/plugin-react": "^4.3.1",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
     "vite": "^5.4.1"
   },
   "engines": {

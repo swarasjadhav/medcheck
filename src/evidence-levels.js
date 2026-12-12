@@ -3,12 +3,13 @@
 // both read from here, so changing a label or color updates everywhere.
 //
 // `color` is for the meter bars. `text` is a darker shade for small text on
-// light backgrounds, so the labels meet accessibility contrast guidelines.
+// light backgrounds: every one is at least 5:1 on the cream and white backgrounds (WCAG AA
+// asks for 4.5:1). Bar colors are at least 3:1, the bar for shapes.
 export const EVIDENCE_LEVELS = {
-  strong: { label: "Strong evidence", value: 4, color: "#2D7D6E", text: "#2D7D6E" },
-  limited: { label: "Limited evidence", value: 3, color: "#4A6FA5", text: "#4A6FA5" },
+  strong: { label: "Strong evidence", value: 4, color: "#2D7D6E", text: "#256B5E" },
+  limited: { label: "Limited evidence", value: 3, color: "#4A6FA5", text: "#3F6293" },
   unclear: { label: "Unclear / mixed", value: 2, color: "#8B8378", text: "#6F675C" },
-  contradicts: { label: "Contradicts claim", value: 1, color: "#C4571F", text: "#B04D1B" },
+  contradicts: { label: "Contradicts claim", value: 1, color: "#C4571F", text: "#9E4417" },
 };
 
 // Strongest to weakest, for lists and the quiz.

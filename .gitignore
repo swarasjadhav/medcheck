@@ -7,3 +7,6 @@ dist
 *.jks
 *.keystore
 key.properties
+
+# AI accuracy test results (kept on your laptop or in the shared sheet)
+eval-results/

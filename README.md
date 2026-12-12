@@ -26,6 +26,8 @@ We were inspired by how often we saw health claims online that sounded convincin
 - **Saved claims:** tap Save on any claim. Saves stay on the device, or sync to an optional account.
 - **Account (optional):** email and password sign-in, password reset, and in-app account deletion.
 - **How we rate evidence:** a page explaining the four ratings and how claims are reviewed.
+- **Text size:** a setting on the Account screen for larger text, plus stronger color contrast and bigger tap targets.
+- **Home screen widget:** the claim of the day and a Search button, for iPhone and Android (built, not yet tested on a phone; see `docs/widget.md`).
 - **Works offline** on the website, and is built to be wrapped as iPhone and Android apps with Capacitor.
 - **Safety caution:** topics with a possible safety concern, such as mouth taping, show a warning.
 - **Education only:** every evidence page says MedCheck is not medical advice.
@@ -80,7 +82,7 @@ npm run app:android   # open Android Studio (any computer)
 npm run app:ios       # open Xcode (Mac with Xcode 26 or newer)
 ```
 
-Run `npm run app:sync` after every change, before building a new release. If you change the icon or splash screens in `assets/`, run `npm run app:icons` first. Signing, testing and store upload are in our build and launch guide. Signing keys (`.jks`) must never be committed.
+Run `npm run app:sync` after every change, before building a new release. The home screen widget needs one extra setup step in Xcode: see `docs/widget.md`. If you change the icon or splash screens in `assets/`, run `npm run app:icons` first. Signing, testing and store upload are in our build and launch guide. Signing keys (`.jks`) must never be committed.
 
 ## How the code is organized
 
@@ -97,8 +99,21 @@ src/
   lib/                  Accounts (useAuth), saved claims, search, Supabase client
   main.jsx, index.css   Entry point and base styles
 api/delete-account.js   Server function that deletes an account (needs the Supabase secret key)
+api/_lib/               PubMed search, safety gate, rating rubric, AI drafter and AI checker
+api/ai-answer.ts        AI answer for a search with no reviewed claim (off unless switched on, see docs/ai-setup.md)
+api/ai-consent.ts       Records that someone agreed to send their search to the AI
+api/check-sources.ts    Volunteers and team: checks PubMed IDs and returns title, journal and year
+api/team-draft.ts       Team only: draft and double-check a claim with AI
+api/team-search.ts      Team only: search PubMed
+api/cron-draft.ts       The weekly AI job that adds new claims (off unless switched on, see docs/ai-setup.md)
+api/claim-of-the-day.ts The claim for the home screen widget
 supabase/schema.sql     Database table and security rules, run once in Supabase
-scripts/                Build step that writes a link-preview page for each claim
+supabase/migrations/    Claims, review, AI, translation and volunteer tables (see docs/ai-setup.md)
+supabase/tests/         Access-rule tests you can run on a local Postgres
+scripts/                Link-preview pages, copying claims to Supabase, drafting new claims, the AI accuracy test
+data/claim-ideas.txt    Claims to draft next (no ratings; the AI and PubMed fill those in)
+tests/                  Unit tests (npm test). No network calls, no AI calls.
+docs/                   Setup steps and how the AI double-check works
 public/                 App icons, manifest, offline service worker
 website/                The MedCheck website: home, privacy, terms, support, delete account
 ```
@@ -134,7 +149,7 @@ Each topic can also have `aliases` (other ways people search for it), `reviewedO
 - Building a verification script that uses the PubMed API and Claude to ask whether a source supports an explanation. We built it but have **not** run it on our final topics, so all of our checking was done by hand.
 - Writing version 2 code (shareable links, accounts, saved claims, search, the new quiz and the website) in pull requests that our team reviewed and tested before merging.
 
-The finished app does not use AI while it runs. It contains no AI calls, only the text we published.
+**AI summaries (built, switched off until our accuracy test passes):** the code in `api/` adds an AI that summarizes new claims only from credible sources (PubMed studies, and pages from MedlinePlus, the CDC, NIH, WHO, FDA, Mayo Clinic, Cleveland Clinic, the NHS and Cochrane), and a second AI that checks every sentence against those sources. Claims that pass are published labeled "Summarized by AI", with their sources and a Report button, and pause after two reports. Claims about diagnoses, treatment choices, medicines, doses, or a person's own symptoms or test results are never published this way; they go to the team. A weekly job adds a few new claims the same way. See `docs/ai-double-check.md`. Update this section when it goes live.
 
 ## Medical disclaimer
 

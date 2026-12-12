@@ -1,0 +1,395 @@
+// The team's review screen at /review. Web only, and only for people in the team_members table.
+// The database enforces every rule itself; this screen just shows the buttons.
+import React, { useCallback, useEffect, useState } from "react";
+import { callApi } from "../lib/api.js";
+import { supabase } from "../lib/supabase.js";
+import { isNativeApp, SITE_URL } from "../config.js";
+import { EVIDENCE_LEVELS } from "../evidence-levels.js";
+import { hoursCsv } from "../lib/volunteer-form.js";
+import { COLORS, SANS, SERIF, ScreenTitle, primaryButton, secondaryButton } from "../ui.jsx";
+
+const TABS = [
+  { id: "drafts", label: "Drafts" },
+  { id: "requests", label: "Requests" },
+  { id: "reports", label: "Reports" },
+  { id: "research", label: "Research" },
+  { id: "volunteers", label: "Volunteers" },
+];
+
+const card = { background: COLORS.white, border: `1px solid ${COLORS.border}`, borderRadius: 12, padding: 14, marginBottom: 12, fontFamily: SANS, fontSize: 14, color: COLORS.body };
+const small = { fontSize: 12.5, color: COLORS.muted };
+
+function Message({ children, tone = "info" }) {
+  return (
+    <p role={tone === "error" ? "alert" : "status"} style={{ fontFamily: SANS, fontSize: 14, color: tone === "error" ? COLORS.rust : COLORS.body }}>
+      {children}
+    </p>
+  );
+}
+
+function DraftCard({ draft, me, onChanged }) {
+  const c = draft.content || {};
+  const level = EVIDENCE_LEVELS[c.verdict];
+  const reviews = draft.draft_reviews || [];
+  const approvals = reviews.filter((r) => r.decision === "approve").length;
+  const mine = reviews.find((r) => r.reviewer_id === me);
+  const check = draft.ai_checks?.[0];
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+
+  const act = async (fn, okText) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await fn();
+      setMsg({ text: okText });
+      onChanged();
+    } catch (e) {
+      setMsg({ text: e.message || String(e), tone: "error" });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const review = (decision) =>
+    act(async () => {
+      // Your own review: add it, or change it if you already left one.
+      const row = { decision, note: note || null };
+      const { error } = mine
+        ? await supabase.from("draft_reviews").update(row).eq("draft_id", draft.id).eq("reviewer_id", me)
+        : await supabase.from("draft_reviews").insert({ draft_id: draft.id, ...row });
+      if (error) throw error;
+    }, decision === "approve" ? "Approved." : "Sent back with your note.");
+  const publish = () =>
+    act(async () => {
+      const { error } = await supabase.rpc("publish_draft", { p_draft: draft.id });
+      if (error) throw error;
+    }, "Published.");
+  const reject = () =>
+    act(async () => {
+      const { error } = await supabase.from("claim_drafts").update({ status: "rejected" }).eq("id", draft.id);
+      if (error) throw error;
+    }, "Rejected.");
+
+  return (
+    <article style={card}>
+      <div style={small}>
+        {draft.origin === "ai" ? "AI draft" : draft.origin === "volunteer" ? "Volunteer draft (you can approve it; the volunteer can't)" : "Team draft"} · {new Date(draft.created_at).toLocaleDateString()} · {approvals} approval{approvals === 1 ? "" : "s"}
+      </div>
+      <h3 style={{ fontFamily: SERIF, fontSize: 17, margin: "6px 0" }}>"{c.claim}"</h3>
+      <div style={{ fontWeight: 700, color: level?.text || COLORS.dark }}>{level?.label || c.verdict}</div>
+      <p style={{ margin: "6px 0" }}>{c.short}</p>
+      <details>
+        <summary style={{ cursor: "pointer", color: COLORS.teal, fontWeight: 600 }}>Read the whole draft and its sources</summary>
+        <p>{c.explanation}</p>
+        <p><strong>Limitations:</strong> {c.limitations}</p>
+        <p><strong>What would change this:</strong> {c.would_change}</p>
+        {c.ai?.cited?.sentences && (
+          <ol style={small}>
+            {[...c.ai.cited.sentences, ...(c.ai.cited.limitations || [])].map((s, i) => (
+              <li key={i}>{s.text} <em>({[...(s.pmids || []).map((p) => `PMID ${p}`), ...(s.sites || []).map((w) => `website ${w}`)].join(", ")})</em></li>
+            ))}
+          </ol>
+        )}
+        {c.ai?.websites?.length > 0 && (
+          <div style={small}>
+            <strong>Website quotes the AI used</strong> (from the search tool, word for word):
+            <ul>
+              {c.ai.websites.map((w) => (
+                <li key={w.id}>{w.id}, {w.site}: {w.quotes.map((q) => `"${q}"`).join(" ")}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <ul>
+          {(c.sources || []).map((s) => (
+            <li key={s.url}>
+              <a href={s.url} target="_blank" rel="noreferrer">{s.title}</a> <span style={small}>{[s.study_type, s.publisher, s.year].filter(Boolean).join(" · ")}</span>
+            </li>
+          ))}
+        </ul>
+        {c.ai?.trace && (
+          <p style={small}>How the rating was picked: {c.ai.trace.join("; ")}</p>
+        )}
+      </details>
+      {check && (
+        <p style={{ ...small, color: check.passed ? COLORS.teal : COLORS.rust }}>
+          AI double-check: {check.passed ? "passed" : `didn't pass. ${(check.reasons || []).join(" ")}`}
+        </p>
+      )}
+      {mine && <p style={small}>You {mine.decision === "approve" ? "approved this" : "asked for changes"}.</p>}
+      <label style={{ display: "block", ...small, marginTop: 8 }}>
+        Note (optional)
+        <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} style={{ display: "block", width: "100%", padding: 6, borderRadius: 8, border: `1px solid ${COLORS.border}`, boxSizing: "border-box" }} />
+      </label>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
+        <button disabled={busy} onClick={() => review("approve")} style={primaryButton}>Approve</button>
+        <button disabled={busy} onClick={() => review("request_changes")} style={secondaryButton}>Ask for changes</button>
+        <button disabled={busy} onClick={publish} style={secondaryButton}>Publish</button>
+        <button disabled={busy} onClick={reject} style={{ ...secondaryButton, color: COLORS.rust }}>Reject</button>
+      </div>
+      {msg && <Message tone={msg.tone}>{msg.text}</Message>}
+    </article>
+  );
+}
+
+function useTable(load) {
+  const [rows, setRows] = useState(null);
+  const [error, setError] = useState("");
+  const refresh = useCallback(async () => {
+    const { data, error: e } = await load();
+    if (e) setError(e.message);
+    else setRows(data || []);
+  }, [load]);
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+  return { rows, error, refresh };
+}
+
+const loadDrafts = () =>
+  supabase
+    .from("claim_drafts")
+    .select("id, claim_id, content, origin, status, created_at, draft_reviews(reviewer_id, decision, note), ai_checks(passed, reasons, created_at)")
+    .in("status", ["editing", "in_review"])
+    .order("created_at", { ascending: true })
+    .limit(50);
+const loadRequests = () => supabase.from("claim_requests").select("id, claim_text, status, created_at").eq("status", "new").order("created_at").limit(100);
+const loadReports = () => supabase.from("content_reports").select("id, claim_id, ai_draft_id, reason, details, status, created_at").eq("status", "new").order("created_at").limit(100);
+
+function Drafts({ me, onPublished }) {
+  const { rows, error, refresh } = useTable(loadDrafts);
+  if (error) return <Message tone="error">{error}</Message>;
+  if (!rows) return <Message>Loading…</Message>;
+  if (!rows.length) return <Message>No drafts waiting.</Message>;
+  return rows.map((d) => <DraftCard key={d.id} draft={d} me={me} onChanged={() => { refresh(); onPublished(); }} />);
+}
+
+function Requests() {
+  const { rows, error, refresh } = useTable(loadRequests);
+  const [msg, setMsg] = useState(null);
+  const [busy, setBusy] = useState(null);
+  const draft = async (r) => {
+    setBusy(r.id);
+    setMsg(null);
+    try {
+      const res = await callApi("team-draft", { claim: r.claim_text });
+      await supabase.from("claim_requests").update({ status: "planned" }).eq("id", r.id);
+      setMsg({ text: res.status === "saved"
+        ? `Drafted. The AI double-check ${res.check?.pass ? "passed" : "didn't pass"}. It's in Drafts.`
+        : `No draft: ${res.status.replaceAll("_", " ")}. This one needs the team.` });
+      refresh();
+    } catch (e) {
+      setMsg({ text: e.message, tone: "error" });
+    } finally {
+      setBusy(null);
+    }
+  };
+  const setStatus = async (id, status) => {
+    await supabase.from("claim_requests").update({ status }).eq("id", id);
+    refresh();
+  };
+  if (error) return <Message tone="error">{error}</Message>;
+  if (!rows) return <Message>Loading…</Message>;
+  return (
+    <>
+      {msg && <Message tone={msg.tone}>{msg.text}</Message>}
+      {!rows.length && <Message>No new requests.</Message>}
+      {rows.map((r) => (
+        <article key={r.id} style={card}>
+          <div style={small}>{new Date(r.created_at).toLocaleDateString()}</div>
+          <p style={{ margin: "6px 0 10px" }}>"{r.claim_text}"</p>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button disabled={busy === r.id} onClick={() => draft(r)} style={primaryButton}>
+              {busy === r.id ? "Drafting… (up to 2 minutes)" : "Draft with AI"}
+            </button>
+            <button onClick={() => setStatus(r.id, "declined")} style={secondaryButton}>Decline</button>
+          </div>
+        </article>
+      ))}
+    </>
+  );
+}
+
+function Reports() {
+  const { rows, error, refresh } = useTable(loadReports);
+  const setStatus = async (id, status) => {
+    await supabase.from("content_reports").update({ status }).eq("id", id);
+    refresh();
+  };
+  if (error) return <Message tone="error">{error}</Message>;
+  if (!rows) return <Message>Loading…</Message>;
+  if (!rows.length) return <Message>No new reports.</Message>;
+  return rows.map((r) => (
+    <article key={r.id} style={card}>
+      <div style={small}>{new Date(r.created_at).toLocaleDateString()} · {r.reason.replace("_", " ")}</div>
+      <p style={{ margin: "6px 0" }}>
+        {r.claim_id ? <a href={`/claim/${r.claim_id}`}>{r.claim_id}</a> : "An AI draft"}
+        {r.details ? `: ${r.details}` : ""}
+      </p>
+      <div style={{ display: "flex", gap: 8 }}>
+        <button onClick={() => setStatus(r.id, "fixed")} style={secondaryButton}>Fixed</button>
+        <button onClick={() => setStatus(r.id, "no_change")} style={secondaryButton}>No change needed</button>
+      </div>
+    </article>
+  ));
+}
+
+function Research() {
+  const [topic, setTopic] = useState("");
+  const [outcome, setOutcome] = useState("");
+  const [state, setState] = useState({ busy: false });
+  const search = async (e) => {
+    e.preventDefault();
+    setState({ busy: true });
+    try {
+      const split = (s) => s.split(",").map((x) => x.trim()).filter(Boolean);
+      const res = await callApi("team-search", { topic: split(topic), outcome: split(outcome) });
+      setState({ busy: false, res });
+    } catch (err) {
+      setState({ busy: false, error: err.message });
+    }
+  };
+  const input = { display: "block", width: "100%", padding: 8, borderRadius: 8, border: `1px solid ${COLORS.border}`, boxSizing: "border-box", marginTop: 4 };
+  return (
+    <>
+      <form onSubmit={search} style={card}>
+        <label style={small}>Topic words, separated by commas<input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="walking, physical activity" style={input} /></label>
+        <label style={{ ...small, display: "block", marginTop: 8 }}>Outcome words<input value={outcome} onChange={(e) => setOutcome(e.target.value)} placeholder="blood glucose, blood sugar" style={input} /></label>
+        <button type="submit" disabled={state.busy} style={{ ...primaryButton, marginTop: 10 }}>{state.busy ? "Searching…" : "Search PubMed"}</button>
+      </form>
+      {state.error && <Message tone="error">{state.error}</Message>}
+      {state.res && (
+        <>
+          <p style={small}>{state.res.credit}. Abstracts are for the team to read; the app links to PubMed instead of showing them.</p>
+          {state.res.results.map((r) => (
+            <article key={r.pmid} style={card}>
+              <a href={r.url} target="_blank" rel="noreferrer" style={{ fontWeight: 600 }}>{r.title}</a>
+              <div style={small}>{[r.study_type, r.journal, r.year, `PMID ${r.pmid}`].filter(Boolean).join(" · ")}</div>
+              <details><summary style={{ cursor: "pointer" }}>Abstract</summary><p>{r.abstract}</p></details>
+            </article>
+          ))}
+        </>
+      )}
+    </>
+  );
+}
+
+const loadVolunteers = () => supabase.from("volunteers").select("user_id, display_name, school, status, created_at").order("created_at").limit(500);
+
+function Volunteers() {
+  const { rows, error, refresh } = useTable(loadVolunteers);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [hours, setHours] = useState({});
+  const setStatus = async (id, status) => {
+    const { error: e } = await supabase.from("volunteers").update({ status }).eq("user_id", id);
+    if (e) setHours({ error: e.message });
+    refresh();
+  };
+  const loadHours = async (e) => {
+    e?.preventDefault();
+    const { data, error: err } = await supabase.rpc("volunteer_hours", { p_from: from || null, p_to: to || null });
+    setHours(err ? { error: err.message } : { rows: data || [] });
+  };
+  const download = () => {
+    const blob = new Blob([hoursCsv(hours.rows)], { type: "text/csv" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `medcheck-volunteer-hours${from ? `-from-${from}` : ""}${to ? `-to-${to}` : ""}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  if (error) return <Message tone="error">{error}</Message>;
+  if (!rows) return <Message>Loading…</Message>;
+  const input = { padding: 6, borderRadius: 8, border: `1px solid ${COLORS.border}`, marginLeft: 6 };
+  return (
+    <>
+      <p style={small}>
+        Volunteers ask to join at /volunteer. Their claims land in Drafts, and anyone on the team except the
+        volunteer who wrote it can approve one. Each approved and published claim counts as 30 minutes.
+      </p>
+      {!rows.length && <Message>No volunteers yet.</Message>}
+      {rows.map((v) => (
+        <article key={v.user_id} style={card}>
+          <strong>{v.display_name}</strong> <span style={small}>· {v.school} · {v.status} · asked {new Date(v.created_at).toLocaleDateString()}</span>
+          <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+            {v.status !== "active" && <button onClick={() => setStatus(v.user_id, "active")} style={primaryButton}>Approve</button>}
+            {v.status !== "removed" && <button onClick={() => setStatus(v.user_id, "removed")} style={{ ...secondaryButton, color: COLORS.rust }}>Remove</button>}
+          </div>
+        </article>
+      ))}
+      <form onSubmit={loadHours} style={card}>
+        <strong>Hours log</strong>
+        <p style={small}>Counts claims by the day they were submitted. Leave the dates empty for all time.</p>
+        <label style={small}>From<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} style={input} /></label>{" "}
+        <label style={small}>To<input type="date" value={to} onChange={(e) => setTo(e.target.value)} style={input} /></label>
+        <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+          <button type="submit" style={secondaryButton}>Show hours</button>
+          {hours.rows?.length > 0 && <button type="button" onClick={download} style={primaryButton}>Download spreadsheet (CSV)</button>}
+        </div>
+      </form>
+      {hours.error && <Message tone="error">{hours.error}</Message>}
+      {hours.rows && (
+        <table style={{ ...card, borderCollapse: "collapse", width: "100%" }}>
+          <thead><tr>{["Name", "School", "Submitted", "Approved", "Hours"].map((h) => <th key={h} style={{ textAlign: "left", ...small }}>{h}</th>)}</tr></thead>
+          <tbody>
+            {hours.rows.map((r) => (
+              <tr key={r.email}><td>{r.display_name}</td><td>{r.school}</td><td>{r.submitted}</td><td>{r.approved}</td><td>{r.hours}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </>
+  );
+}
+
+export default function ReviewScreen({ user, onPublished }) {
+  const [tab, setTab] = useState("drafts");
+  const [isTeam, setIsTeam] = useState(null);
+
+  useEffect(() => {
+    if (!supabase || !user) return setIsTeam(false);
+    supabase.from("team_members").select("user_id").eq("user_id", user.id).maybeSingle()
+      .then(({ data }) => setIsTeam(Boolean(data)));
+  }, [user]);
+
+  let body;
+  if (isNativeApp()) body = <Message>The review screen is on the web only: {SITE_URL}/review</Message>;
+  else if (!user) body = <Message>Sign in with a team account to review claims.</Message>;
+  else if (isTeam === null) body = <Message>Checking…</Message>;
+  else if (!isTeam) body = <Message>This screen is for the MedCheck team.</Message>;
+  else {
+    body = (
+      <>
+        <div role="tablist" aria-label="Review sections" style={{ display: "flex", gap: 6, marginBottom: 14, flexWrap: "wrap" }}>
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              role="tab"
+              aria-selected={tab === t.id}
+              onClick={() => setTab(t.id)}
+              style={tab === t.id ? primaryButton : secondaryButton}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <div role="tabpanel">
+          {tab === "drafts" && <Drafts me={user.id} onPublished={onPublished} />}
+          {tab === "requests" && <Requests />}
+          {tab === "reports" && <Reports />}
+          {tab === "research" && <Research />}
+          {tab === "volunteers" && <Volunteers />}
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <div style={{ flex: 1, overflowY: "auto", background: COLORS.bg, padding: "18px 18px 28px" }}>
+      <ScreenTitle title="Team review" subtitle="Drafts, requests and reports. Every AI draft is labeled." />
+      {body}
+    </div>
+  );
+}

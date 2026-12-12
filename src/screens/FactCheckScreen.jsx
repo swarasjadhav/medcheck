@@ -2,7 +2,9 @@
 import React, { useMemo, useState } from "react";
 import { Search, ExternalLink, Lightbulb } from "lucide-react";
 import { searchTopics } from "../lib/search.js";
-import { COLORS, SANS, SERIF, ClaimRow, ScreenTitle, SectionLabel } from "../ui.jsx";
+import { COLORS, SANS, SERIF, ClaimRow, ScreenTitle, SectionLabel, secondaryButton } from "../ui.jsx";
+import { requestClaim } from "../lib/reports.js";
+import AiAnswer, { useAiAnswersOn } from "../AiAnswer.jsx";
 
 // Shown when we haven't reviewed a claim, so people can check it themselves.
 const CHECK_IT_YOURSELF = [
@@ -12,7 +14,30 @@ const CHECK_IT_YOURSELF = [
   "Was it tested in people, or only in animals or cells?",
 ];
 
-function NotReviewedCard({ query, closeOnly }) {
+function AskTheTeam({ query }) {
+  const [state, setState] = React.useState({ step: "idle" });
+  if (!query || query.trim().length < 5) return null;
+  const send = async () => {
+    setState({ step: "sending" });
+    try {
+      await requestClaim(query.slice(0, 200));
+      setState({ step: "sent" });
+    } catch (e) {
+      setState({ step: "error", error: e.message });
+    }
+  };
+  if (state.step === "sent") return <p role="status" style={{ margin: "12px 0 0" }}>Thanks. We've added it to the list of claims to check.</p>;
+  return (
+    <div style={{ marginTop: 12 }}>
+      <button onClick={send} disabled={state.step === "sending"} style={secondaryButton}>
+        {state.step === "sending" ? "Sending…" : "Ask the team to check this claim"}
+      </button>
+      {state.step === "error" && <p role="alert" style={{ color: COLORS.rust, margin: "6px 0 0" }}>{state.error}</p>}
+    </div>
+  );
+}
+
+function NotReviewedCard({ query, closeOnly, aiOn, user, onGoToAccount }) {
   return (
     <div
       style={{
@@ -51,12 +76,15 @@ function NotReviewedCard({ query, closeOnly }) {
         Search PubMed for it <ExternalLink size={14} aria-hidden="true" />
         <span className="sr-only">(opens in a new window)</span>
       </a>
+      <AskTheTeam query={query} />
+      {aiOn && <AiAnswer query={query} user={user} onGoToAccount={onGoToAccount} />}
     </div>
   );
 }
 
-export default function FactCheckScreen({ topics, onOpenTopic }) {
-  const [query, setQuery] = useState("");
+export default function FactCheckScreen({ topics, onOpenTopic, user = null, onGoToAccount, initialQuery = "" }) {
+  const [query, setQuery] = useState(initialQuery);
+  const aiOn = useAiAnswersOn();
 
   const { results, closeOnly, searched } = useMemo(() => {
     if (!query.trim()) return { results: topics, closeOnly: false, searched: false };
@@ -110,7 +138,7 @@ export default function FactCheckScreen({ topics, onOpenTopic }) {
         <p role="status" aria-live="polite" className="sr-only">
           {searched ? (nothingFound ? "No reviewed claims match." : `${results.length} claims found.`) : ""}
         </p>
-        {(nothingFound || closeOnly) && <NotReviewedCard query={query} closeOnly={closeOnly} />}
+        {(nothingFound || closeOnly) && <NotReviewedCard query={query} closeOnly={closeOnly} aiOn={aiOn} user={user} onGoToAccount={onGoToAccount} />}
         {searched && results.length > 0 && (
           <SectionLabel>{closeOnly ? "Closest claims we've reviewed" : "Claims we've reviewed"}</SectionLabel>
         )}

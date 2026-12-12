@@ -18,5 +18,16 @@
         }
       ]
     }
+  ],
+  "functions": {
+    "api/cron-draft.ts": {
+      "includeFiles": "data/claim-ideas.txt"
+    }
+  },
+  "crons": [
+    {
+      "path": "/api/cron-draft",
+      "schedule": "0 14 * * 1"
+    }
   ]
 }

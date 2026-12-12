@@ -3,6 +3,9 @@ import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
 import { isNativeApp } from './config.js'
 import './index.css'
+import { applyTextSize } from './lib/text-size.js'
+
+applyTextSize()
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

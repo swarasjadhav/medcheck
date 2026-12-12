@@ -2,19 +2,29 @@
 import React from "react";
 import { ChevronLeft } from "lucide-react";
 import { LEVEL_DEFINITIONS, LEVEL_ORDER } from "../evidence-levels.js";
+import { useAiAnswersOn } from "../AiAnswer.jsx";
 import { COLORS, SANS, Disclaimer, EvidenceMeter, ScreenTitle } from "../ui.jsx";
 
 // Keep this list true to what the team actually does today. Add steps (for example,
 // a teacher's or doctor's review) only once they are really happening.
 const REVIEW_STEPS = [
   "We start from strong sources: systematic reviews such as Cochrane, guideline groups such as the CDC or WHO, and major medical journals.",
-  "We check every explanation and rating against its sources by hand before it's published.",
+  "For claims our team wrote, we check every explanation and rating against its sources by hand before it's published.",
   "Every page lists its sources, its limitations, and what new evidence would change our conclusion.",
+];
+
+// Shown only while AI summaries are switched on, so the page never describes something that isn't happening.
+const AI_STEPS = [
+  "Claims labeled \"Summarized by AI\" are written by an AI that only summarizes its sources: PubMed studies and pages from trusted health organizations such as MedlinePlus, the CDC, the NHS and Mayo Clinic.",
+  "Our rating rules, not the AI, pick the rating from what those sources found.",
+  "A second AI checks every sentence against the sources before the claim is shown. No person reviews it first.",
+  "The AI never writes about diagnoses, treatment choices, medicines, doses, a person's own symptoms or test results, or emergencies. Those go to our team. A claim is taken down after two reports.",
 ];
 
 const paragraph = { fontFamily: SANS, fontSize: 14.5, lineHeight: 1.6, color: COLORS.body, margin: "0 0 14px" };
 
 export default function HowWeRateScreen({ onBack }) {
+  const aiOn = useAiAnswersOn();
   return (
     <div style={{ flex: 1, overflowY: "auto", background: COLORS.bg }}>
       <div style={{ padding: "16px 16px 0" }}>
@@ -31,6 +41,8 @@ export default function HowWeRateScreen({ onBack }) {
             fontFamily: SANS,
             fontSize: 14,
             padding: 6,
+            minHeight: 44,
+            minWidth: 44,
           }}
         >
           <ChevronLeft size={18} aria-hidden="true" />
@@ -69,6 +81,17 @@ export default function HowWeRateScreen({ onBack }) {
             </li>
           ))}
         </ol>
+
+        {aiOn && (
+          <>
+            <h2 className="section-heading">Claims summarized by AI</h2>
+            <ul style={{ ...paragraph, paddingLeft: 20 }}>
+              {AI_STEPS.map((step) => (
+                <li key={step} style={{ marginBottom: 8 }}>{step}</li>
+              ))}
+            </ul>
+          </>
+        )}
 
         <h2 className="section-heading">Why ratings can change</h2>
         <p style={paragraph}>

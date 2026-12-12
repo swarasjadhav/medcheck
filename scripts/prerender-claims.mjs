@@ -9,7 +9,7 @@
 // repeated, or not safe to use in a web address.
 
 import { readFile, writeFile, mkdir } from "node:fs/promises";
-import { TOPICS } from "../src/topics-data.js";
+import { TOPICS as BUILT_IN } from "../src/topics-data.js";
 import { EVIDENCE_LEVELS } from "../src/evidence-levels.js";
 
 // The address the site is published at. Vercel sets VERCEL_PROJECT_PRODUCTION_URL
@@ -53,6 +53,27 @@ function seoTags({ title, description, path }) {
   ].join("\n    ");
 }
 
+// Built-in claims, plus any published in Supabase (if the settings are there at build time),
+// so new claims get link previews too. A failed fetch just means built-in claims only.
+let TOPICS = BUILT_IN;
+async function loadPublishedClaims() {
+  const url = (process.env.VITE_SUPABASE_URL || "").replace(/\/+$/, "");
+  const key = process.env.VITE_SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_ANON_KEY;
+  if (!url || !key) return;
+  try {
+    const res = await fetch(`${url}/rest/v1/claims?select=id,claim,verdict,short&status=eq.published`, {
+      headers: { apikey: key, Authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const rows = await res.json();
+    const ids = new Set(BUILT_IN.map((t) => t.id));
+    TOPICS = [...BUILT_IN, ...rows.filter((r) => !ids.has(r.id))];
+  } catch (e) {
+    console.warn(`Couldn't load claims from Supabase for link previews (${e.message}); using the built-in ones.`);
+  }
+}
+
 function checkClaims() {
   const seen = new Set();
   for (const topic of TOPICS) {
@@ -68,6 +89,7 @@ function checkClaims() {
 }
 
 async function main() {
+  await loadPublishedClaims();
   checkClaims();
 
   const template = await readFile(new URL("index.html", DIST), "utf8");

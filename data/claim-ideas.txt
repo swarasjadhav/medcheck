@@ -1,0 +1,140 @@
+# Claim ideas for the AI to draft. One claim per line. Lines starting with # are ignored.
+# These are just claims people hear, with no ratings. The AI searches PubMed and drafts each one;
+# claims about treatments, medicines, supplements or doses are sent to the team instead.
+# Already covered by the 20 built-in claims, so not repeated here.
+Reading in dim light damages your eyes
+Sitting too close to the TV damages your eyes
+Swimming right after eating causes cramps
+You lose most of your body heat through your head
+Shaving makes hair grow back thicker
+Chewing gum takes seven years to digest
+Going outside with wet hair makes you sick
+Eating late at night causes weight gain
+Breakfast is the most important meal of the day
+Eating many small meals speeds up your metabolism
+Spicy food causes stomach ulcers
+Stress causes stomach ulcers
+Chocolate causes acne
+Greasy food causes acne
+Drinking milk makes your body produce more mucus
+Feed a cold, starve a fever
+Chicken soup helps you get over a cold faster
+Hot drinks help a sore throat
+Coffee stunts your growth
+Coffee dehydrates you
+Caffeine helps you focus while studying
+Cutting out sugar improves your mood
+Artificial sweeteners make you gain weight
+Diet soda increases cravings for sweets
+Eating eggs raises your cholesterol
+Red meat increases the risk of colon cancer
+Processed meat increases the risk of cancer
+Eating fish improves brain development in children
+Organic food is more nutritious than regular food
+Microwaving food destroys its nutrients
+Frozen vegetables are less nutritious than fresh ones
+Gluten-free diets are healthier for people without celiac disease
+Eating fiber lowers the risk of heart disease
+Eating nuts lowers the risk of heart disease
+A Mediterranean diet lowers the risk of heart disease
+Plant-based diets lower blood pressure
+Eating too much salt raises blood pressure
+Drinking sugary drinks raises the risk of type 2 diabetes
+Eating fruit raises blood sugar too much
+Skipping meals helps you lose weight
+Crash diets lead to long-term weight loss
+Counting calories is the best way to lose weight
+You can target belly fat with ab exercises
+Muscle turns into fat when you stop exercising
+Stretching before exercise prevents injuries
+Walking after meals lowers blood sugar
+Taking 10,000 steps a day is needed for good health
+Short bursts of exercise are as good as long workouts
+Exercise improves memory
+Exercise reduces anxiety
+Exercise helps you sleep better
+Yoga reduces stress
+Strength training is safe for teenagers
+Running damages your knees
+Sitting all day is bad for your health even if you exercise
+Standing desks improve health
+Team sports improve mental health in teens
+Teens need more sleep than adults
+Catching up on sleep over the weekend makes up for lost sleep
+Napping during the day improves learning
+Using screens before bed makes it harder to fall asleep
+Night mode on phones helps you sleep better
+Later school start times improve teen grades
+All-nighters help you do better on tests
+Counting sheep helps you fall asleep
+Sleeping with your phone near your head is harmful
+Social media use causes depression in teens
+Video games make kids more violent
+Video games improve problem-solving skills
+Listening to music while studying helps you focus
+Listening to classical music makes babies smarter
+Multitasking makes you more productive
+People are either left-brained or right-brained
+We only use 10 percent of our brains
+Learning styles like visual or auditory change how well you learn
+Handwriting notes helps you remember more than typing
+Mindfulness meditation reduces anxiety
+Spending time in nature improves mood
+Owning a pet improves mental health
+Gratitude journaling makes you happier
+Loneliness is as harmful as smoking
+Laughing boosts your immune system
+Volunteering improves your mental health
+Vaping is safer than smoking cigarettes
+Vaping helps people quit smoking
+Secondhand vape aerosol is harmless
+Smoking marijuana as a teen affects brain development
+Drinking alcohol in moderation is good for your heart
+Drinking coffee lowers the risk of type 2 diabetes
+Green tea helps you lose weight
+Dark chocolate is good for your heart
+Drinking water helps you lose weight
+Drinking water improves your skin
+Sunscreen prevents skin cancer
+You can't get sunburned on a cloudy day
+Tanning beds are safer than the sun
+A base tan protects you from sunburn
+People with darker skin don't need sunscreen
+Washing your hands with soap prevents illness
+Hand sanitizer works as well as soap and water
+Antibacterial soap is better than regular soap
+The five-second rule keeps dropped food safe
+Double-dipping spreads germs
+Flu shots can give you the flu
+The flu shot lowers your chance of getting the flu
+Vaccines overload a child's immune system
+Getting sick naturally gives better immunity than vaccines
+Masks reduce the spread of respiratory infections
+You should wait 24 hours without a fever before going back to school
+Kissing spreads mononucleosis
+Cold sores are only spread when blisters are visible
+Brushing right after eating protects your teeth
+Fluoride in water prevents cavities
+Fluoride in water lowers children's IQ
+Sugar-free gum helps prevent cavities
+Flossing prevents gum disease
+Whitening strips damage tooth enamel
+Earbuds at high volume cause hearing loss
+Cotton swabs are a safe way to clean your ears
+Wearing glasses makes your eyes weaker
+Eye exercises can fix nearsightedness
+Popping pimples makes acne worse
+Drinking more water clears up acne
+Eating sugar causes diabetes
+Cracking your back is bad for you
+Poor posture causes back pain
+Heavy backpacks cause back problems in kids
+Wearing a bike helmet prevents serious head injuries
+Concussions only happen if you lose consciousness
+You should keep someone with a concussion awake all night
+Lifting weights stunts growth in teens
+Cold showers improve your mood
+Saunas lower the risk of heart disease
+Hot weather makes headaches more likely
+Weather changes make joint pain worse
+Full moons change people's behavior

@@ -126,7 +126,7 @@ export function checkSummary(s: { short: string; sentences: CitedLine[]; limitat
     const sites = l.sites ?? [];
     if (l.pmids.length === 0 && sites.length === 0) problems.push(`Line ${i + 1} cites no source`);
     for (const p of l.pmids) if (!allowed.has(p)) problems.push(`Line ${i + 1} cites PMID ${p}, which wasn't retrieved`);
-    for (const id of sites) if (!allowedSites.has(id)) problems.push(`Line ${i + 1} cites website ${id}, which wasn't retrieved`);
+    for (const id of sites) if (!allowedSites.has(id)) problems.push(`Line ${i + 1} cites website ${id}, which isn't one of the sources on this claim`);
   });
   for (const text of [s.short, s.would_change, ...lines.map((l) => l.text)]) {
     if (DOSE_OR_ADVICE_TEXT.test(text)) problems.push(`Mentions a dose or gives advice: "${text.slice(0, 60)}"`);
@@ -190,13 +190,34 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
       `Give 1-5 short plain search phrases for the main topic and 1-5 for the outcome.\n${wrap("claim", claim)}`, 2000);
     add(words.usage);
 
-    const [records, siteSearch] = await Promise.all([
-      find(words.data.topic, words.data.outcome),
+    let pubmedError = "";
+    const searchPubMed = (topic: string[], outcome: string[]) => find(topic, outcome).catch((e) => {
+      pubmedError = e instanceof Error ? e.message : "PubMed search failed";
+      return [] as PubMedRecord[];
+    });
+    const [firstRecords, siteSearch] = await Promise.all([
+      searchPubMed(words.data.topic, words.data.outcome),
       deps.findSites ? deps.findSites(claim, words.data.topic).catch(() => ({ pages: [], cost_usd: 0 })) : Promise.resolve({ pages: [], cost_usd: 0 }),
     ]);
     extraUsd += siteSearch.cost_usd;
     const pages = siteSearch.pages.filter((p) => p.quotes.length > 0);
-    if (records.length === 0 && pages.length === 0) return done({ status: "no_evidence", category });
+    // Exact phrases can miss: PubMed matches them word for word. With few results, try once more
+    // with shorter, everyday search words before giving up.
+    let records = firstRecords;
+    if (records.length < 3) {
+      const simpler = await ask("words", WordsSchema, RULES,
+        `A PubMed search with these phrases found almost nothing: topic ${JSON.stringify(words.data.topic)}, outcome ${JSON.stringify(words.data.outcome)}. ` +
+        `Give simpler search phrases of 1 or 2 common words each, including other common names for the same things ` +
+        `(for example "vitamin c" and "ascorbic acid", "common cold" and "respiratory infections").\n${wrap("claim", claim)}`, 2000);
+      add(simpler.usage);
+      const more = await searchPubMed(simpler.data.topic, simpler.data.outcome);
+      records = [...records, ...more.filter((r) => !records.some((x) => x.pmid === r.pmid))];
+    }
+    if (records.length === 0 && pages.length === 0) {
+      return done({ status: "no_evidence", category, problems: [pubmedError
+        ? `PubMed couldn't be searched (${pubmedError}), and the trusted health websites found nothing.`
+        : "PubMed and the trusted health websites found nothing for this claim, even with simpler search words."] });
+    }
     const allowed = new Set(records.map((r) => r.pmid));
     const allowedSites = new Set(pages.map((p) => p.id));
     const abstracts = records
@@ -209,7 +230,9 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
       const notes = await ask("notes", NotesSchema, RULES,
         `For each abstract, note the PMID, study design, whether it studied people, sample size (null if not stated), whether it is relevant to the claim, and whether it supports or contradicts the claim.\n${wrap("claim", claim)}\n${abstracts}`, 12000);
       add(notes.usage);
-      studies = notes.data.studies.filter((s) => allowed.has(s.pmid)) as StudyNote[];
+      // Models sometimes write "PMID 123"; keep just the number so the note isn't thrown away.
+      studies = notes.data.studies.map((s) => ({ ...s, pmid: s.pmid.replace(/\D/g, "") }))
+        .filter((s) => allowed.has(s.pmid)) as StudyNote[];
     }
     if (pages.length) {
       const siteNotes = await ask("site_notes", SiteNotesSchema, RULES,
@@ -220,29 +243,40 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
       studies = [...studies, ...siteNotesToStudyNotes(siteNotes.data.pages, allowedSites)];
     }
     // Not enough to summarize: no source speaks to this claim in people. Then the AI writes nothing.
-    if (!studies.some((st) => st.relevant && st.humans && weight(st) > 0)) return done({ status: "no_evidence", category });
+    if (!studies.some((st) => st.relevant && st.humans && weight(st) > 0)) {
+      return done({ status: "no_evidence", category, problems: [`Found ${records.length} studies and ${pages.length} website pages, but the AI's notes didn't find any about this exact claim in people.`] });
+    }
     const { rating, trace } = rate(studies);
+
+    // Only sources the notes call relevant to this exact claim go on to the summary, so an
+    // off-topic page (say, general exercise benefits for a claim about depression) can't be cited.
+    const onTopic = new Set(studies.filter((st) => st.relevant).map((st) => st.pmid));
+    const useRecords = records.filter((r) => onTopic.has(r.pmid));
+    const usePages = pages.filter((p) => onTopic.has(p.id));
+    const summaryAbstracts = useRecords
+      .map((r) => wrap("abstract", `PMID ${r.pmid} (${r.year ?? "year unknown"}, ${r.publicationTypes.join("; ")}): ${r.title}\n${r.abstract}`))
+      .join("\n");
 
     let summary: Summary | null = null;
     let problems: string[] = [];
-    const cite = citeInstructions(records.length > 0, pages.map((p) => p.id));
+    const cite = citeInstructions(useRecords.length > 0, usePages.map((p) => p.id));
     for (let attempt = 0; attempt < 2 && !summary; attempt++) {
       const retry = problems.length ? `\nYour last answer had these problems, fix them: ${problems.slice(0, 5).join("; ")}.` : "";
       const s = await ask("summary", SummarySchema, RULES,
         `Write a plain summary a high school student can read. The rating, set by our rules, is "${rating}". ` +
         `"short" is one sentence under 160 characters that only restates what the cited lines say. ${cite} ` +
-        `No advice, no doses, no numbers you can't point to in an abstract or quote.${retry}\n${wrap("claim", claim)}\n${abstracts}\n${websites}`, 8000);
+        `No advice, no doses, no numbers you can't point to in an abstract or quote.${retry}\n${wrap("claim", claim)}\n${summaryAbstracts}\n${websiteText(usePages)}`, 8000);
       add(s.usage);
       // Any dash that slips through is replaced before the code check, so the checker sees the final text.
       // With no website pages, a "sites" entry can't point at anything: it is dropped, and the line
       // must still cite a PMID that was retrieved.
-      const fix = (l: CitedLine) => ({ ...l, text: noDashes(l.text), sites: pages.length ? (l.sites ?? []) : [] });
+      const fix = (l: CitedLine) => ({ ...l, text: noDashes(l.text), sites: usePages.length ? (l.sites ?? []) : [] });
       const clean = {
         short: noDashes(s.data.short),
         sentences: s.data.sentences.map(fix),
         limitations: s.data.limitations.map(fix),
       };
-      problems = checkSummary({ ...clean, would_change: WOULD_CHANGE }, allowed, allowedSites);
+      problems = checkSummary({ ...clean, would_change: WOULD_CHANGE }, new Set(useRecords.map((r) => r.pmid)), new Set(usePages.map((p) => p.id)));
       if (problems.length === 0) summary = clean;
     }
     if (!summary) return done({ status: "failed_validation", category, rating, trace, problems });
@@ -250,7 +284,7 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
     const lines = [...summary.sentences, ...summary.limitations];
     const used = new Set(lines.flatMap((l) => l.pmids));
     const usedSites = new Set(lines.flatMap((l) => l.sites ?? []));
-    const citedPages = pages.filter((p) => usedSites.has(p.id));
+    const citedPages = usePages.filter((p) => usedSites.has(p.id));
     return done({
       status: "ai_draft",
       category, rating, trace,
@@ -259,7 +293,7 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
       limitations: summary.limitations,
       would_change: WOULD_CHANGE,
       sources: [
-        ...records.filter((r) => used.has(r.pmid)).map((r): Source => ({
+        ...useRecords.filter((r) => used.has(r.pmid)).map((r): Source => ({
           pmid: r.pmid, site_id: null, title: r.title, journal: r.journal, year: r.year,
           url: pubmedUrl(r.pmid), study_type: studyTypeFromPubMed(r.publicationTypes),
         })),

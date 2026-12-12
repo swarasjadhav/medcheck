@@ -127,3 +127,7 @@ no person reviewed it.
 - Apple and Google may look harder at health content no person checked. In the App Review notes and
   the Google Play listing, say plainly how the checker works and that every AI claim is labeled, shows
   its sources, has a Report button and pauses after 2 reports.
+
+## Sources the summary can use
+
+Only sources that the AI's notes call relevant to the exact claim go on to the summary step, so an off-topic page (for example general exercise benefits, for a claim about depression) can't be cited. If the first PubMed search finds fewer than 3 studies, the drafter asks for simpler search words (1 or 2 common words, with other names like "ascorbic acid") and searches once more before saying there is no evidence. A "no evidence" result says why: nothing found, PubMed couldn't be reached, or nothing found was about this exact claim in people.

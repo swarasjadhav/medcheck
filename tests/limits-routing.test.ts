@@ -87,3 +87,52 @@ test("the summary prompt names the website ids it may use", () => {
   assert.match(citeInstructions(true, ["S1", "S2"]), /only website ids you may use are S1, S2/);
   assert.match(citeInstructions(false, ["S1"]), /"pmids" must be an empty list/);
 });
+
+test("an off-topic website page is left out of the summary, so it can't be cited", async () => {
+  const pages = [
+    { id: "S1", url: "https://medlineplus.gov/benefitsofexercise.html", title: "Benefits of Exercise", site: "MedlinePlus", quotes: ["Exercise helps control weight."] },
+    { id: "S2", url: "https://medlineplus.gov/depression.html", title: "Depression", site: "MedlinePlus", quotes: ["Exercise can help with depression."] },
+  ];
+  const siteNotes = { pages: [{ id: "S1", relevant: false, direction: "unclear" }, { id: "S2", relevant: true, direction: "supports" }] };
+  const citesS1 = { ...GOOD_SUMMARY, sentences: [...GOOD_SUMMARY.sentences, { text: "Exercise helps control weight.", pmids: [], sites: ["S1"] }] };
+  const log: { step: string; prompt: string; system: string }[] = [];
+  const d = await draftClaim("Exercise helps treat depression", {
+    ask: fakeAsk({ ...base, site_notes: siteNotes, summary: [citesS1, GOOD_SUMMARY] }, log),
+    findEvidence: async () => RECORDS, findSites: async () => ({ pages, cost_usd: 0 }),
+  });
+  const prompt = log.find((l) => l.step === "summary")!.prompt;
+  assert.doesNotMatch(prompt, /Benefits of Exercise/);
+  assert.match(prompt, /only website ids you may use are S2/);
+  assert.equal(d.status, "ai_draft"); // the second try, without S1
+  assert.ok(!(d.sources ?? []).some((s) => s.site_id === "S1"));
+});
+
+test("when the first PubMed search finds almost nothing, it tries simpler words before giving up", async () => {
+  const searches: string[][] = [];
+  const log: { step: string; prompt: string; system: string }[] = [];
+  const words = [{ topic: ["vitamin c supplementation"], outcome: ["common cold incidence"] }, { topic: ["vitamin c", "ascorbic acid"], outcome: ["common cold"] }];
+  const d = await draftClaim("Vitamin C prevents the common cold", {
+    ask: fakeAsk({ ...base, words, summary: GOOD_SUMMARY }, log),
+    findEvidence: async (topic) => { searches.push(topic); return searches.length === 1 ? [] : RECORDS; },
+    findSites: noSites,
+  });
+  assert.equal(searches.length, 2);
+  assert.deepEqual(searches[1], ["vitamin c", "ascorbic acid"]);
+  assert.match(log.filter((l) => l.step === "words")[1].prompt, /simpler search phrases/);
+  assert.equal(d.status, "ai_draft");
+});
+
+test("no evidence says why, and a PubMed outage is named instead of hidden", async () => {
+  const d = await draftClaim("Vitamin C prevents the common cold", {
+    ask: fakeAsk({ ...base }), findEvidence: async () => { throw new Error("PubMed esearch.fcgi failed with HTTP 403"); }, findSites: noSites,
+  });
+  assert.equal(d.status, "no_evidence");
+  assert.match(d.problems![0], /PubMed couldn't be searched \(PubMed esearch.fcgi failed with HTTP 403\)/);
+});
+
+test("study notes written as \"PMID 11111111\" still count", async () => {
+  const notes = { studies: SUPPORTING_NOTES.map((n: { pmid: string }) => ({ ...n, pmid: `PMID ${n.pmid}` })) };
+  const d = await draftClaim("Walking after meals lowers blood sugar", { ask: fakeAsk({ ...base, notes, summary: GOOD_SUMMARY }), findEvidence: async () => RECORDS, findSites: noSites });
+  assert.equal(d.status, "ai_draft");
+  assert.equal(d.rating, "strong");
+});

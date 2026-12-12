@@ -4,7 +4,7 @@
 // Order: switch -> sign-in -> blocked -> consent -> safety gate -> cache -> daily limits ->
 // drafter -> second-AI checker -> save (published as a claim only if the database allows it).
 // Only an answer that passed every code check AND the checker is shown, labeled "Summarized by AI".
-// Treatment and medicine questions go to Requests, where the weekly job may pick general ones up.
+// Diagnosis, treatment choice, medicine, and own-symptom or test-result questions go to Requests, where the weekly job may pick general ones up.
 import type { Draft } from "./agent.js";
 import { MEDLINEPLUS_CREDIT } from "./medlineplus.js";
 import { NLM_CREDIT } from "./pubmed.js";

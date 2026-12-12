@@ -18,7 +18,7 @@ const AI_STEPS = [
   "Claims labeled \"Summarized by AI\" are written by an AI that only summarizes its sources: PubMed studies and pages from trusted health organizations such as MedlinePlus, the CDC, the NHS and Mayo Clinic.",
   "Our rating rules, not the AI, pick the rating from what those sources found.",
   "A second AI checks every sentence against the sources before the claim is shown. No person reviews it first.",
-  "The AI never writes about treatments, medicines, doses or emergencies. A claim is taken down after two reports.",
+  "The AI never writes about diagnoses, treatment choices, medicines, doses, a person's own symptoms or test results, or emergencies. Those go to our team. A claim is taken down after two reports.",
 ];
 
 const paragraph = { fontFamily: SANS, fontSize: 14.5, lineHeight: 1.6, color: COLORS.body, margin: "0 0 14px" };

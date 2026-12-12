@@ -57,7 +57,7 @@ Add them in Vercel → Project → Settings → Environment Variables, and in yo
 
 ```bash
 npm install
-npm test          # 75 tests: safety gate, rubric, PubMed, trusted websites, drafter, checker, AI answers, weekly job, volunteer forms, widget, no em dashes
+npm test          # 81 tests: safety gate, rubric, PubMed, trusted websites, drafter, checker, AI answers, weekly job, volunteer forms, widget, no em dashes
 npm run typecheck
 npm run build
 ```
@@ -89,7 +89,7 @@ When a search matches no reviewed claim, a signed-in person can ask the AI. It i
 2. `ANTHROPIC_API_KEY` is set.
 3. In Supabase, `review_settings.ai_auto_publish` is true and `accuracy_test_passed_on` has a date (the same switch as publishing without a person; see docs/ai-double-check.md).
 
-What happens, in order: sign-in check, blocked-account check, a one-time consent screen that names Anthropic's Claude and the web search (Apple guideline 5.1.2(i)), the dose and emergency filter, a saved-answer check (the same question is never paid for twice: answers are kept 180 days, and a question that failed isn't tried again for 30 days), the per-person and daily-budget limits, the AI summary, the second-AI check. Only answers that pass every check and are about a general health claim are shown, labeled "Summarized by AI", with their sources and a Report button, and published as a claim (the database checks every rule again). Treatment and medicine questions, and anything that fails a check, go to Requests instead.
+What happens, in order: sign-in check, blocked-account check, a one-time consent screen that names Anthropic's Claude and the web search (Apple guideline 5.1.2(i)), the dose and emergency filter, a saved-answer check (the same question is never paid for twice: answers are kept 180 days, and a question that failed isn't tried again for 30 days), the per-person and daily-budget limits, the AI summary, the second-AI check. Only answers that pass every check and are about a general health claim are shown, labeled "Summarized by AI", with their sources and a Report button, and published as a claim (the database checks every rule again). Questions about a diagnosis, a treatment choice, a medicine, or someone's own symptoms or test results, and anything that fails a check, go to Requests instead.
 
 Sources are PubMed studies and pages from the trusted health websites listed in docs/ai-double-check.md.
 

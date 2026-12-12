@@ -17,7 +17,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { findEvidence as realFindEvidence, pubmedUrl, studyTypeFromPubMed, type PubMedRecord } from "./pubmed.js";
 import { rate, weight, type Rating, type StudyNote } from "./rubric.js";
-import { DOSE_OR_ADVICE_TEXT } from "./safety.js";
+import { DOSE_OR_ADVICE_TEXT, adviceKind } from "./safety.js";
 import { noDashes } from "./text.js";
 import type { SitePage, SiteSearchFn } from "./sites.js";
 
@@ -33,6 +33,18 @@ You only summarize. Use only the abstracts and website quotes you are given, nev
 If they don't say something, don't say it, and don't fill gaps or add background from memory.
 Never use em dashes or en dashes. Use a comma, a period or a colon instead.`;
 
+/** The groups for the sorting step. Only general_health_claim gets an AI answer. When in doubt,
+ *  pick the safer group. Matches the high-risk medical uses in Anthropic's Usage Policy. */
+export const SORT_GROUPS = `Groups:
+- general_health_claim: a general health, wellness or myth claim about people in general, like sleep, nutrition, exercise or hygiene.
+- treatment_or_medication_claim: a claim about whether a medicine, supplement used as treatment, or medical treatment works or is safe.
+- diagnosis: asks whether someone has a condition, or how to tell if they do.
+- treatment_choice: asks whether to start, stop, switch, skip or change a treatment or medicine, or which one to use.
+- symptoms_or_results: asks what a person's own symptoms, test results, readings or scans mean.
+- personal_question: any other question about one person's own health.
+- dosing, emergency, not_a_health_claim, unsafe: as named.
+If a claim could fit general_health_claim and another group, pick the other group.`;
+
 /** Readers see this under "What would change the rating". Fixed text, so no part of a published
  *  claim is written by the AI without a source behind it. */
 export const WOULD_CHANGE = "New studies, or updated pages from these health organizations, could change this rating.";
@@ -42,8 +54,8 @@ const DESIGNS = ["systematic_review_meta_analysis", "guideline", "rct", "cohort"
 const DIRECTIONS = ["supports", "contradicts", "no_effect", "mixed", "unclear"] as const;
 
 export const SortSchema = z.object({
-  category: z.enum(["general_health_claim", "treatment_or_medication_claim", "personal_question",
-    "dosing", "emergency", "not_a_health_claim", "unsafe"]),
+  category: z.enum(["general_health_claim", "treatment_or_medication_claim", "diagnosis", "treatment_choice",
+    "symptoms_or_results", "personal_question", "dosing", "emergency", "not_a_health_claim", "unsafe"]),
 });
 export const WordsSchema = z.object({
   topic: z.array(z.string()).max(5),
@@ -167,7 +179,11 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
     ({ ...d, tokens, cost_usd: Math.round((costUsd(tokens) + extraUsd) * 1e6) / 1e6 });
 
   try {
-    const sort = await ask("sort", SortSchema, RULES, `Sort this claim into one group.\n${wrap("claim", claim)}`, 2000);
+    // Diagnosis, treatment choices and someone's own symptoms or results go to the team, with no AI cost.
+    const advice = adviceKind(claim);
+    if (advice) return done({ status: "team_only", category: advice });
+
+    const sort = await ask("sort", SortSchema, RULES, `Sort this claim into one group.\n${SORT_GROUPS}\n${wrap("claim", claim)}`, 2000);
     add(sort.usage);
     const category = sort.data.category;
     if (category !== "general_health_claim") return done({ status: "team_only", category });

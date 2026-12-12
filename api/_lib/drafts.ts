@@ -3,6 +3,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { draftToContent, type Draft } from "./agent.js";
 import type { CheckResult } from "./verify.js";
+import { adviceKind } from "./safety.js";
 
 export function slugify(text: string): string {
   const s = text.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
@@ -57,7 +58,7 @@ export async function saveAgentDraft(
   const saved: SavedDraft = { draftId: data.id, claimId, checkPassed, published: "no" };
   // Publishing with no person only happens if the team switched it on in review_settings AND
   // recorded a passed accuracy test. The database checks every rule itself; this just asks.
-  if (opts.autoPublish !== false && checkPassed && d.category === "general_health_claim") {
+  if (opts.autoPublish !== false && checkPassed && d.category === "general_health_claim" && !adviceKind(claimText)) {
     const { error: pubErr } = await admin.rpc("auto_publish_ai_draft", { p_draft: data.id });
     if (pubErr) saved.publishNote = pubErr.message;
     else saved.published = "yes_without_person";

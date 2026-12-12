@@ -20,7 +20,7 @@ test("a general claim becomes a labeled draft with a code-picked rating and link
 });
 
 test("treatment, medicine, dose and personal claims never get an AI draft", async () => {
-  for (const category of ["treatment_or_medication_claim", "dosing", "personal_question", "emergency", "unsafe"]) {
+  for (const category of ["treatment_or_medication_claim", "diagnosis", "treatment_choice", "symptoms_or_results", "dosing", "personal_question", "emergency", "unsafe"]) {
     let searched = false;
     const d = await draftClaim("some claim", { ask: fakeAsk({ sort: { category } }), findEvidence: async () => { searched = true; return RECORDS; } });
     assert.equal(d.status, "team_only", category);

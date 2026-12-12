@@ -46,8 +46,10 @@ export function friendlyGeminiError(e: unknown): string {
     return "Gemini took too long to answer.";
   if (code === 404 || /NOT_FOUND|no longer available/i.test(msg))
     return "The Gemini model MedCheck asked for isn't available to this API key.";
+  if ((code === 429 || /RESOURCE_EXHAUSTED/.test(msg)) && /PerDay|per day|daily/i.test(msg))
+    return "This Gemini key has used up Google's free requests for today. Try again tomorrow.";
   if (code === 429 || /RESOURCE_EXHAUSTED|quota|rate limit/i.test(msg))
-    return "This Gemini key has reached Google's limit for now. Wait a minute, or try again tomorrow if the daily limit is used up.";
+    return "Google's per-minute limit for this Gemini key was reached.";
   if (code === 401 || code === 403 || /API key not valid|API_KEY_INVALID|PERMISSION_DENIED/i.test(msg))
     return "Google didn't accept the Gemini API key. Check GEMINI_API_KEY in Vercel.";
   if (code >= 500) return "Gemini had a problem on Google's side.";
@@ -92,8 +94,83 @@ export type GenFn = (req: GenRequest) => Promise<GenResult>;
 /** Finish reasons that mean the model declined or was stopped by a safety filter. */
 export const DECLINED = new Set(["SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "LANGUAGE", "ESCALATION", "PUP_LIMITED_DISABLED"]);
 
-export function makeGen(apiKey = process.env.GEMINI_API_KEY): GenFn {
+// ---------------------------------------------------------------------------------------------
+// Staying under Google's limits.
+//
+// Google no longer publishes the free tier's limits; they show in AI Studio for each key. One
+// report measured 15 requests a minute and 500 a day for each Flash-Lite model on the free tier
+// (dev.to, Sep 2026; not confirmed by Google). So by default calls to the same model start at
+// least GEMINI_MIN_GAP_MS apart (4,500 ms, about 13 a minute). Set GEMINI_MIN_GAP_MS=0 on the
+// paid tier. When Google still answers "too many requests" (429), the call waits as long as Google
+// asks (or 20, 40 then 60 seconds) and tries again, up to 3 times. A daily limit is not retried.
+
+/** When each model may next be called, shared by every call in this server instance. */
+const nextSlot = new Map<string, number>();
+export const resetPacing = () => nextSlot.clear();
+
+const minGapMs = () => {
+  const v = Number(process.env.GEMINI_MIN_GAP_MS);
+  return Number.isFinite(v) && v >= 0 ? v : 4500;
+};
+
+/** True for Google's "too many requests" answer. */
+export function isRateLimit(e: unknown): boolean {
+  const err = e as { status?: number; message?: string } | null;
+  return Number(err?.status) === 429 || /"code"\s*:\s*429|RESOURCE_EXHAUSTED/.test(String(err?.message ?? ""));
+}
+/** True when the limit hit is the day's, which waiting a minute won't fix. */
+export const isDailyLimit = (e: unknown) => isRateLimit(e) && /PerDay|per day|daily/i.test(String((e as Error)?.message ?? ""));
+
+/** How long Google asks us to wait, in ms, if it says. */
+export function retryDelayMs(e: unknown): number | null {
+  const msg = String((e as Error)?.message ?? "");
+  const m = msg.match(/"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/) ?? msg.match(/retry in (\d+(?:\.\d+)?)\s*s/i);
+  return m ? Math.ceil(Number(m[1]) * 1000) : null;
+}
+
+export type PaceOptions = {
+  /** Most total time to spend waiting on retries. Keep it under the function's time limit. */
+  retryBudgetMs?: number;
+  sleep?: (ms: number) => Promise<void>;
+  now?: () => number;
+};
+
+/** Wraps a GenFn so calls are spaced out and "too many requests" answers are retried. */
+export function paced(inner: GenFn, opts: PaceOptions = {}): GenFn {
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const now = opts.now ?? Date.now;
+  const budget = opts.retryBudgetMs ?? 45_000;
+  return async (req) => {
+    let waited = 0;
+    for (let attempt = 0; ; attempt++) {
+      const gap = minGapMs();
+      if (gap > 0) {
+        const t = now();
+        const slot = Math.max(t, nextSlot.get(req.model) ?? 0);
+        nextSlot.set(req.model, slot + gap);
+        if (slot > t) await sleep(slot - t);
+      }
+      try {
+        return await inner(req);
+      } catch (e) {
+        if (!isRateLimit(e) || isDailyLimit(e) || attempt >= 3) throw e;
+        const wait = Math.min(retryDelayMs(e) ?? 20_000 * (attempt + 1), 60_000);
+        if (waited + wait > budget) throw e;
+        waited += wait;
+        // Nobody else should call this model while we wait.
+        nextSlot.set(req.model, Math.max(nextSlot.get(req.model) ?? 0, now() + wait));
+        await sleep(wait);
+      }
+    }
+  };
+}
+
+export function makeGen(apiKey = process.env.GEMINI_API_KEY, pace: PaceOptions = {}): GenFn {
   if (!apiKey) throw new Error("GEMINI_API_KEY isn't set.");
+  return paced(rawGen(apiKey), pace);
+}
+
+function rawGen(apiKey: string): GenFn {
   const ai = new GoogleGenAI({ apiKey });
   return async (req) => {
     const gemini3 = !req.model.startsWith("gemini-2");

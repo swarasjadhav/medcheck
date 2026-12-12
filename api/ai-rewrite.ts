@@ -64,7 +64,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const { data: ok, error } = await admin.rpc("take_ai_quota", { p_user: null, p_user_limit: 0, p_budget_usd: dailyBudgetUsd() });
   if (error || ok !== true) return res.status(429).json({ error: "MedCheck has used today's AI budget. Please try again tomorrow." });
   try {
-    const out = await rewriteBlocks(makeGen(), blocks, kind);
+    const out = await rewriteBlocks(makeGen(undefined, { retryBudgetMs: 20_000 }), blocks, kind);
     if (out.cost_usd) await admin.rpc("add_ai_spend", { p_cost_usd: out.cost_usd });
     const { cost_usd: _cost, ...body } = out;
     // Only a real rewrite is cached for a month; if the AI failed, try again later.

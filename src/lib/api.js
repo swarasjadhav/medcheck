@@ -18,7 +18,12 @@ export async function callApi(path, body) {
   } catch {
     // no JSON body
   }
-  if (!res.ok) throw new Error(data.error || `Something went wrong (${res.status}). Please try again.`);
+  if (!res.ok) {
+    const err = new Error(data.error || `Something went wrong (${res.status}). Please try again.`);
+    err.status = res.status;
+    err.retry = data.retry === true;
+    throw err;
+  }
   return data;
 }
 

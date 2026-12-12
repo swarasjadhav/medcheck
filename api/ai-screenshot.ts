@@ -34,7 +34,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const { data: ok, error } = await admin.rpc("take_ai_quota", { p_user: user.id, p_user_limit: limit, p_budget_usd: dailyBudgetUsd() });
   if (error || ok !== true) return res.status(429).json({ error: "You've reached today's limit for AI features. Try again tomorrow." });
   try {
-    const out = await readScreenshot(makeGen(), { mimeType, data: image });
+    const out = await readScreenshot(makeGen(undefined, { retryBudgetMs: 20_000 }), { mimeType, data: image });
     if (out.cost_usd) await admin.rpc("add_ai_spend", { p_cost_usd: out.cost_usd });
     const { cost_usd: _cost, ...body } = out;
     return res.status(200).json(body);

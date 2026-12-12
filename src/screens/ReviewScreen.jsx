@@ -427,12 +427,24 @@ function AccuracyTest() {
     for (let i = 0; i < EVAL_CASES.length; i++) {
       if (stop.current) break;
       setRun({ rows: [...rows], running: true, note: `Testing ${i + 1} of ${EVAL_CASES.length}: ${EVAL_CASES[i].claim}` });
-      try {
-        rows.push((await callApi("team-tools", { action: "accuracy", index: i })).row);
-      } catch (e) {
-        setRun({ rows, running: false, note: `Stopped at ${i + 1} of ${EVAL_CASES.length}: ${e.message}` });
-        return;
+      let row = null;
+      for (let tries = 0; !row; tries++) {
+        try {
+          row = (await callApi("team-tools", { action: "accuracy", index: i })).row;
+        } catch (e) {
+          // Google's per-minute limit: wait a minute and run the same claim again, up to 3 times.
+          if (e.retry && tries < 3 && !stop.current) {
+            setRun({ rows: [...rows], running: true, note: `Testing ${i + 1} of ${EVAL_CASES.length}: Google asked MedCheck to slow down, so the test is waiting a minute before it tries this claim again.` });
+            await new Promise((r) => setTimeout(r, 60_000));
+            if (stop.current) break;
+            continue;
+          }
+          setRun({ rows, running: false, note: `Stopped at ${i + 1} of ${EVAL_CASES.length}: ${e.message} You can run the test again.` });
+          return;
+        }
       }
+      if (!row) break;
+      rows.push(row);
     }
     setRun({ rows, running: false, note: stop.current ? "Stopped. Run it again from the start to get a result." : "Finished." });
   };

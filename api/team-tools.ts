@@ -19,7 +19,7 @@ import path from "node:path";
 import { runEvalCase } from "./_lib/accuracy.js";
 import { pickTopics } from "./_lib/autodraft.js";
 import { knownClaims } from "./_lib/dedupe.js";
-import { friendlyGeminiError, makeGen } from "./_lib/gemini.js";
+import { friendlyGeminiError, isDailyLimit, isRateLimit, makeGen } from "./_lib/gemini.js";
 import { findPopularClaims, pagesForToday, parsePageList } from "./_lib/popular.js";
 import { adminClient, dailyBudgetUsd, isTeamMember, startPost, userFromRequest } from "./_lib/server.js";
 import { EVAL_CASES } from "../src/lib/accuracy-score.js";
@@ -72,12 +72,14 @@ async function accuracy(admin: SupabaseClient, req: VercelRequest, res: VercelRe
   const index = req.body?.index;
   if (!Number.isInteger(index) || index < 0 || index >= EVAL_CASES.length) return res.status(400).json({ error: "Unknown test case." });
   try {
-    const row = await runEvalCase(EVAL_CASES[index], makeGen());
+    const row = await runEvalCase(EVAL_CASES[index], makeGen(undefined, { retryBudgetMs: 150_000 }));
     // The test's cost is recorded with the rest of the day's AI spending.
     await admin.rpc("add_ai_spend", { p_cost_usd: row.cost_usd });
     return res.status(200).json({ row, total: EVAL_CASES.length });
   } catch (e) {
     console.error("accuracy test case failed", e);
-    return res.status(502).json({ error: `${friendlyGeminiError(e)} You can run the test again.` });
+    // A per-minute limit: the Review screen waits a minute and runs this case again by itself.
+    const retry = isRateLimit(e) && !isDailyLimit(e);
+    return res.status(retry ? 429 : 502).json({ error: friendlyGeminiError(e), retry });
   }
 }

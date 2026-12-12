@@ -42,6 +42,7 @@ The app keeps the built-in 20 as a backup, so it still works offline or if Supab
 | `GEMINI_API_KEY` | Google AI Studio, see "Getting the Gemini key" below. A parent or teacher owns the account. Server only. |
 | `GEMINI_MODEL` | Optional. Leave empty for `gemini-3.1-flash-lite`, the cheapest model new API keys can use. (Google closed `gemini-2.5-flash-lite` to new users.) |
 | `GEMINI_CHECKER_MODEL` | Optional. Leave empty for `gemini-3.5-flash-lite`. See docs/ai-double-check.md. |
+| `GEMINI_MIN_GAP_MS` | Optional. Leave empty on Google's free tier: calls to each model start at least 4,500 ms apart (about 13 a minute). Set `0` on the paid tier. |
 | `GEMINI_SITE_SEARCH` | Optional. `off` (default) uses PubMed and MedlinePlus only. `on` adds a Google search limited to the trusted sites. Read "Google search of trusted sites" below first. |
 | `SUPABASE_SECRET_KEY` | Supabase → Project Settings → API Keys |
 | `AI_DAILY_BUDGET_USD` | Your choice. Default 0.5 (at most about $15 a month). |
@@ -150,3 +151,11 @@ All of them use Gemini, need `AI_ANSWERS_ENABLED=true`, and count toward the dai
 ## Vercel's limit of 12 functions
 
 Vercel's free Hobby plan allows at most 12 functions: the files in the `api` folder, `.ts` and `.js` (files in `api/_lib` don't count). MedCheck uses all 12, so a new server feature has to join an existing file (like `api/team-tools.ts`, which holds the Add claims and Accuracy test tools) or the deployment fails.
+
+## Google's limits
+
+Google no longer publishes the free tier's limits; AI Studio shows them for your key. One report (dev.to, September 2026, not confirmed by Google) measured 15 requests a minute and 500 a day for each Flash-Lite model. MedCheck spaces out calls to each model (see `GEMINI_MIN_GAP_MS`) and, when Google still says "too many requests", waits as long as Google asks and tries again, up to 3 times. A daily limit isn't retried: the message says to try again tomorrow. The accuracy test also waits a minute and reruns a claim by itself if it still hits the per-minute limit.
+
+## Which claims the AI answers
+
+The AI answers general claims and common myths, including ones about vitamins, supplements, food, exercise, vaccines and whether a medicine works for a condition in general. These always go to the team instead: a person's own diagnosis, symptoms or test results, choosing, stopping or comparing treatments, medicines for children, doses, and emergencies. Code catches the clearest personal ones first (api/_lib/safety.ts); the AI sorts the rest, and the checker sorts again on its own.

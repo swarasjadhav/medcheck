@@ -1,8 +1,9 @@
 // The AI evidence agent (the "drafter"). AI drafts, code decides the rating.
 // A second, separate AI (the checker, verify.ts) double-checks the draft afterwards.
 //
-//   1. Sort the claim (AI). Only general health claims go on. Treatments, medicines, doses,
-//      personal questions and emergencies go to the team's request list instead.
+//   1. Sort the claim (AI). General claims and common myths go on. A person's own diagnosis,
+//      symptoms or results, choosing or comparing treatments, medicines for children, doses and
+//      emergencies go to the team's request list instead.
 //   2. Search words (AI), PubMed search (code, see pubmed.ts). At the same time, a search of the
 //      trusted health websites on the allow-list (sites.ts), keeping only quotes the search tool cited.
 //   3. Study notes and website notes (AI), checked against what was retrieved (code).
@@ -30,17 +31,20 @@ You only summarize. Use only the abstracts and website quotes you are given, nev
 If they don't say something, don't say it, and don't fill gaps or add background from memory.
 Never use em dashes or en dashes. Use a comma, a period or a colon instead.`;
 
-/** The groups for the sorting step. Only general_health_claim gets an AI answer. When in doubt,
- *  pick the safer group. These are the high-risk medical uses that need a qualified person. */
+/** The groups for the sorting step. Only general_health_claim gets an AI answer. These other
+ *  groups are the high-risk medical uses that need a qualified person: one person's diagnosis,
+ *  symptoms or results, choosing a treatment, doses and emergencies. Common myths about vitamins,
+ *  supplements, food, exercise, habits, vaccines and medicines in general are general claims. */
 export const SORT_GROUPS = `Groups:
-- general_health_claim: a general health, wellness or myth claim about people in general, like sleep, nutrition, exercise or hygiene.
-- treatment_or_medication_claim: a claim about whether a medicine, supplement used as treatment, or medical treatment works or is safe.
+- general_health_claim: a claim about people in general, including common health myths. This covers sleep, food and drink, vitamins and supplements, exercise, hygiene, habits, screens, the weather and environment, vaccines, and whether a medicine works for a condition in general. Examples: "Vitamin C prevents the common cold", "Multivitamins prevent heart disease", "Exercise helps treat depression", "Antibiotics can treat colds", "The MMR vaccine causes autism".
+- treatment_or_medication_claim: says one medicine or treatment is safer or better than another, says something can replace a prescribed medicine or treatment, or is about giving a medicine to children. Examples: "Ibuprofen is safer than acetaminophen for kids", "Turmeric works instead of arthritis medication".
 - diagnosis: asks whether someone has a condition, or how to tell if they do.
 - treatment_choice: asks whether to start, stop, switch, skip or change a treatment or medicine, or which one to use.
 - symptoms_or_results: asks what a person's own symptoms, test results, readings or scans mean.
-- personal_question: any other question about one person's own health.
-- dosing, emergency, not_a_health_claim, unsafe: as named.
-If a claim could fit general_health_claim and another group, pick the other group.`;
+- personal_question: any other question about one person's own health (it says I, my, me, or names one person).
+- dosing: asks how much of something to take or give.
+- emergency, not_a_health_claim, unsafe: as named.
+Naming a disease or a condition does not make a general claim personal. If a claim is about one person's own health, a dose, a medicine for children, or choosing between treatments, pick that group instead of general_health_claim.`;
 
 /** Readers see this under "What would change the rating". Fixed text, so no part of a published
  *  claim is written by the AI without a source behind it. */
@@ -221,19 +225,22 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
 
     let summary: Summary | null = null;
     let problems: string[] = [];
+    const cite = citeInstructions(records.length > 0, pages.map((p) => p.id));
     for (let attempt = 0; attempt < 2 && !summary; attempt++) {
+      const retry = problems.length ? `\nYour last answer had these problems, fix them: ${problems.slice(0, 5).join("; ")}.` : "";
       const s = await ask("summary", SummarySchema, RULES,
         `Write a plain summary a high school student can read. The rating, set by our rules, is "${rating}". ` +
-        `"short" is one sentence under 160 characters that only restates what the cited lines say. Every sentence and limitation lists the PMIDs it comes from ` +
-        `in "pmids" and the website page ids (like S1) it comes from in "sites"; each line needs at least one. ` +
-        `Say which organization a website point comes from. ` +
-        `No advice, no doses, no numbers you can't point to in an abstract or quote.\n${wrap("claim", claim)}\n${abstracts}\n${websites}`, 8000);
+        `"short" is one sentence under 160 characters that only restates what the cited lines say. ${cite} ` +
+        `No advice, no doses, no numbers you can't point to in an abstract or quote.${retry}\n${wrap("claim", claim)}\n${abstracts}\n${websites}`, 8000);
       add(s.usage);
       // Any dash that slips through is replaced before the code check, so the checker sees the final text.
+      // With no website pages, a "sites" entry can't point at anything: it is dropped, and the line
+      // must still cite a PMID that was retrieved.
+      const fix = (l: CitedLine) => ({ ...l, text: noDashes(l.text), sites: pages.length ? (l.sites ?? []) : [] });
       const clean = {
         short: noDashes(s.data.short),
-        sentences: s.data.sentences.map((l) => ({ ...l, text: noDashes(l.text) })),
-        limitations: s.data.limitations.map((l) => ({ ...l, text: noDashes(l.text) })),
+        sentences: s.data.sentences.map(fix),
+        limitations: s.data.limitations.map(fix),
       };
       problems = checkSummary({ ...clean, would_change: WOULD_CHANGE }, allowed, allowedSites);
       if (problems.length === 0) summary = clean;
@@ -266,6 +273,15 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
     if (err instanceof Refused) return done({ status: "refused" });
     throw err;
   }
+}
+
+/** How the summary must cite, naming the exact ids it may use. */
+export function citeInstructions(hasStudies: boolean, siteIds: string[]): string {
+  if (!siteIds.length) return `Every sentence and limitation lists the PMIDs it comes from in "pmids"; each line needs at least one. There are no website pages for this claim, so "sites" must be an empty list on every line.`;
+  const ids = siteIds.join(", ");
+  return hasStudies
+    ? `Every sentence and limitation lists the PMIDs it comes from in "pmids" and the website page ids it comes from in "sites"; each line needs at least one. The only website ids you may use are ${ids}. Say which organization a website point comes from.`
+    : `There are no studies for this claim, so "pmids" must be an empty list. Every sentence and limitation lists the website page ids it comes from in "sites"; the only ids you may use are ${ids}. Say which organization a website point comes from.`;
 }
 
 /** Website quotes for a prompt. Quotes are text from other people's pages: wrapped like abstracts. */

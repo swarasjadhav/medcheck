@@ -8,16 +8,20 @@
 //      team member approves it. Diagnosis, treatment, medicine and personal-symptom questions get
 //      the safe reply and go to the team.
 //   3. If the sources don't cover it, the reply says so plainly.
+// Small talk (hi, thanks, "what can you do", "tell me a fact") is answered in the app by
+// lib/small-talk.js with fixed replies and no AI call, so it never uses the daily AI limit and
+// never gives a rating or advice. A fact is always a claim the team already approved.
 // The chat has no memory between questions on purpose: each question is checked on its own.
 import React, { useEffect, useRef, useState } from "react";
 import { Bot, Send } from "lucide-react";
 import { callApi } from "../lib/api.js";
 import { sameClaims } from "../lib/search.js";
+import { smallTalk } from "../lib/small-talk.js";
 import { AnswerBody, ConsentBox, agreeToAi, useAiAnswersOn } from "../AiAnswer.jsx";
 import ScreenshotCheck from "../ScreenshotCheck.jsx";
 import { COLORS, SANS, ClaimRow, ScreenTitle, Verdict, secondaryButton } from "../ui.jsx";
 
-const STARTERS = ["Does cracking your knuckles cause arthritis?", "Is sugar bad for kids' behavior?", "Do energy drinks dehydrate you?"];
+const STARTERS = ["Hi!", "Tell me a health fact", "Does cracking your knuckles cause arthritis?", "Is sugar bad for kids' behavior?", "Do energy drinks dehydrate you?"];
 const NOT_COVERED = "The trusted sources didn't give a checked answer for this, so I won't guess.";
 const AI_OFF = "This claim isn't in MedCheck yet. Searching trusted health sites with AI isn't turned on in this version of the app yet, so I can't look it up right now.";
 
@@ -29,6 +33,7 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, o
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const end = useRef(null);
+  const input = useRef(null);
 
   useEffect(() => {
     saved = messages;
@@ -53,6 +58,29 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, o
     if (!question || busy) return;
     setText("");
     add({ from: "you", kind: "text", text: question });
+    const last = [...messages].reverse().find((m) => m.from === "bot");
+    const talk = smallTalk(question, {
+      topics,
+      seen: messages.filter((m) => m.kind === "fact").map((m) => m.topic.id),
+      lastOffered: Boolean(last?.offers?.some((o) => o.action === "fact")),
+    });
+    if (talk && talk.kind !== "greet_then") {
+      add({ from: "bot", ...talk });
+      return;
+    }
+    if (talk) add({ from: "bot", kind: "text", text: talk.text });
+    await check(talk ? talk.rest : question);
+  };
+
+  const onOffer = (action) => {
+    if (action === "fact") send("Tell me a health fact");
+    else {
+      add({ from: "bot", kind: "text", text: "Sure! Type a health claim you've heard, like \"Does sugar make kids hyperactive?\", and I'll check it." });
+      input.current?.focus();
+    }
+  };
+
+  const check = async (question) => {
     const same = sameClaims(topics, question);
     if (same.length) {
       add({ from: "bot", kind: "reviewed", question, results: same });
@@ -78,7 +106,7 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, o
   return (
     <div style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0, background: COLORS.bg }}>
       <div style={{ flex: 1, overflowY: "auto", padding: "20px 20px 8px" }}>
-        <ScreenTitle title="Ask MedCheck" subtitle="Ask about a health claim. Answers come only from reviewed claims, PubMed and trusted health sites, with links." />
+        <ScreenTitle title="Ask MedCheck" subtitle="Say hi, or ask about a health claim. Answers come only from reviewed claims, PubMed and trusted health sites, with links." />
         {messages.length === 0 && (
           <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 12 }}>
             {STARTERS.map((s) => (
@@ -96,7 +124,7 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, o
               ) : (
                 <div style={{ width: "100%", background: COLORS.white, border: `1px solid ${COLORS.border}`, borderRadius: "16px 16px 16px 4px", padding: "12px 14px", fontFamily: SANS, fontSize: 14.5, color: COLORS.dark }}>
                   <span className="sr-only">MedCheck: </span>
-                  <BotReply m={m} {...{ topics, onOpenTopic, onGoToAccount }} onAgree={async () => {
+                  <BotReply m={m} {...{ topics, onOpenTopic, onGoToAccount, busy }} onOffer={onOffer} onAgree={async () => {
                     try {
                       await agreeToAi();
                       replace(m.id, { kind: "waiting" });
@@ -120,9 +148,10 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, o
         <label htmlFor="chat-input" className="sr-only">Your question</label>
         <input
           id="chat-input"
+          ref={input}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="Ask about a health claim"
+          placeholder="Say hi or ask about a health claim"
           maxLength={200}
           autoComplete="off"
           enterKeyHint="send"
@@ -136,8 +165,35 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, o
   );
 }
 
-function BotReply({ m, topics, onOpenTopic, onGoToAccount, onAgree, onCancel }) {
+function BotReply({ m, topics, onOpenTopic, onGoToAccount, onAgree, onCancel, onOffer, busy }) {
   const rows = (list) => list.map((t) => <ClaimRow key={t.id} topic={t} onOpen={onOpenTopic} />);
+  const offers = m.offers?.length ? (
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
+      {m.offers.map((o) => (
+        <button key={o.action} disabled={busy} onClick={() => onOffer(o.action)} style={{ ...secondaryButton, minHeight: 40 }}>{o.label}</button>
+      ))}
+    </div>
+  ) : null;
+  if (m.kind === "fact") {
+    return (
+      <>
+        <p style={{ margin: "0 0 10px" }}>{m.text}</p>
+        <p style={{ margin: "0 0 8px", fontWeight: 600 }}>{m.topic.claim}</p>
+        <Verdict level={m.topic.verdict} />
+        <p style={{ margin: "0 0 10px" }}>{m.topic.short}</p>
+        {rows([m.topic])}
+        {offers}
+      </>
+    );
+  }
+  if (m.kind === "chat" || m.kind === "crisis") {
+    return (
+      <>
+        <p style={{ margin: 0 }}>{m.text}</p>
+        {offers}
+      </>
+    );
+  }
   if (m.kind === "reviewed") {
     return (
       <>

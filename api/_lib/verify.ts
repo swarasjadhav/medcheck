@@ -95,7 +95,9 @@ export async function verifyDraft(claim: string, draft: Draft, deps: VerifyDeps 
 
   // 1. Plain-code checks first. These can't be talked out of their job.
   if (!gate(claim).ok) return fail("The claim is an emergency, dose or empty claim.");
-  if (adviceKind(claim)) return fail("The claim asks about a diagnosis, a treatment choice, or someone's own symptoms or results.");
+  const advice = adviceKind(claim);
+  if (advice === "instructions") return fail("The claim includes instructions to the AI.");
+  if (advice) return fail("The claim asks about a diagnosis, a treatment choice, or someone's own symptoms or results.");
   if (draft.status !== "ai_draft" || !draft.rating || !draft.sentences?.length || !draft.sources?.length) {
     return fail("The draft isn't complete.");
   }

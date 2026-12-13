@@ -60,7 +60,10 @@ export function precheck(raw: Record<string, unknown>): { ok: true; sub: Submiss
     problems.push(`Please use an https link from a trusted health site: ${HEALTH_SITES.map((s) => s.name).join(", ")}. PubMed studies are found automatically.`);
   }
   if (problems.length) return { ok: false, status: "not_accepted", problems };
-  if (adviceKind(g.text)) return { ok: false, status: "team_only", problems: ["Claims about diagnoses, treatments, medicines or someone's own symptoms are checked by our team, not the AI. We've sent it to them."] };
+  const advice = adviceKind(g.text);
+  if (advice) return { ok: false, status: "team_only", problems: [advice === "instructions"
+    ? "This claim includes instructions for the AI, so our team will check it instead. We've sent it to them."
+    : "Claims about diagnoses, treatments, medicines or someone's own symptoms are checked by our team, not the AI. We've sent it to them."] };
   return { ok: true, sub: { claim: g.text, summary, url, rating } };
 }
 

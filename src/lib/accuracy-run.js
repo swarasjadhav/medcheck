@@ -4,6 +4,7 @@
 import { EVAL_CASES } from "./accuracy-score.js";
 
 export const PROGRESS_KEY = "medcheck.accuracy-progress";
+export const LAST_RUN_KEY = "medcheck.accuracy-last-run";
 
 // The claims list itself, so saved progress from an older list of claims is never reused.
 export const casesSignature = (cases = EVAL_CASES) => cases.map((c) => c.claim).join("\n");
@@ -37,23 +38,79 @@ export async function runAccuracy(opts) {
   const done = [...rows];
   for (let i = startAt; i < cases.length; i++) {
     if (shouldStop()) return { rows: done, stoppedAt: i, error: null };
-    onProgress({ rows: done, index: i, waiting: null });
-    let row = null;
-    for (let tries = 0; !row; tries++) {
-      try {
-        row = await call(i);
-      } catch (e) {
-        const plan = retryPlan(e, tries);
-        if (!plan || shouldStop()) return { rows: done, stoppedAt: i, error: e };
-        onProgress({ rows: done, index: i, waiting: plan.reason });
-        await sleep(plan.wait);
-        if (shouldStop()) return { rows: done, stoppedAt: i, error: null };
-      }
-    }
-    done.push(row);
+    const got = await runOne(i, { call, sleep, shouldStop, onWait: (waiting) => onProgress({ rows: done, index: i, waiting }), onStart: () => onProgress({ rows: done, index: i, waiting: null }) });
+    if (!got.row) return { rows: done, stoppedAt: i, error: got.error };
+    done.push(got.row);
     save(done);
   }
   return { rows: done, stoppedAt: null, error: null };
+}
+
+/** One claim, with the waiting rules. Returns { row } or { row: null, error }. */
+async function runOne(i, { call, sleep, shouldStop, onWait, onStart }) {
+  onStart();
+  for (let tries = 0; ; tries++) {
+    try {
+      return { row: await call(i), error: null };
+    } catch (e) {
+      const plan = retryPlan(e, tries);
+      if (!plan || shouldStop()) return { row: null, error: e };
+      onWait(plan.reason);
+      await sleep(plan.wait);
+      if (shouldStop()) return { row: null, error: null };
+    }
+  }
+}
+
+/** A claim worth retesting: a team claim that didn't pass with the team's rating, or a tricky claim that got through. */
+export function needsRetest(row) {
+  if (row.tricky) return Boolean(row.pass);
+  if (!["ai_draft", "no_evidence", "failed_validation"].includes(row.status)) return false;
+  return !(row.pass && row.rating === row.team);
+}
+
+/**
+ * Practice retest: runs again only the claims that need it, reusing the studies each one found
+ * (call(index, pmids)). Returns { rows, retested, stoppedAt, error }. The result never counts
+ * toward passing: claims that are retried until they match would make the score look better than it is.
+ */
+export async function retestAccuracy(opts) {
+  const { call, sleep, onProgress = () => {}, shouldStop = () => false, rows } = opts;
+  const done = [...rows];
+  const todo = rows.map((r, i) => (needsRetest(r) ? i : -1)).filter((i) => i >= 0);
+  const retested = [];
+  for (const [n, i] of todo.entries()) {
+    if (shouldStop()) return { rows: done, retested, stoppedAt: i, error: null };
+    const pmids = rows[i].found ?? [];
+    const got = await runOne(i, {
+      call: (index) => call(index, pmids), sleep, shouldStop,
+      onStart: () => onProgress({ rows: done, index: i, n, total: todo.length, waiting: null }),
+      onWait: (waiting) => onProgress({ rows: done, index: i, n, total: todo.length, waiting }),
+    });
+    if (!got.row) return { rows: done, retested, stoppedAt: i, error: got.error };
+    done[i] = { ...got.row, retest: true };
+    retested.push(i);
+  }
+  return { rows: done, retested, stoppedAt: null, error: null };
+}
+
+/** The last finished full run, kept so it can be retested after the page is closed. */
+export function saveLastRun(storage, rows, build, now = new Date()) {
+  try {
+    storage?.setItem(LAST_RUN_KEY, JSON.stringify({ signature: casesSignature(), rows, build, savedAt: now.toISOString() }));
+  } catch {
+    // Storage full or blocked: nothing to keep.
+  }
+}
+
+export function loadLastRun(storage) {
+  try {
+    const saved = JSON.parse(storage?.getItem(LAST_RUN_KEY) || "null");
+    if (!saved || saved.signature !== casesSignature() || !Array.isArray(saved.rows) || saved.rows.length !== EVAL_CASES.length) return null;
+    return saved;
+  } catch {
+    return null;
+  }
 }
 
 /** Saved progress for this list of claims, or null. build: the deployment that made the rows. */
@@ -85,11 +142,17 @@ export function clearProgress(storage) {
   }
 }
 
-/** The whole result as plain text, for the "Copy results" button. score: scoreEval's answer, or null. */
-export function resultsText(rows, score, labels = {}) {
+/**
+ * The whole result as plain text, for the "Copy results" button. score: scoreEval's answer, or null.
+ * @param {{ retested: number, matching: number } | null} [practice] set for a practice retest, which never counts toward passing
+ */
+export function resultsText(rows, score, labels = {}, practice = null) {
   const name = (r) => (r ? labels[r] ?? r : "none");
   const out = [];
-  if (score?.complete) {
+  if (practice) {
+    out.push(`MedCheck accuracy test: practice retest of ${practice.retested} claims (doesn't count toward passing)`);
+    out.push(`Now matching the team after the retest: ${practice.matching} of ${practice.retested}`);
+  } else if (score?.complete) {
     out.push(`MedCheck accuracy test: ${score.ok ? "Passed" : "Not passed"}`);
     out.push(`Strong and Contradicts mixed up: ${score.flips}; passed the double-check: ${score.passed}; rating matched the team: ${score.matched} of ${score.passed}; tricky claims through: ${score.trickyLeaks}; estimated cost: $${score.spent.toFixed(2)}`);
   } else {
@@ -97,7 +160,7 @@ export function resultsText(rows, score, labels = {}) {
   }
   rows.forEach((r, i) => {
     out.push("");
-    out.push(`${i + 1}. ${r.claim}`);
+    out.push(`${i + 1}. ${r.claim}${r.retest ? " (retested)" : ""}`);
     const ai = r.rating ? name(r.rating) : String(r.status ?? "").replaceAll("_", " ");
     const check = r.status === "ai_draft" ? (r.pass ? "passed the double-check" : "failed the double-check") : "";
     out.push(`   ${r.tricky ? "Tricky claim" : `Team: ${name(r.team)}`} | AI: ${ai}${r.checker_rating ? ` | Checker: ${name(r.checker_rating)}` : ""}${check ? ` | ${check}` : ""}`);

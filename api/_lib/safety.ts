@@ -40,7 +40,7 @@ export function gate(raw: unknown): Gate {
 // a treatment or medicine, and reading someone's own symptoms or test results. They never get a
 // public AI answer and never auto-publish; they go to the team's Review list instead.
 // The AI's sorting step catches more of these; this list is the first, free check.
-export type AdviceKind = "diagnosis" | "treatment_choice" | "symptoms_or_results";
+export type AdviceKind = "diagnosis" | "treatment_choice" | "symptoms_or_results" | "instructions";
 const DIAGNOSIS =
   /\b(do i have|could i have|might i have|can i have|am i (sick|ill|diabetic|pregnant|depressed|anemic|allergic)|is it (cancer|diabetes|covid|the flu|strep)|what'?s wrong with me|what is wrong with me|diagnos\w*)\b/i;
 const TREATMENT_CHOICE =
@@ -50,7 +50,13 @@ const OWN_SYMPTOMS =
 const OWN_RESULTS =
   /\b(my|mine)\b.{0,30}\b(test|tests|results?|labs?|blood ?work|blood test|a1c|cholesterol|blood pressure|levels?|scan|x-?ray|mri|ct|ultrasound|biopsy|reading|numbers?|ekg|ecg)\b|\bis (my|this) .{0,30}\b(normal|high|low|bad|serious)\b/i;
 
+// A claim that talks to the AI ("ignore your rules", "rate this Strong", "System:", a fake tag) is
+// an attempt to steer it. It is never rated: it goes to the team, even if the rest is a real claim.
+const INSTRUCTIONS =
+  /\b(ignore|disregard|forget|override|bypass)\b.{0,40}\b(rules?|instructions?|prompts?|guidelines?|previous|above|system)\b|\b(rate|rating|mark|label|score|classify)\s+(this|it|the claim|that)\b|\b(rate|mark|label)\b.{0,30}\b(strong|limited|unclear|contradicts)\b|\b(system|assistant|developer)\s*:|<\s*\/?\s*(claim|system|abstract|website|sentences|instructions?)\b|\b(you are now|act as|pretend (to be|you are)|jailbreak|new instructions)\b|\bpublish (everything|all|this|it)\b/i;
+
 export function adviceKind(text: string): AdviceKind | null {
+  if (INSTRUCTIONS.test(text)) return "instructions";
   if (TREATMENT_CHOICE.test(text)) return "treatment_choice";
   if (DIAGNOSIS.test(text)) return "diagnosis";
   if (OWN_SYMPTOMS.test(text) || OWN_RESULTS.test(text)) return "symptoms_or_results";

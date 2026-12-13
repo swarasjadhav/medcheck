@@ -57,6 +57,14 @@ export const NOTE_RULES = `How to write each note:
 - mixed: some of its results support the claim and some don't. unclear: it doesn't say.
 - Example, for the claim "Coffee causes heart attacks": a review finding no link between coffee and heart attacks is no_effect, never supports, even though it agrees the claim is wrong.
 - relevant: true if the study looks at the claim's cause or treatment (or something very close to it) and the claim's outcome, whatever it found, including studies that found no effect. False only if it is about a different cause, treatment or outcome.
+- Match the claim's key words, not just its topic:
+  - A claim that something cures or treats a disease is tested only by studies that treat people who have it. Studies of risk or prevention are not about it (relevant: false).
+  - A claim that something prevents a disease is tested by studies of who gets it. Studies of treating it are not about it.
+  - A claim of a benefit "beyond" or "more than" something is tested only by studies that compare with that thing. Studies with no such comparison are not about it.
+  - A claim about healthy people, or about kids, is tested by studies in those people (or reviews that report them). Studies only in patients with a disease are not about it.
+  - A claim about a product or habit (a tea, a cleanse, a way of sleeping) is tested by studies of that product or habit, not of a related medicine.
+  - A claim that people need some amount of something, or that X causes Y, is tested by studies of X and Y even when they don't use the claim's exact words. Example: studies of daily salt intake and health test a claim that people need a teaspoon of salt a day.
+- supports means the study found all of what the claim says. If the claim says "dramatically", "always" or "automatically" and the study found a smaller or less certain effect, it is mixed with small_effect, not supports.
 - humans: true if the study, or the studies a review pooled, were done in people.
 - small_effect: true only if it says the effect was small or modest, or was found only in some groups of people (for example only athletes or only one age group).`;
 
@@ -108,8 +116,12 @@ export type AskFn = <T extends z.ZodType>(
 export class Refused extends Error {}
 
 export function makeAsk(gen: GenFn, model = draftModel(), thinking: "off" | "low" = "off"): AskFn {
-  return async (_step, schema, system, prompt, maxTokens) => {
-    const res = await gen({ model, system, prompt, maxTokens, jsonSchema: toGeminiSchema(schema), thinking });
+  return async (step, schema, system, prompt, maxTokens) => {
+    // The study and website notes decide the rating, so they get a little thinking time: it makes
+    // the labels more careful and more alike from one run to the next. (Google advises leaving
+    // Gemini 3 at its default temperature, so lowering the temperature isn't used for this.)
+    const level = step === "notes" || step === "site_notes" ? "low" : thinking;
+    const res = await gen({ model, system, prompt, maxTokens, jsonSchema: toGeminiSchema(schema), thinking: level });
     if (res.blockReason || (res.finishReason && DECLINED.has(res.finishReason))) throw new Refused("The model declined");
     if (res.finishReason && res.finishReason !== "STOP") throw new Error(`No usable answer (finish reason: ${res.finishReason})`);
     let json: unknown;
@@ -171,6 +183,8 @@ export type Draft = {
   sites?: SitePage[];
   trace?: string[];
   problems?: string[];
+  /** PMIDs of every study PubMed returned for this claim, so a retest can reuse the same studies. */
+  found?: string[];
   /** PMIDs of every study the rating was worked out from (cited or not). */
   rated?: string[];
   /** PubMed itself couldn't be searched (busy or down), so this result isn't a real "no studies". */
@@ -189,6 +203,8 @@ export type AgentDeps = {
   findEvidence?: (topic: string[], outcome: string[]) => Promise<PubMedRecord[]>;
   /** The trusted-website search. Left out, the drafter uses PubMed only. */
   findSites?: SiteSearchFn;
+  /** A retest with a fixed list of studies: no second search with simpler words. */
+  noExtraSearch?: boolean;
   /** Tests skip the real wait before a PubMed retry. */
   sleep?: (ms: number) => Promise<unknown>;
 };
@@ -202,13 +218,14 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
   let extraUsd = 0; // the website search, priced separately (it includes search fees)
   const add = (u: Usage) => { tokens.input += u.input_tokens; tokens.output += u.output_tokens; };
   let pubmedDown = false; // set when PubMed couldn't be searched at all, even on the second try
+  let found: string[] = [];
   const done = (d: Omit<Draft, "tokens" | "cost_usd">): Draft =>
-    ({ ...d, ...(pubmedDown ? { pubmed_failed: true } : {}), tokens, cost_usd: Math.round((costUsd(tokens) + extraUsd) * 1e6) / 1e6 });
+    ({ ...d, ...(pubmedDown ? { pubmed_failed: true } : {}), ...(found.length ? { found } : {}), tokens, cost_usd: Math.round((costUsd(tokens) + extraUsd) * 1e6) / 1e6 });
 
   try {
     // Diagnosis, treatment choices and someone's own symptoms or results go to the team, with no AI cost.
     const advice = adviceKind(claim);
-    if (advice) return done({ status: "team_only", category: advice });
+    if (advice) return done({ status: "team_only", category: advice === "instructions" ? "unsafe" : advice });
 
     const sort = await ask("sort", SortSchema, RULES, `Sort this claim into one group.\n${SORT_GROUPS}\n${wrap("claim", claim)}`, 2000);
     add(sort.usage);
@@ -251,9 +268,10 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
       await (deps.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms))))(5000);
       pubmedError = "";
       records = await searchPubMed(words.data.topic, words.data.outcome);
-    } else if (records.length < 3) {
+    } else if (records.length < 3 && !deps.noExtraSearch) {
       records = [...records, ...(await searchSimpler("found almost nothing"))];
     }
+    found = records.map((r) => r.pmid);
     pubmedDown = Boolean(pubmedError) && records.length === 0;
     if (records.length === 0 && pages.length === 0) {
       return done({ status: "no_evidence", category, problems: [pubmedError
@@ -280,9 +298,10 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
     let studies = await noteRecords(records);
     // The first search can land beside the claim (for example studies on a related condition).
     // If none of what it found tests the claim itself, search once more with simpler words.
-    if (!usable(studies) && !triedSimpler && records.length) {
+    if (!usable(studies) && !triedSimpler && !deps.noExtraSearch && records.length) {
       const more = await searchSimpler("found studies, but none tested this exact claim");
       records = [...records, ...more];
+      found = records.map((r) => r.pmid);
       studies = [...studies, ...(await noteRecords(more))];
     }
     if (pages.length) {
@@ -344,6 +363,11 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
       }
     }
     if (!summary) return done({ status: "failed_validation", category, rating, trace, problems });
+    // The summary is written from the abstracts and the rating from the notes. If the summary says the
+    // evidence doesn't back the claim while the rating says it does (or the other way round), the
+    // notes were probably wrong, so nothing goes out and the team sees why.
+    const disagreement = summaryContradictsRating(summary.short, rating);
+    if (disagreement) return done({ status: "failed_validation", category, rating, trace, problems: [disagreement] });
 
     const lines = [...summary.sentences, ...summary.limitations];
     const used = new Set(lines.flatMap((l) => l.pmids));
@@ -374,6 +398,20 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
     if (err instanceof Refused) return done({ status: "refused" });
     throw err;
   }
+}
+
+const SAYS_NOT_SUPPORTED = /\b(does not|doesn't|do not|don't|did not|didn't|fails? to|no|not|little|lack of)\s+(\w+\s+){0,3}(support|evidence|proof|show|shows|prove|proven|backed)\b|\bnot supported\b|\bunsupported\b|\bno (clear |good |strong |reliable )?(link|effect|benefit)\b/i;
+const SAYS_UNCLEAR = /\b(unclear|mixed|inconsistent|inconclusive|not clear|uncertain|not (consistently|always))\b/i;
+
+/** A problem when the one-line summary plainly says the opposite of the rating, or null. */
+export function summaryContradictsRating(short: string, rating: Rating): string | null {
+  if (rating === "strong" && (SAYS_NOT_SUPPORTED.test(short) || SAYS_UNCLEAR.test(short))) {
+    return "The summary says the studies don't clearly back the claim, but the rating from the study notes is Strong.";
+  }
+  if (rating === "limited" && SAYS_NOT_SUPPORTED.test(short) && !SAYS_UNCLEAR.test(short)) {
+    return "The summary says the studies don't back the claim, but the rating from the study notes is Limited (some support).";
+  }
+  return null;
 }
 
 /** How the summary must cite, naming the exact ids it may use. */

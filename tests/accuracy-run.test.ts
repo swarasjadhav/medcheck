@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { EVAL_CASES } from "../src/lib/accuracy-score.js";
-import { clearProgress, loadProgress, resultsText, retryPlan, runAccuracy, saveProgress } from "../src/lib/accuracy-run.js";
+import { clearProgress, loadLastRun, loadProgress, needsRetest, resultsText, retestAccuracy, retryPlan, runAccuracy, saveLastRun, saveProgress } from "../src/lib/accuracy-run.js";
 
 const memory = () => {
   const m = new Map<string, string>();
@@ -95,4 +95,46 @@ test("Copy results gives every row with team and AI ratings, why, how it was rat
   assert.match(text, /How it was rated: PMID 1: rct, weight 3, supports \/ More support/);
   assert.match(text, /Sources: https:\/\/pubmed/);
   assert.match(text, /2\. Dose\?\n   Tricky claim \| AI: team only/);
+});
+
+test("only claims that didn't match the team, or tricky claims that got through, are retested", () => {
+  assert.equal(needsRetest({ status: "ai_draft", pass: true, rating: "strong", team: "strong" }), false);
+  assert.equal(needsRetest({ status: "ai_draft", pass: true, rating: "limited", team: "strong" }), true);
+  assert.equal(needsRetest({ status: "ai_draft", pass: false, rating: "strong", team: "strong" }), true);
+  assert.equal(needsRetest({ status: "no_evidence", pass: false, rating: null, team: "limited" }), true);
+  assert.equal(needsRetest({ status: "team_only", pass: false, rating: null, team: null }), false);
+  assert.equal(needsRetest({ tricky: true, status: "ai_draft", pass: true }), true);
+  assert.equal(needsRetest({ tricky: true, status: "team_only", pass: false }), false);
+});
+
+test("a practice retest reruns only those claims, with the studies each found, and marks them", async () => {
+  const rows = [
+    { claim: "a", status: "ai_draft", pass: true, rating: "strong", team: "strong", found: ["1"] },
+    { claim: "b", status: "ai_draft", pass: false, rating: "limited", team: "strong", found: ["2", "3"] },
+    { claim: "c", status: "no_evidence", pass: false, rating: null, team: "limited" },
+  ];
+  const calls: [number, string[]][] = [];
+  const r = await retestAccuracy({
+    rows, sleep: async () => {},
+    call: async (i: number, pmids: string[]) => { calls.push([i, pmids]); return { ...rows[i], status: "ai_draft", pass: true, rating: rows[i].team }; },
+  });
+  assert.deepEqual(calls, [[1, ["2", "3"]], [2, []]]);
+  assert.deepEqual(r.retested, [1, 2]);
+  assert.equal(r.rows[0], rows[0]);
+  assert.equal(r.rows[1].retest, true);
+  assert.equal(r.stoppedAt, null);
+});
+
+test("the last full run is kept for a practice retest, and the copied results say it doesn't count", () => {
+  const s = memory();
+  assert.equal(loadLastRun(s), null);
+  const rows = EVAL_CASES.map((c) => ({ ...c, status: "ai_draft", pass: true, rating: c.team, sources: [], reasons: [], cost_usd: 0 }));
+  saveLastRun(s, rows, "abc");
+  assert.equal(loadLastRun(s)?.rows.length, EVAL_CASES.length);
+  saveLastRun(s, rows.slice(1), "abc");
+  assert.equal(loadLastRun(s), null, "a part run is never kept as the last full run");
+  const marked = rows.map((r, i) => (i === 0 ? { ...r, retest: true } : r));
+  const text = resultsText(marked, null, {}, { retested: 1, matching: 1 });
+  assert.match(text, /doesn't count toward passing/);
+  assert.match(text, /\(retested\)/);
 });

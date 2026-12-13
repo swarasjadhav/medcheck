@@ -7,7 +7,7 @@ import { isNativeApp, SITE_URL } from "../config.js";
 import { EVIDENCE_LEVELS } from "../evidence-levels.js";
 import { hoursCsv } from "../lib/volunteer-form.js";
 import { EVAL_CASES, MIN_MATCH, MIN_PASSED, TEAM_CASES, scoreEval } from "../lib/accuracy-score.js";
-import { clearProgress, loadProgress, resultsText, runAccuracy, saveProgress } from "../lib/accuracy-run.js";
+import { clearProgress, loadLastRun, loadProgress, needsRetest, resultsText, retestAccuracy, runAccuracy, saveLastRun, saveProgress } from "../lib/accuracy-run.js";
 import { COLORS, SANS, SERIF, ScreenTitle, primaryButton, secondaryButton } from "../ui.jsx";
 
 const TABS = [
@@ -430,11 +430,11 @@ const keepAwake = async () => {
 };
 
 // Copies the whole result list as plain text, to paste into a message instead of screenshots.
-function CopyResults({ rows, score }) {
+function CopyResults({ rows, score, practice }) {
   const [copied, setCopied] = useState("");
   const copy = async () => {
     const labels = Object.fromEntries(Object.entries(EVIDENCE_LEVELS).map(([k, v]) => [k, v.label]));
-    const text = resultsText(rows, score, labels);
+    const text = resultsText(rows, score, labels, practice);
     try {
       await navigator.clipboard.writeText(text);
       setCopied("Copied. Paste it into a message.");
@@ -456,9 +456,37 @@ function CopyResults({ rows, score }) {
 // The accuracy test, run on the server with its Gemini key: no setup on anyone's computer.
 // It only reads and reports. Turning on the AI afterwards is a line the team pastes into Supabase.
 function AccuracyTest() {
-  const [run, setRun] = useState(null); // { rows, running, note }
+  const [run, setRun] = useState(null); // { rows, running, note, practice }
   const [saved, setSaved] = useState(() => loadProgress(storage(), BUILD_ID));
+  const [lastRun, setLastRun] = useState(() => loadLastRun(storage()));
   const stop = React.useRef(false);
+  // Practice retest: only the claims that didn't match, each with the studies it found last time.
+  // It never counts toward passing, because retrying claims until they match would flatter the score.
+  const retest = async () => {
+    const base = run?.rows?.length === EVAL_CASES.length && !run.practice ? run.rows : lastRun?.rows;
+    if (!base) return;
+    stop.current = false;
+    const lock = await keepAwake();
+    const result = await retestAccuracy({
+      rows: base,
+      call: async (i, pmids) => (await callApi("team-tools", { action: "accuracy", index: i, pmids })).row,
+      sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+      shouldStop: () => stop.current,
+      onProgress: ({ rows, index, n, total, waiting }) => setRun({
+        rows: [...rows], running: true, practice: null,
+        note: `Practice retest ${n + 1} of ${total}: ${waiting ? "waiting a minute for Google or PubMed, then trying again." : EVAL_CASES[index].claim}`,
+      }),
+    });
+    lock?.release?.().catch(() => {});
+    const retested = result.retested.length;
+    const matching = result.retested.filter((i) => !needsRetest(result.rows[i])).length;
+    setRun({
+      rows: result.rows, running: false, practice: { retested, matching },
+      note: (result.error ? `Stopped: ${result.error.message} ` : "") +
+        `Practice retest: ${matching} of ${retested} retested claims now match the team. This doesn't count toward passing. ` +
+        "To pass, run the full test from the start.",
+    });
+  };
   const start = async (from) => {
     stop.current = false;
     const lock = await keepAwake();
@@ -486,6 +514,8 @@ function AccuracyTest() {
     lock?.release?.().catch(() => {});
     if (result.stoppedAt === null) {
       clearProgress(storage());
+      saveLastRun(storage(), result.rows, BUILD_ID);
+      setLastRun(loadLastRun(storage()));
       setRun({ rows: result.rows, running: false, note: "Finished." });
       return;
     }
@@ -502,7 +532,9 @@ function AccuracyTest() {
       note: result.error ? `Stopped at ${result.stoppedAt + 1} of ${total}: ${result.error.message}${daily}${kept}` : `Stopped.${kept}`,
     });
   };
-  const score = run && !run.running ? scoreEval(run.rows) : null;
+  const score = run && !run.running && !run.practice ? scoreEval(run.rows) : null;
+  const retestBase = run?.rows?.length === EVAL_CASES.length && !run.practice ? run.rows : lastRun?.rows;
+  const toRetest = retestBase ? retestBase.filter(needsRetest).length : 0;
   const today = new Date().toISOString().slice(0, 10);
   const sql = `update public.review_settings set ai_auto_publish = true, accuracy_test_passed_on = '${today}';`;
   return (
@@ -525,8 +557,17 @@ function AccuracyTest() {
           {run?.running ? "Testing…" : saved ? "Start over" : "Run the accuracy test"}
         </button>
         {run?.running && <button style={secondaryButton} onClick={() => { stop.current = true; }}>Stop</button>}
-        {run?.rows.length > 0 && !run.running && <CopyResults rows={run.rows} score={score} />}
+        {toRetest > 0 && !run?.running && (
+          <button style={secondaryButton} onClick={retest}>Practice: retest the {toRetest} that didn't match</button>
+        )}
+        {run?.rows.length > 0 && !run.running && <CopyResults rows={run.rows} score={score} practice={run.practice} />}
       </div>
+      {toRetest > 0 && !run?.running && (
+        <p style={{ ...small, margin: "8px 0 0" }}>
+          The practice retest runs only the claims that didn't match last time, with the same studies, so it uses far less of Google's daily
+          limit. It's for checking a fix. It doesn't count toward passing: only a full run from the start does.
+        </p>
+      )}
       {saved && !run?.running && !saved.sameBuild && (
         <p style={{ ...small, margin: "8px 0 0" }}>
           The saved results may come from an older version of the AI. Start over for a result that reflects the latest version.

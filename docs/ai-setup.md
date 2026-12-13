@@ -73,7 +73,7 @@ With `GEMINI_SITE_SEARCH=on`, Gemini searches Google for pages on CDC, NIH, WHO,
 
 ```bash
 npm install
-npm test          # 161 tests: safety gate, rubric, PubMed, trusted websites, Gemini, drafter, checker, AI answers, screenshots, simpler words, translation, myth quiz, weekly job, volunteer forms, widget, no em dashes
+npm test          # 168 tests: safety gate, rubric, PubMed, trusted websites, Gemini, drafter, checker, AI answers, screenshots, simpler words, translation, myth quiz, weekly job, volunteer forms, widget, no em dashes
 npm run typecheck
 npm run build
 ```
@@ -83,6 +83,8 @@ npm run build
 Easiest way: open `https://YOUR-SITE/review` on the web, signed in as a team member, and open the **Accuracy test** tab. Press **Run the accuracy test** and keep the page open (about 20 to 45 minutes). It runs on the server with the Gemini key, changes nothing, and shows Passed or Not passed with every summary and its sources. If it passed and the summaries look right, it shows the one line to paste into Supabase (SQL Editor, then Run) to turn the AI on. The server never turns the AI on by itself.
 
 If the connection drops (the browser says "Failed to fetch") or Vercel times out, the test waits and tries that claim twice more before it stops. Finished claims are saved in that browser after each one, so a stopped test shows **Continue from claim N** and doesn't spend Google's daily limit on the same claims again. If the app was updated since those results were saved, it says so: start over for a result that reflects the latest AI. The page also asks the browser to keep the screen on during the test. If PubMed, the study database, is busy or down for a claim, MedCheck runs that search again; if it still can't reach PubMed, the test waits a minute and reruns the claim instead of scoring it as "no evidence". A Gemini step that takes more than a minute, or a Google server error, is tried once more; if the claim still fails, the test waits a minute and reruns it (up to 3 times). Google's daily free limit isn't retried: the page says it resets at midnight Pacific time (2 AM Central). Continue shows after any stop, even at claim 1. An `NCBI_API_KEY` (free, from an NCBI account) gives MedCheck its own PubMed limit instead of sharing one with other sites on Vercel.
+
+After a full run finishes, the tab offers **Practice: retest the N that didn't match**. It reruns only the claims whose rating didn't match the team (and any tricky claim that got through), each with the same PubMed studies it found the first time, so it uses far less of Google's daily limit. Use it to check whether a fix helped. A practice retest never counts toward passing, because retrying only the misses until they match would make the AI look better than it is: to pass, run the full test from the start. Its Copy results says "practice retest" at the top and marks each retested claim.
 
 Or, on a computer with the code:
 

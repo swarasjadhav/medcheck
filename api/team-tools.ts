@@ -7,7 +7,7 @@
 //   our server, listed by Gemini), then the idea list. It drafts nothing: the screen then sends each
 //   claim to /api/team-draft one at a time, with the normal checks.
 //
-// { action: "accuracy", index: number }
+// { action: "accuracy", index: number, pmids?: string[] }
 //   Runs one case of the accuracy test (the same test as scripts/eval-agent.ts) with the server's
 //   Gemini key and returns the result. The "Accuracy test" tab calls it once per case and scores
 //   the run. It writes nothing to the claims or the settings: turning on the AI stays a line the
@@ -72,7 +72,10 @@ async function accuracy(admin: SupabaseClient, req: VercelRequest, res: VercelRe
   const index = req.body?.index;
   if (!Number.isInteger(index) || index < 0 || index >= EVAL_CASES.length) return res.status(400).json({ error: "Unknown test case." });
   try {
-    const row = await runEvalCase(EVAL_CASES[index], makeGen(undefined, { retryBudgetMs: 150_000 }));
+    // A practice retest sends back the PMIDs the earlier run found, so the claim is rated from the same studies.
+    const raw = req.body?.pmids;
+    const pmids = Array.isArray(raw) ? raw.map(String).filter((p) => /^\d{1,9}$/.test(p)).slice(0, 25) : undefined;
+    const row = await runEvalCase(EVAL_CASES[index], makeGen(undefined, { retryBudgetMs: 150_000 }), { pmids });
     // The test's cost is recorded with the rest of the day's AI spending.
     await admin.rpc("add_ai_spend", { p_cost_usd: row.cost_usd });
     return res.status(200).json({ row, total: EVAL_CASES.length });

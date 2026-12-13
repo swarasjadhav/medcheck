@@ -80,11 +80,20 @@ export function cleanPhrases(list: unknown): string[] {
   return out;
 }
 
+const STOP_WORDS = new Set(["the", "and", "for", "with", "from", "your", "you", "are", "can", "does", "that", "this", "into", "than", "more", "less"]);
+
 export function buildTerm(topic: string[], outcome: string[], filter: string): string {
   const a = cleanPhrases(topic);
   const b = cleanPhrases(outcome);
   if (a.length === 0 || b.length === 0) throw new Error("No usable search words");
-  const group = (list: string[]) => "(" + list.map((p) => `"${p}"[tiab]`).join(" OR ") + ")";
+  // A phrase's words must all be in the title or abstract, in any order. As one exact phrase,
+  // "sugar intake" would miss a paper that says "intake of sugar".
+  const words = (p: string) => p.split(" ").filter((w) => w.length > 2 && !STOP_WORDS.has(w));
+  const one = (p: string) => {
+    const w = words(p);
+    return w.length > 1 ? "(" + w.map((x) => `"${x}"[tiab]`).join(" AND ") + ")" : `"${w[0] ?? p}"[tiab]`;
+  };
+  const group = (list: string[]) => "(" + list.map(one).join(" OR ") + ")";
   return `${group(a)} AND ${group(b)} AND ${filter} AND ${FILTERS.base}`;
 }
 

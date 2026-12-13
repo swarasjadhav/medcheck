@@ -242,7 +242,7 @@ export type AgentDeps = {
   /** The second reader, a different model (the checker's), which notes every study on its own.
    *  Left out, the drafter's model reads a second time. */
   askSecond?: AskFn;
-  findEvidence?: (topic: string[], outcome: string[]) => Promise<PubMedRecord[]>;
+  findEvidence?: (topic: string[], outcome: string[], opts?: { subjectHeadings?: boolean }) => Promise<PubMedRecord[]>;
   /** The trusted-website search. Left out, the drafter uses PubMed only. */
   findSites?: SiteSearchFn;
   /** A retest with a fixed list of studies: no second search with simpler words. */
@@ -255,7 +255,7 @@ export const costUsd = (t: { input: number; output: number }, model = draftModel
 
 export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft> {
   const { ask } = deps;
-  const find = deps.findEvidence ?? ((a: string[], b: string[]) => realFindEvidence(a, b));
+  const find = deps.findEvidence ?? ((a: string[], b: string[], o?: { subjectHeadings?: boolean }) => realFindEvidence(a, b, 15, o));
   const tokens = { input: 0, output: 0 };
   let extraUsd = 0; // the website search, priced separately (it includes search fees)
   const add = (u: Usage) => { tokens.input += u.input_tokens; tokens.output += u.output_tokens; };
@@ -279,7 +279,7 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
     add(words.usage);
 
     let pubmedError = "";
-    const searchPubMed = (topic: string[], outcome: string[]) => find(topic, outcome).catch((e) => {
+    const searchPubMed = (topic: string[], outcome: string[], o?: { subjectHeadings?: boolean }) => find(topic, outcome, o).catch((e) => {
       pubmedError = e instanceof Error ? e.message : "PubMed search failed";
       return [] as PubMedRecord[];
     });
@@ -294,14 +294,14 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
     let records = firstRecords;
     let triedSimpler = false;
     // One more PubMed search with shorter, everyday words. Returns only studies not found already.
-    const searchSimpler = async (why: string): Promise<PubMedRecord[]> => {
+    const searchSimpler = async (why: string, o?: { subjectHeadings?: boolean }): Promise<PubMedRecord[]> => {
       triedSimpler = true;
       const simpler = await ask("words", WordsSchema, RULES,
         `A PubMed search with these phrases ${why}: topic ${JSON.stringify(words.data.topic)}, outcome ${JSON.stringify(words.data.outcome)}. ` +
         `Give simpler search phrases of 1 or 2 common words each, including other common names for the same things ` +
         `(for example "vitamin c" and "ascorbic acid", "common cold" and "respiratory infections").\n${wrap("claim", claim)}`, 2000);
       add(simpler.usage);
-      const more = await searchPubMed(simpler.data.topic, simpler.data.outcome);
+      const more = await searchPubMed(simpler.data.topic, simpler.data.outcome, o);
       return more.filter((r) => !records.some((x) => x.pmid === r.pmid));
     };
     if (pubmedError) {
@@ -349,10 +349,12 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
     }
     // Studies that only found a link can't show cause, and a search can miss the trials that tested
     // the claim directly (often older ones with plainer words). If every study that supports the
-    // claim found only a link, search once more with simpler words before rating.
+    // claim found only a link, search once more for reviews and controlled trials with simpler words,
+    // matching PubMed's subject headings too, since older trials are often filed under those.
     const forIt = studies.filter((st) => st.relevant && st.humans && weight(st) > 0 && st.direction === "supports");
-    if (forIt.length && forIt.every((st) => st.link_only) && !triedSimpler && !deps.noExtraSearch) {
-      const more = await searchSimpler("found only studies that watched people for a link, none that tested it in a trial. Also give broader words for what a trial testing it would have measured");
+    // This runs even after a simpler-words search, since that one didn't look at subject headings.
+    if (forIt.length && forIt.every((st) => st.link_only) && !deps.noExtraSearch) {
+      const more = await searchSimpler("found only studies that watched people for a link, none that tested it in a trial. Also give broader words for what a trial testing it would have measured", { subjectHeadings: true });
       records = [...records, ...more];
       found = records.map((r) => r.pmid);
       studies = [...studies, ...(await noteRecords(more))];
@@ -409,6 +411,8 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
     let summary: Summary | null = null;
     let problems: string[] = [];
     const cite = citeInstructions(useRecords.length > 0, usePages.map((p) => p.id));
+    const linkPmids = studies.filter((st) => st.relevant && st.link_only && onTopic.has(st.pmid)).map((st) => st.pmid);
+    const linkNote = linkPmids.length ? ` These studies only found a link: PMID ${linkPmids.join(", ")}.` : "";
     let lastTry: Summary | null = null;
     for (let attempt = 0; attempt < 3 && !summary; attempt++) {
       const tooLong: string = lastTry && lastTry.short.length > 160 ? ` Your "short" was ${lastTry.short.length} characters; keep it under 140.` : "";
@@ -418,6 +422,9 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
         `Write about the claim exactly as it is stated and the people it is about. If the studies only cover a narrower group ` +
         `(for example only pregnant people, infants or athletes), don't make the summary about that group: say it as a limitation. ` +
         `"short" is one sentence under 140 characters that only restates what the cited lines say. ${cite} ` +
+        `Lead with what reviews, guidelines and controlled trials found, before single studies. A study that only watched ` +
+        `people can show that two things go together, not that one causes the other: write that it found a link ` +
+        `(for example "was linked with"), never that one thing causes, prevents or improves another.${linkNote} ` +
         `No advice, no doses, no numbers you can't point to in an abstract or quote.${retry}\n${wrap("claim", claim)}\n${summaryAbstracts}\n${websiteText(usePages)}`, 8000);
       add(s.usage);
       // Any dash that slips through is replaced before the code check, so the checker sees the final text.

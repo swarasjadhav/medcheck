@@ -12,6 +12,8 @@ test("search phrases: only plain words get into the PubMed query", () => {
   // Short and common words are left out of a phrase, and the rest can come in any order.
   assert.match(buildTerm(["intake of sugar"], ["hyperactivity in kids"], "x"), /\("intake"\[tiab\] AND "sugar"\[tiab\]\)\) AND \(\("hyperactivity"\[tiab\] AND "kids"\[tiab\]\)\)/);
   assert.throws(() => buildTerm(["(((("], ["ok"], "x"));
+  // The wider search also matches PubMed's subject headings ([tw]).
+  assert.match(buildTerm(["sugar"], ["hyperactivity"], "x", "tw"), /^\("sugar"\[tw\]\) AND \("hyperactivity"\[tw\]\)/);
 });
 
 test("parses PubMed XML (synthetic fixture)", () => {

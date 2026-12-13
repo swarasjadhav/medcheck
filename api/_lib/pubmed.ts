@@ -59,6 +59,9 @@ async function eutils(path: string, params: Record<string, string>): Promise<Res
 export const FILTERS = {
   reviews: '(systematic[sb] OR "Meta-Analysis"[pt] OR "Practice Guideline"[pt] OR "Guideline"[pt])',
   trials: '"Randomized Controlled Trial"[pt]',
+  // Older controlled trials (often double-blind crossover trials) are sometimes filed as controlled or
+  // clinical trials rather than randomized ones.
+  controlled: '("Randomized Controlled Trial"[pt] OR "Controlled Clinical Trial"[pt] OR "Clinical Trial"[pt])',
   observational: '("Cohort Studies"[mh] OR "Case-Control Studies"[mh])',
   // No study-type filter: used only when the typed searches find few studies.
   any: "hasabstract",
@@ -82,7 +85,12 @@ export function cleanPhrases(list: unknown): string[] {
 
 const STOP_WORDS = new Set(["the", "and", "for", "with", "from", "your", "you", "are", "can", "does", "that", "this", "into", "than", "more", "less"]);
 
-export function buildTerm(topic: string[], outcome: string[], filter: string): string {
+/** tiab: title and abstract. tw: also PubMed's subject headings (MeSH), where older studies are often
+ *  filed under a term like "Attention Deficit Disorder with Hyperactivity" without using the
+ *  claim's own words in the abstract. */
+export type SearchField = "tiab" | "tw";
+
+export function buildTerm(topic: string[], outcome: string[], filter: string, field: SearchField = "tiab"): string {
   const a = cleanPhrases(topic);
   const b = cleanPhrases(outcome);
   if (a.length === 0 || b.length === 0) throw new Error("No usable search words");
@@ -91,7 +99,7 @@ export function buildTerm(topic: string[], outcome: string[], filter: string): s
   const words = (p: string) => p.split(" ").filter((w) => w.length > 2 && !STOP_WORDS.has(w));
   const one = (p: string) => {
     const w = words(p);
-    return w.length > 1 ? "(" + w.map((x) => `"${x}"[tiab]`).join(" AND ") + ")" : `"${w[0] ?? p}"[tiab]`;
+    return w.length > 1 ? "(" + w.map((x) => `"${x}"[${field}]`).join(" AND ") + ")" : `"${w[0] ?? p}"[${field}]`;
   };
   const group = (list: string[]) => "(" + list.map(one).join(" OR ") + ")";
   return `${group(a)} AND ${group(b)} AND ${filter} AND ${FILTERS.base}`;
@@ -181,18 +189,23 @@ export async function efetch(pmids: string[]): Promise<PubMedRecord[]> {
 }
 
 /** Best evidence first: reviews and guidelines, then trials, then observational studies. */
-export async function findEvidence(topic: string[], outcome: string[], max = 15): Promise<PubMedRecord[]> {
-  const reviews = await esearch(buildTerm(topic, outcome, FILTERS.reviews), 8);
-  const trials = await esearch(buildTerm(topic, outcome, FILTERS.trials), 8);
+export async function findEvidence(topic: string[], outcome: string[], max = 15, opts: { subjectHeadings?: boolean } = {}): Promise<PubMedRecord[]> {
+  const field: SearchField = opts.subjectHeadings ? "tw" : "tiab";
+  const reviews = await esearch(buildTerm(topic, outcome, FILTERS.reviews, field), 8);
+  const trials = await esearch(buildTerm(topic, outcome, opts.subjectHeadings ? FILTERS.controlled : FILTERS.trials, field), 8);
+  if (opts.subjectHeadings) {
+    // A search for trials only: the observational studies were already found.
+    return efetch([...new Set([...reviews.pmids, ...trials.pmids])].slice(0, max));
+  }
   let ids = [...new Set([...reviews.pmids, ...trials.pmids])];
   if (ids.length < 6) {
-    const obs = await esearch(buildTerm(topic, outcome, FILTERS.observational), 6);
+    const obs = await esearch(buildTerm(topic, outcome, FILTERS.observational, field), 6);
     ids = [...new Set([...ids, ...obs.pmids])];
   }
   // Some claims have few studies, and those aren't always tagged with a study type yet.
   // Then also take the best matches of any kind, so a thin topic isn't left with one study.
   if (ids.length < 6) {
-    const any = await esearch(buildTerm(topic, outcome, FILTERS.any), 6);
+    const any = await esearch(buildTerm(topic, outcome, FILTERS.any, field), 6);
     ids = [...new Set([...ids, ...any.pmids])];
   }
   return efetch(ids.slice(0, max));

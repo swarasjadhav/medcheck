@@ -24,7 +24,7 @@ insert into public.team_members (user_id, role) values ('THEIR-USER-ID', 'admin'
 To test the access rules on your laptop with Postgres installed:
 `PSQL="psql -h localhost" supabase/tests/run.sh` (it makes and deletes its own test database).
 
-## 2. Copy the 20 claims into the database
+## 2. Copy the 21 claims into the database
 
 ```bash
 export SUPABASE_URL=https://YOUR-PROJECT.supabase.co

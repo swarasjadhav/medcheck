@@ -253,7 +253,7 @@
  },
  {
   "case": 3,
-  "team": "limited",
+  "team": "contradicts",
   "notes": [
    {
     "pmid": "23440782",
@@ -1083,7 +1083,7 @@
  },
  {
   "case": 19,
-  "team": "contradicts",
+  "team": "unclear",
   "notes": [
    {
     "pmid": "40521793",

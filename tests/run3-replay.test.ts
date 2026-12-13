@@ -59,11 +59,18 @@ test("when every study found only a link, the drafter searches once more for tri
   const linkNotes = reviews.map((r) => ({ pmid: r.pmid, design: "systematic_review_meta_analysis", humans: true, sample_size: null, direction: "supports", relevant: true, small_effect: false, link_only: true }));
   const log: { step: string; prompt: string; system: string }[] = [];
   let searches = 0;
+  const wide: boolean[] = [];
   await draftClaim("Sugar causes hyperactivity in children", {
     ask: fakeAsk({ sort: { category: "general_health_claim" }, words: { topic: ["sugar"], outcome: ["hyperactivity"] }, notes: { studies: linkNotes }, summary: GOOD_SUMMARY }, log),
-    findEvidence: async () => { searches++; return reviews; },
+    findEvidence: async (_t, _o, o) => { searches++; wide.push(Boolean(o?.subjectHeadings)); return reviews; },
   });
   assert.equal(searches, 2);
+  // The second search also matches PubMed's subject headings, where older trials are often filed.
+  assert.deepEqual(wide, [false, true]);
+  // The summary is told which studies only found a link, so it says "linked with", not "causes".
+  const summaryPrompt = log.find((l) => l.step === "summary")!.prompt;
+  assert.match(summaryPrompt, /never that one thing causes/);
+  assert.match(summaryPrompt, new RegExp(`only found a link: PMID ${reviews[0].pmid}`));
   assert.ok(log.some((l) => l.step === "words" && /only found a link|watched people for a link/.test(l.prompt)));
   // A practice retest with fixed studies doesn't search again.
   searches = 0;

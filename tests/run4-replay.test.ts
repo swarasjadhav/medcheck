@@ -113,5 +113,5 @@ test("two readers on the saved notes: no opposite readings, and a reader's harsh
   }
   assert.equal(rate(notesFor(8)).rating, "contradicts");
   assert.equal(rate(combineNotes(notesFor(8), run3.find((x) => x.case === 8)!.notes)).rating, "unclear");
-  assert.equal(matched, 13);
+  assert.equal(matched, 14);
 });

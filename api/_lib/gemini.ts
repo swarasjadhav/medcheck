@@ -206,6 +206,9 @@ function rawGen(apiKey: string): GenFn {
         maxOutputTokens: req.maxTokens,
         // Google advises leaving Gemini 3 models at their default temperature.
         ...(gemini3 ? {} : { temperature: 0 }),
+        // A fixed seed asks the model to give the same answer to the same question where it can, so
+        // the same studies get the same notes from one run to the next. (Google calls this best effort.)
+        seed: 7,
         thinkingConfig,
         ...(req.jsonSchema ? { responseMimeType: "application/json", responseJsonSchema: req.jsonSchema } : {}),
         ...(req.googleSearch ? { tools: [{ googleSearch: {} }] } : {}),

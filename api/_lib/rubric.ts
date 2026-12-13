@@ -19,6 +19,9 @@ export type StudyNote = {
   /** The study only watched people and found a link (or is a review of only such studies). It can
    *  show that two things go together, not that one causes the other. Trials and reviews of trials: false. */
   link_only?: boolean;
+  /** The study looked only at a narrower group of people than the claim is about (only people with
+   *  a particular disease or condition, only athletes, only one age group). */
+  narrower_group?: boolean;
 };
 export type Rating = "strong" | "limited" | "unclear" | "contradicts";
 
@@ -65,8 +68,33 @@ export function noteLine(s: StudyNote): string {
     `${s.direction.replace("_", " ")}${s.small_effect ? ", small effect or only some people" : ""}${s.link_only ? ", link only (observational)" : ""}${skipped}`;
 }
 
-export function rate(notes: StudyNote[]): { rating: Rating; trace: string[] } {
+/** A claim that only says two things are linked ("linked to", "associated with"), not that one causes
+ *  the other. Studies that only found a link can support it. Every other claim is about cause. */
+export const isLinkClaim = (claim: string) => /\b(linked|associated|related|tied|connected|correlated)\s+(to|with)\b/i.test(claim);
+
+/** What code fixes in a note before rating: a benefit found only in a narrower group of people than
+ *  the claim is about doesn't show the claim for everyone, so it counts as mixed (an effect only in
+ *  some people). A trial isn't a study that only found a link. */
+export function settle(s: StudyNote): StudyNote {
+  let n = { ...s };
+  if (n.narrower_group && n.direction === "supports") n = { ...n, direction: "mixed", small_effect: true };
+  if (n.design === "rct") n = { ...n, link_only: false };
+  return n;
+}
+
+export function rate(input: StudyNote[], opts: { linkClaim?: boolean } = {}): { rating: Rating; trace: string[] } {
+  const notes = input.map(settle);
   const used = notes.filter((s) => s.relevant && s.humans && weight(s) > 0);
+  // A study that only found a link can't show that one thing causes another. For a claim about cause
+  // it never counts as support on its own; it can only add to support that trials or reviews of
+  // trials already give ("Limited: ... comes mostly from observational studies"). Finding no link
+  // still counts against, since a cause would show up as a link.
+  const linkOnlyFor = (s: StudyNote) => !opts.linkClaim && Boolean(s.link_only) && (s.direction === "supports" || s.direction === "mixed");
+  // Some good evidence for the claim: a review, guideline or large trial that supports it (for a claim
+  // about cause, not one that only found a link), or two or more health organizations that do. This
+  // mirrors two or more health organizations saying the claim is wrong counting as good evidence against.
+  const trialFor = used.some((s) => isGood(s) && s.direction === "supports" && (opts.linkClaim || !s.link_only)) ||
+    used.filter((s) => s.design === "health_site" && s.direction === "supports").length >= 2;
   const trace: string[] = [];
   let support = 0, against = 0, total = 0;
   let strongAgainst = false;
@@ -75,7 +103,8 @@ export function rate(notes: StudyNote[]): { rating: Rating; trace: string[] } {
   for (const s of used) {
     const w = weight(s);
     total += w;
-    if (s.direction === "supports") support += w;
+    const countFor = !linkOnlyFor(s) || trialFor;
+    if (s.direction === "supports" && countFor) support += w;
     if (isAgainst(s)) {
       against += w;
       // Only a clear result counts as strong evidence that the claim is false. A good study that found
@@ -84,32 +113,45 @@ export function rate(notes: StudyNote[]): { rating: Rating; trace: string[] } {
       if (s.design === "health_site") sitesAgainst++;
     }
     if (s.direction === "mixed") {
-      support += w / 2;
+      if (countFor) support += w / 2;
       against += w / 2;
     }
-    trace.push(noteLine(s));
+    trace.push(noteLine(s) + (countFor ? "" : ", a link alone isn't counted as support"));
   }
+  // Studies about the claim that weren't counted (case reports, narrative reviews, lab studies) are
+  // listed too, so the team can see what was found.
+  const uncounted = notes.filter((s) => s.relevant && s.humans && weight(s) === 0);
+  for (const s of uncounted) trace.push(noteLine(s));
   // Two or more health organizations saying the claim is wrong counts as good evidence against.
   if (sitesAgainst >= 2) strongAgainst = true;
 
   // Strong needs a review or guideline, or three or more large trials ("several"), that support the claim with more than
   // a small effect, and the good studies have to agree: at least 3 of every 4 good studies that
   // found a direction support the claim.
-  const goodFor = used.filter((s) => isGood(s) && s.direction === "supports");
+  // Good studies that support the claim. For a claim about cause, a study that only found a link
+  // doesn't count here: it can't show cause, so it neither backs Strong nor makes the good studies disagree.
+  const goodFor = used.filter((s) => isGood(s) && s.direction === "supports" && (opts.linkClaim || !s.link_only));
   const goodAgainst = used.filter((s) => isGood(s) && isAgainst(s));
   // Studies that only found a link can't show cause ("Limited: comes mostly from observational
   // studies"), so they never count as the key support for Strong.
-  const clearFor = goodFor.filter((s) => !s.small_effect && !s.link_only);
+  const clearFor = goodFor.filter((s) => !s.small_effect);
   const keySupport = clearFor.some((s) => HIGH_QUALITY.includes(s.design)) || clearFor.filter((s) => s.design === "rct").length >= 3;
   const consistent = goodFor.length >= 3 * goodAgainst.length;
   const mostlySmall = goodFor.length > 0 && goodFor.filter((s) => !s.small_effect).length * 2 < goodFor.length;
-  const mostlyLinks = goodFor.length > 0 && goodFor.filter((s) => !s.link_only).length * 2 < goodFor.length;
-  // For Contradicts, a good study that found a real effect in some people also means the good
-  // studies don't agree that the claim is false.
-  const goodSomeFor = used.filter((s) => isGood(s) && s.direction === "mixed" && s.small_effect);
+  const linkSupport = used.filter((s) => linkOnlyFor(s) && s.direction === "supports").reduce((a, s) => a + weight(s), 0);
+  const mostlyLinks = trialFor && linkSupport * 2 > support;
+  // For Contradicts, a review or guideline that found a real effect in some people means the pooled
+  // evidence itself says the claim holds for some people, so it isn't plainly false. (One trial
+  // finding that isn't enough to outweigh reviews and guidelines.)
+  const goodSomeFor = used.filter((s) => HIGH_QUALITY.includes(s.design) && s.direction === "mixed" && s.small_effect);
   trace.push(`Support ${support}, against ${against}, total ${total}; good studies: ${goodFor.length} for, ${goodAgainst.length} against`);
 
-  if (total < 3) return { rating: "unclear", trace: [...trace, "Too little good evidence, so: Unclear"] };
+  if (total < 3) {
+    const why = used.length === 0 && uncounted.length > 0
+      ? "Only studies whose design isn't counted (like case reports or narrative reviews) were found, so: Unclear"
+      : "Too little good evidence, so: Unclear";
+    return { rating: "unclear", trace: [...trace, why] };
+  }
   // Contradicts mirrors Strong: the good studies have to agree, at least 3 of every 4 good studies
   // that found a direction going against the claim.
   if (against >= 2 * support && strongAgainst && goodAgainst.length >= 3 * (goodFor.length + goodSomeFor.length)) {
@@ -118,7 +160,9 @@ export function rate(notes: StudyNote[]): { rating: Rating; trace: string[] } {
   if (keySupport && consistent && !mostlySmall && support >= 6 && support >= 2 * against) {
     return { rating: "strong", trace: [...trace, "Good studies, including a review, guideline or several large trials, consistently support it, so: Strong"] };
   }
-  if (support > against) {
+  // Limited needs some good evidence for the claim: a review, guideline or large trial that supports
+  // it. Support from small trials alone is low-quality evidence, which is Unclear.
+  if (support > against && trialFor) {
     const why = mostlySmall ? "the good studies mostly found a small effect or one only in some people"
       : mostlyLinks ? "the support comes mostly from studies that only found a link, which can't show cause"
       : !keySupport ? "there's no supporting review, guideline or set of several large trials"
@@ -128,9 +172,67 @@ export function rate(notes: StudyNote[]): { rating: Rating; trace: string[] } {
   // The Limited definition: "some good evidence, but the effect is small or applies only to some
   // people". Two or more good studies finding just that, with none finding a clear effect, is
   // that pattern, even when other studies found no effect overall.
-  const smallGood = used.filter((s) => isGood(s) && s.small_effect && (s.direction === "supports" || s.direction === "mixed"));
+  const smallGood = used.filter((s) => isGood(s) && s.small_effect && !linkOnlyFor(s) && (s.direction === "supports" || s.direction === "mixed"));
   if (smallGood.length >= 2 && clearFor.length === 0) {
     return { rating: "limited", trace: [...trace, `${smallGood.length} good studies found an effect that is small or only in some people, so: Limited`] };
   }
+  if (support > against) {
+    return { rating: "unclear", trace: [...trace, "More support than not, but no review, guideline or large trial supports it, so: Unclear"] };
+  }
+  if (used.some((s) => linkOnlyFor(s) && s.direction === "supports") && !trialFor) {
+    return { rating: "unclear", trace: [...trace, "The studies for it only found a link, which can't show cause, so: Unclear"] };
+  }
   return { rating: "unclear", trace: [...trace, "Evidence is mixed, so: Unclear"] };
 }
+
+// Lower design weight first; among equal weights, the plainer design.
+const DESIGN_ORDER: Design[] = ["case_report", "animal_or_lab", "narrative_review", "other", "cross_sectional",
+  "case_control", "cohort", "health_site", "rct", "guideline", "systematic_review_meta_analysis"];
+const lowerDesign = (a: StudyNote, b: StudyNote): Design =>
+  weight(a) !== weight(b) ? (weight(a) < weight(b) ? a.design : b.design)
+    : DESIGN_ORDER.indexOf(a.design) <= DESIGN_ORDER.indexOf(b.design) ? a.design : b.design;
+
+/** Where the two readers disagree on a study's direction, what code counts. */
+function agreedDirection(a: Direction, b: Direction): Direction {
+  if (a === b) return a;
+  const against = (d: Direction) => d === "no_effect" || d === "contradicts";
+  const has = (d: Direction) => a === d || b === d;
+  if (has("supports") && has("mixed")) return "mixed";            // both found some support
+  if (against(a) && against(b)) return "no_effect";               // both found it doesn't hold
+  if (has("mixed") && (against(a) || against(b))) return "mixed"; // both found it doesn't fully hold
+  return "unclear";                                               // a real disagreement: not counted either way
+}
+
+/** Two independent readers (two different AI models) each note every study. A study counts only as
+ *  far as both agree, the way systematic reviews have two people take notes on each study
+ *  independently. Whether a study is about the claim works like screening in those reviews: it is
+ *  looked at if either reader says it is about the claim. (Requiring both made the count of studies
+ *  swing from run to run, which made ratings less steady.) For everything else code takes the more
+ *  careful reading: the lower design weight and the smaller sample size, a small effect, a narrower
+ *  group or link only if either says so, and a direction only as far as both found it. A study only
+ *  one reader noted isn't counted. */
+export function combineNotes(first: StudyNote[], second: StudyNote[]): StudyNote[] {
+  const out: StudyNote[] = [];
+  for (const a of first) {
+    if (out.some((x) => x.pmid === a.pmid)) continue;
+    const b = second.find((x) => x.pmid === a.pmid);
+    if (!b) continue;
+    const sizes = [a.sample_size, b.sample_size].filter((n): n is number => typeof n === "number");
+    out.push({
+      pmid: a.pmid,
+      design: lowerDesign(a, b),
+      humans: a.humans && b.humans,
+      sample_size: sizes.length ? Math.min(...sizes) : null,
+      direction: agreedDirection(a.direction, b.direction),
+      relevant: a.relevant || b.relevant,
+      small_effect: Boolean(a.small_effect || b.small_effect),
+      link_only: Boolean(a.link_only || b.link_only),
+      narrower_group: Boolean(a.narrower_group || b.narrower_group),
+    });
+  }
+  return out;
+}
+
+/** Strong from one reader and Contradicts from the other: they read the claim in opposite ways. */
+export const opposite = (a: Rating, b: Rating) => (a === "strong" && b === "contradicts") || (a === "contradicts" && b === "strong");
+

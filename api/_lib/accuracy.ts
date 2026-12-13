@@ -1,5 +1,5 @@
 // Runs one case of the accuracy test: the drafter, then the checker. Writes nothing to the database.
-import { draftClaim, makeAsk } from "./agent.js";
+import { draftClaim, readers } from "./agent.js";
 import { efetch } from "./pubmed.js";
 import type { GenFn } from "./gemini.js";
 import { gate } from "./safety.js";
@@ -36,7 +36,7 @@ export async function runEvalCase(c: EvalCase, gen: GenFn, opts: { pmids?: strin
   }
   const fixed = opts.pmids?.length ? opts.pmids : null;
   const d = await draftClaim(claim, {
-    ask: makeAsk(gen), findSites: makeFindSites(gen),
+    ...readers(gen), findSites: makeFindSites(gen),
     ...(fixed ? { findEvidence: () => (opts.fetch ?? efetch)(fixed), noExtraSearch: true } : {}),
   });
   if (d.pubmed_failed) throw new PubMedBusy();

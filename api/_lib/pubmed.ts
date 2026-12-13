@@ -210,3 +210,13 @@ export function studyTypeFromPubMed(types: string[]): string | null {
   if (t.includes("review")) return "Review";
   return null;
 }
+
+/** The study design PubMed itself records, when it records one of the designs the rubric weighs.
+ *  Code uses it in place of the AI's guess, so both readers rate the same design. */
+export function designFromPubMed(types: string[]): "systematic_review_meta_analysis" | "guideline" | "rct" | null {
+  const t = types.map((x) => x.toLowerCase());
+  if (t.includes("meta-analysis") || t.includes("systematic review")) return "systematic_review_meta_analysis";
+  if (t.includes("practice guideline") || t.includes("guideline")) return "guideline";
+  if (t.includes("randomized controlled trial")) return "rct";
+  return null;
+}

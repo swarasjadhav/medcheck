@@ -255,11 +255,19 @@ test("a website link changed to one off the allow-list is refused before any AI 
   assert.equal(asked, false);
 });
 
-test("the checker's own website notes must give the same rating", async () => {
-  const against = { ...agreeSites, websites: agreeSites.websites.map((w) => ({ ...w, direction: "contradicts" })) };
-  const r = await verifyDraft("Washing hands stops germs spreading", await siteDraft(), { ask: fakeAsk({ check: against }), fetchPages, refetchMedlinePlus });
+test("a website page counts only as far as both readers agree on it", async () => {
+  // The second reader reads every page as against the claim: the readers disagree on every page, so
+  // none counts either way, and the rating is Unclear instead of the first reader's Limited.
+  const against = { category: "general_health_claim", studies: [], websites: siteAnswers.site_notes.pages.map((w) => ({ ...w, direction: "contradicts" })) };
+  const d = await draftClaim("Washing hands stops germs spreading", { ask: fakeAsk({ ...siteAnswers, check_notes: against }), findEvidence: async () => [], findSites });
+  assert.equal(d.first_rating, "limited");
+  assert.equal(d.second_rating, "contradicts");
+  assert.equal(d.rating, "unclear");
+  // And a draft whose rating was changed afterwards doesn't pass the checker's code.
+  const ok = await siteDraft();
+  const r = await verifyDraft("Washing hands stops germs spreading", { ...ok, rating: "strong" }, { ask: fakeAsk({ check: agreeSites }), fetchPages, refetchMedlinePlus });
   assert.equal(r.pass, false);
-  assert.ok(r.reasons.some((x) => x.includes("Ratings disagree")));
+  assert.ok(r.reasons.some((x) => x.includes("both readers' notes together give limited")), r.reasons.join("; "));
 });
 
 test("studies and websites together: both are listed and both are checked", async () => {
@@ -291,15 +299,17 @@ test("no published text is written by the AI without a source: the 'what would c
 test("the one-line summary is checked against the sources too", async () => {
   const log: { step: string; prompt: string; system: string }[] = [];
   const shortWrong = { ...agreeSites, sentences: [...agreeSites.sentences.slice(0, 3), { index: 3, verdict: "not_supported", reason: "adds a claim no source makes" }] };
-  const r = await verifyDraft("Washing hands stops germs spreading", await siteDraft(), { ask: fakeAsk({ check_notes: agreeSites, check: shortWrong }, log), fetchPages, refetchMedlinePlus });
+  const r = await verifyDraft("Washing hands stops germs spreading", await siteDraft(), { ask: fakeAsk({ check: shortWrong }, log), fetchPages, refetchMedlinePlus });
   assert.equal(r.pass, false);
   assert.ok(r.reasons.some((x) => x.startsWith("The one-line summary is not supported")), r.reasons.join("; "));
   const sentencesCall = log.find((l) => l.step === "check")!;
   assert.match(sentencesCall.prompt, /3\. Health agencies say washing hands helps stop germs spreading\. \[cites: S1, S2, S3\]/);
   assert.match(sentencesCall.prompt, /general knowledge is "not_supported"/);
-  // The checker's notes are made without seeing the draft's sentences.
-  const notesCall = log.find((l) => l.step === "check_notes")!;
-  assert.doesNotMatch(notesCall.prompt, /Health agencies say washing hands/);
+  // The checker's notes are made while drafting, before any sentence is written.
+  const draftLog: typeof log = [];
+  await draftClaim("Washing hands stops germs spreading", { ask: fakeAsk(siteAnswers, draftLog), findEvidence: async () => [], findSites });
+  const steps = draftLog.map((l) => l.step);
+  assert.ok(steps.indexOf("check_notes") < steps.indexOf("summary"));
 });
 
 test("published AI claims and answers carry the label Summarized by AI", () => {

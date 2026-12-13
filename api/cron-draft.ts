@@ -7,7 +7,7 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { draftClaim, makeAsk } from "./_lib/agent.js";
+import { draftClaim, readers } from "./_lib/agent.js";
 import { makeGen } from "./_lib/gemini.js";
 import { runAutoDraft, envSettings } from "./_lib/autodraft.js";
 import { knownClaims } from "./_lib/dedupe.js";
@@ -63,7 +63,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return !error && data === true;
     },
     draft: async (claim) => {
-      const d = await draftClaim(claim, { ask: makeAsk(gen), findSites: makeFindSites(gen) });
+      const d = await draftClaim(claim, { ...readers(gen), findSites: makeFindSites(gen) });
       let cost = d.cost_usd;
       if (d.status !== "ai_draft") {
         await admin.rpc("add_ai_spend", { p_cost_usd: cost });

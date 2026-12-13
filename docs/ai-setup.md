@@ -73,7 +73,7 @@ With `GEMINI_SITE_SEARCH=on`, Gemini searches Google for pages on CDC, NIH, WHO,
 
 ```bash
 npm install
-npm test          # 175 tests: safety gate, rubric, PubMed, trusted websites, Gemini, drafter, checker, AI answers, screenshots, simpler words, translation, myth quiz, weekly job, volunteer forms, widget, no em dashes
+npm test          # 186 tests: safety gate, rubric, PubMed, trusted websites, Gemini, drafter, checker, AI answers, screenshots, simpler words, translation, myth quiz, weekly job, volunteer forms, widget, no em dashes
 npm run typecheck
 npm run build
 ```
@@ -86,7 +86,7 @@ If the connection drops (the browser says "Failed to fetch") or Vercel times out
 
 After a full run finishes, the tab offers **Practice: retest the N that didn't match**. It reruns only the claims whose rating didn't match the team (and any tricky claim that got through), each with the same PubMed studies it found the first time, so it uses far less of Google's daily limit. Use it to check whether a fix helped. A practice retest never counts toward passing, because retrying only the misses until they match would make the AI look better than it is: to pass, run the full test from the start. Its Copy results says "practice retest" at the top and marks each retested claim.
 
-A change to the rating rules can also be checked for free, with no AI: `npm test` replays the rules on the study notes saved from the Dec 13 full run (`tests/fixtures/run3-notes.json`, copied from its Copy results), so you can see which ratings a rule change moves before spending any of the daily limit.
+A change to the rating rules can also be checked for free, with no AI: `npm test` replays the rules on the study notes saved from the Dec 13 full run (`tests/fixtures/run3-notes.json`) and from the Dec 13 practice retest (`tests/fixtures/run4-notes.json`), both copied from Copy results, so you can see which ratings a rule change moves before spending any of the daily limit.
 
 Or, on a computer with the code:
 

@@ -7,7 +7,7 @@
 // claim, is published as a claim labeled "Summarized by AI" (the database re-checks every rule in
 // auto_publish_ai_draft). Anything else is held as a draft and not shown. Order: api/_lib/answer.ts.
 import type { VercelRequest, VercelResponse } from "@vercel/node";
-import { draftClaim, makeAsk } from "./_lib/agent.js";
+import { draftClaim, readers } from "./_lib/agent.js";
 import { makeGen } from "./_lib/gemini.js";
 import { makeFindSites } from "./_lib/sites.js";
 import { CACHE_DAYS, runAnswer, type StoredAnswer } from "./_lib/answer.js";
@@ -52,7 +52,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const { data, error } = await admin.rpc("take_ai_quota", { p_user: user!.id, p_user_limit: limit, p_budget_usd: dailyBudgetUsd() });
         return !error && data === true;
       },
-      draft: (claim) => draftClaim(claim, { ask: makeAsk(gen), findSites: makeFindSites(gen) }),
+      draft: (claim) => draftClaim(claim, { ...readers(gen), findSites: makeFindSites(gen) }),
       verify: (claim, d) => verifyDraft(claim, d, { gen }),
       addSpend: async (usd) => { await admin.rpc("add_ai_spend", { p_cost_usd: usd }); },
       record: async (claim, normalized, stored, cost) => {

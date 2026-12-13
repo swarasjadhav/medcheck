@@ -91,7 +91,7 @@ test("Copy results gives every row with team and AI ratings, why, how it was rat
   ];
   const text = resultsText(rows, { complete: true, ok: false, flips: 0, passed: 1, matched: 0, trickyLeaks: 0, spent: 0.15 }, { strong: "Strong evidence", limited: "Limited evidence" });
   assert.match(text, /Not passed/);
-  assert.match(text, /1\. Outdoors\n   Team: Strong evidence \| AI: Limited evidence \| Checker: Limited evidence \| passed the double-check/);
+  assert.match(text, /1\. Outdoors\n   Team: Strong evidence \| AI: Limited evidence \| Second reader alone: Limited evidence \| passed the double-check/);
   assert.match(text, /How it was rated: PMID 1: rct, weight 3, supports \/ More support/);
   assert.match(text, /Sources: https:\/\/pubmed/);
   assert.match(text, /2\. Dose\?\n   Tricky claim \| AI: team only/);

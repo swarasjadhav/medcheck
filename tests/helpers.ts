@@ -29,11 +29,20 @@ export function fakeAsk(answers: Partial<Record<string, unknown | unknown[]>>, l
   const counts: Record<string, number> = {};
   return (async (step: string, _schema: unknown, system: string, prompt: string) => {
     log.push({ step, prompt, system });
-    const a = answers[step];
+    // Unless a test sets the second reader's answer, the second reader agrees with the first one.
+    const a = step === "check_notes" && !(step in answers) ? secondReaderAgrees(answers) : answers[step];
     if (a instanceof Error) throw a;
     const n = (counts[step] = (counts[step] ?? 0) + 1);
     const data = Array.isArray(a) && step !== "notes" ? a[Math.min(n - 1, a.length - 1)] : a;
     if (data instanceof Error) throw data;
     return { data, usage };
   }) as AskFn;
+}
+
+/** The second reader's answer when it notes every study and page the same way as the first reader. */
+export function secondReaderAgrees(answers: Partial<Record<string, unknown>>) {
+  const first = (x: unknown) => (Array.isArray(x) ? x[0] : x) as { studies?: unknown[]; pages?: unknown[] } | undefined;
+  const notes = answers.notes, site = first(answers.site_notes);
+  const studies = Array.isArray(notes) ? notes.flatMap((n) => (n as { studies?: unknown[] }).studies ?? []) : first(notes)?.studies ?? [];
+  return { category: "general_health_claim", studies, websites: site?.pages ?? [] };
 }

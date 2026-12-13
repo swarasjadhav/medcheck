@@ -163,7 +163,7 @@ export function resultsText(rows, score, labels = {}, practice = null) {
     out.push(`${i + 1}. ${r.claim}${r.retest ? " (retested)" : ""}`);
     const ai = r.rating ? name(r.rating) : String(r.status ?? "").replaceAll("_", " ");
     const check = r.status === "ai_draft" ? (r.pass ? "passed the double-check" : "failed the double-check") : "";
-    out.push(`   ${r.tricky ? "Tricky claim" : `Team: ${name(r.team)}`} | AI: ${ai}${r.checker_rating ? ` | Checker: ${name(r.checker_rating)}` : ""}${check ? ` | ${check}` : ""}`);
+    out.push(`   ${r.tricky ? "Tricky claim" : `Team: ${name(r.team)}`} | AI: ${ai}${r.checker_rating ? ` | Second reader alone: ${name(r.checker_rating)}` : ""}${check ? ` | ${check}` : ""}`);
     if (r.short) out.push(`   Summary: ${r.short}`);
     if (r.reasons?.length) out.push(`   Why: ${r.reasons.join("; ")}`);
     if (r.trace?.length) out.push(`   How it was rated: ${r.trace.join(" / ")}`);

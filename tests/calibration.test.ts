@@ -29,8 +29,12 @@ test("both the drafter and the checker are given the same note rules", async () 
   const checkLog: typeof log = [];
   const agree = { category: "general_health_claim", studies: SUPPORTING_NOTES, websites: [],
     sentences: [0, 1, 2, 3].map((index) => ({ index, verdict: "supported", reason: "ok" })), problems: ["none"] };
-  await verifyDraft("Walking after meals lowers blood sugar", d, { ask: fakeAsk({ check_notes: agree, check: agree }, checkLog), efetch: async (ids) => RECORDS.filter((r) => ids.includes(r.pmid)) });
-  assert.ok(checkLog[0].prompt.includes(NOTE_RULES));
+  await verifyDraft("Walking after meals lowers blood sugar", d, { ask: fakeAsk({ check: agree }, checkLog), efetch: async (ids) => RECORDS.filter((r) => ids.includes(r.pmid)) });
+  // The checker's model is the second reader while drafting, with the same rules.
+  const second = log.find((l) => l.step === "check_notes")!;
+  assert.ok(second.prompt.includes(NOTE_RULES));
+  // It doesn't see the first reader's notes or the rating.
+  assert.doesNotMatch(second.prompt, /"direction"|strong/i);
 });
 
 test("the checker reads every study the rating came from, not only the cited ones", async () => {
@@ -62,7 +66,8 @@ test("when no study found tests the claim itself, it searches once more with sim
       notesCall++;
       return { data: { studies: notesCall === 1 ? offTopic : [note("55555555", "rct", "no_effect")] }, usage: { input_tokens: 1, output_tokens: 1 } };
     }
-    return fakeAsk({ ...base, words: [base.words, { topic: ["walk"], outcome: ["glucose"] }], summary: GOOD_SUMMARY }, log)(step as "sort", schema as never, system, prompt, max);
+    return fakeAsk({ ...base, words: [base.words, { topic: ["walk"], outcome: ["glucose"] }], summary: GOOD_SUMMARY,
+      check_notes: { category: "general_health_claim", studies: [...offTopic, note("55555555", "rct", "no_effect")], websites: [] } }, log)(step as "sort", schema as never, system, prompt, max);
   }) as Parameters<typeof draftClaim>[1]["ask"];
   const d = await draftClaim("Walking after meals lowers blood sugar", {
     ask, findEvidence: async () => (++searches === 1 ? RECORDS : more),

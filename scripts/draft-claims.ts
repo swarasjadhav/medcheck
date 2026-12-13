@@ -14,7 +14,7 @@
 // On the paid tier, an estimated 1 cent a claim; the script prints the cost from token counts.
 // Claims MedCheck already has (published, or a draft that wasn't rejected) are skipped for free.
 import { readFile } from "node:fs/promises";
-import { draftClaim, makeAsk } from "../api/_lib/agent.js";
+import { draftClaim, readers } from "../api/_lib/agent.js";
 import { makeFindSites } from "../api/_lib/sites.js";
 import { saveAgentDraft } from "../api/_lib/drafts.js";
 import { gate } from "../api/_lib/safety.js";
@@ -46,7 +46,7 @@ async function main() {
     if (isKnown(known, g.text)) { console.log(`ALREADY HAVE IT: ${g.text}`); continue; }
     remember(known, g.text);
     try {
-      const draft = await draftClaim(g.text, { ask: makeAsk(client), findSites: makeFindSites(client) });
+      const draft = await draftClaim(g.text, { ...readers(client), findSites: makeFindSites(client) });
       spent += draft.cost_usd;
       if (draft.status !== "ai_draft") {
         console.log(`NO DRAFT (${draft.status}${draft.category ? `, ${draft.category}` : ""}): ${g.text}`);

@@ -37,8 +37,11 @@ test("studies that only found a link can't make a claim Strong", () => {
   assert.equal(ratingOf(15), "strong", "as noted on Dec 13, without link_only");
   const linkOnly = notesFor(15).map((s) => ({ ...s, link_only: true }));
   const { rating, trace } = rate(linkOnly);
-  assert.equal(rating, "limited");
+  // A link alone can't show cause, so for a claim about cause it isn't counted as support at all.
+  assert.equal(rating, "unclear");
   assert.match(trace.at(-1)!, /only found a link/);
+  // For a claim that only says two things are linked, the same studies do count.
+  assert.equal(rate(linkOnly, { linkClaim: true }).rating, "strong");
   // Exercise and depression has reviews of trials, so it stays Strong even if some reviews were link only.
   const ex = notesFor(1).map((s, i) => (i < 2 ? { ...s, link_only: true } : s));
   assert.equal(rate(ex).rating, "strong");
@@ -51,12 +54,14 @@ test("the note rules ask for link_only and treat a claim with no group as about 
 });
 
 test("when every study found only a link, the drafter searches once more for trials", async () => {
-  const linkNotes = RECORDS.map((r) => ({ pmid: r.pmid, design: "systematic_review_meta_analysis", humans: true, sample_size: null, direction: "supports", relevant: true, small_effect: false, link_only: true }));
+  // Reviews of observational studies (PubMed lists them as meta-analyses, not trials).
+  const reviews = RECORDS.map((r) => ({ ...r, publicationTypes: ["Meta-Analysis"] }));
+  const linkNotes = reviews.map((r) => ({ pmid: r.pmid, design: "systematic_review_meta_analysis", humans: true, sample_size: null, direction: "supports", relevant: true, small_effect: false, link_only: true }));
   const log: { step: string; prompt: string; system: string }[] = [];
   let searches = 0;
   await draftClaim("Sugar causes hyperactivity in children", {
     ask: fakeAsk({ sort: { category: "general_health_claim" }, words: { topic: ["sugar"], outcome: ["hyperactivity"] }, notes: { studies: linkNotes }, summary: GOOD_SUMMARY }, log),
-    findEvidence: async () => { searches++; return RECORDS; },
+    findEvidence: async () => { searches++; return reviews; },
   });
   assert.equal(searches, 2);
   assert.ok(log.some((l) => l.step === "words" && /only found a link|watched people for a link/.test(l.prompt)));
@@ -64,7 +69,7 @@ test("when every study found only a link, the drafter searches once more for tri
   searches = 0;
   await draftClaim("Sugar causes hyperactivity in children", {
     ask: fakeAsk({ sort: { category: "general_health_claim" }, words: { topic: ["sugar"], outcome: ["hyperactivity"] }, notes: { studies: linkNotes }, summary: GOOD_SUMMARY }),
-    findEvidence: async () => { searches++; return RECORDS; }, noExtraSearch: true,
+    findEvidence: async () => { searches++; return reviews; }, noExtraSearch: true,
   });
   assert.equal(searches, 1);
 });
@@ -72,12 +77,12 @@ test("when every study found only a link, the drafter searches once more for tri
 test("a Limited summary that says nothing backs the claim is rewritten, not published or thrown away", async () => {
   const notes = [
     { pmid: "11111111", design: "systematic_review_meta_analysis", humans: true, sample_size: null, direction: "unclear", relevant: false, small_effect: false, link_only: false },
-    { pmid: "22222222", design: "rct", humans: true, sample_size: 50, direction: "supports", relevant: true, small_effect: false, link_only: false },
+    { pmid: "22222222", design: "rct", humans: true, sample_size: 200, direction: "supports", relevant: true, small_effect: false, link_only: false },
     { pmid: "33333333", design: "rct", humans: true, sample_size: 50, direction: "supports", relevant: true, small_effect: false, link_only: false },
   ];
   const line = (text: string) => ({ text, pmids: ["22222222"], sites: [] });
-  const wrong = { short: "Studies do not support the claim.", sentences: [line("Two small trials found a benefit.")], limitations: [] };
-  const right = { short: "Two small trials found a benefit, but larger studies are needed.", sentences: [line("Two small trials found a benefit.")], limitations: [] };
+  const wrong = { short: "Studies do not support the claim.", sentences: [line("Two trials found a benefit.")], limitations: [] };
+  const right = { short: "Two trials found a benefit, and one of them was large.", sentences: [line("Two trials found a benefit.")], limitations: [] };
   const log: { step: string; prompt: string; system: string }[] = [];
   const d = await draftClaim("Walking after meals lowers blood sugar", {
     ask: fakeAsk({ sort: { category: "general_health_claim" }, words: { topic: ["walking"], outcome: ["blood sugar"] }, notes: { studies: notes }, summary: [wrong, right] }, log),

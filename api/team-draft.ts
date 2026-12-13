@@ -5,7 +5,7 @@
 // after passing the checker (general health claims only, labeled as not checked by a person).
 // auto_publish: true marks a run from the "Add claims" button in the job's log.
 import type { VercelRequest, VercelResponse } from "@vercel/node";
-import { draftClaim, makeAsk } from "./_lib/agent.js";
+import { draftClaim, readers } from "./_lib/agent.js";
 import { makeGen } from "./_lib/gemini.js";
 import { makeFindSites } from "./_lib/sites.js";
 import { saveAgentDraft } from "./_lib/drafts.js";
@@ -35,7 +35,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!allowed) return res.status(429).json({ error: "Today's AI budget is used up. It resets at midnight UTC." });
 
   const gen = makeGen();
-  const draft = await draftClaim(g.text, { ask: makeAsk(gen), findSites: makeFindSites(gen) });
+  const draft = await draftClaim(g.text, { ...readers(gen), findSites: makeFindSites(gen) });
   await admin.rpc("add_ai_spend", { p_cost_usd: draft.cost_usd });
 
   if (draft.status !== "ai_draft") {

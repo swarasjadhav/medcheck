@@ -166,11 +166,17 @@ export function paced(inner: GenFn, opts: PaceOptions = {}): GenFn {
       try {
         return await inner(req);
       } catch (e) {
-        // A slow or failed call (timeout, or Google's servers busy) is tried once more after a short pause.
-        if ((isTimeout(e) || isGoogleServerError(e)) && attempt === 0 && waited + 5_000 <= budget) {
-          waited += 5_000;
-          await sleep(5_000);
-          continue;
+        // A slow call (timeout) is tried once more after a short pause. Google's servers being busy
+        // (503 "high demand") usually passes within a minute, so that is tried up to three more times,
+        // waiting longer each time, as long as the wait fits in the time budget.
+        const busy = isGoogleServerError(e);
+        if ((busy || isTimeout(e)) && (attempt === 0 || (busy && attempt < 3))) {
+          const pause = [5_000, 10_000, 20_000][attempt];
+          if (waited + pause <= budget) {
+            waited += pause;
+            await sleep(pause);
+            continue;
+          }
         }
         if (!isRateLimit(e) || isDailyLimit(e) || attempt >= 3) throw e;
         const wait = Math.min(retryDelayMs(e) ?? 20_000 * (attempt + 1), 60_000);

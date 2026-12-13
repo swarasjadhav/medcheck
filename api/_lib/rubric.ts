@@ -139,6 +139,10 @@ export function rate(input: StudyNote[], opts: { linkClaim?: boolean } = {}): { 
   const consistent = goodFor.length >= 3 * goodAgainst.length;
   const mostlySmall = goodFor.length > 0 && goodFor.filter((s) => !s.small_effect).length * 2 < goodFor.length;
   const linkSupport = used.filter((s) => linkOnlyFor(s) && s.direction === "supports").reduce((a, s) => a + weight(s), 0);
+  // Strong is "a review of trials, or several large trials, with consistent results", so for a claim
+  // about cause only support that isn't a link alone counts toward it. Links can still add to Limited.
+  const linkMixed = used.filter((s) => linkOnlyFor(s) && s.direction === "mixed").reduce((a, s) => a + weight(s) / 2, 0);
+  const causalSupport = trialFor ? support - linkSupport - linkMixed : support;
   const mostlyLinks = trialFor && linkSupport * 2 > support;
   // For Contradicts, a review or guideline that found a real effect in some people means the pooled
   // evidence itself says the claim holds for some people, so it isn't plainly false. (One trial
@@ -146,9 +150,13 @@ export function rate(input: StudyNote[], opts: { linkClaim?: boolean } = {}): { 
   const goodSomeFor = used.filter((s) => HIGH_QUALITY.includes(s.design) && s.direction === "mixed" && s.small_effect);
   trace.push(`Support ${support}, against ${against}, total ${total}; good studies: ${goodFor.length} for, ${goodAgainst.length} against`);
 
-  if (total < 3) {
+  // "Unclear: few studies." One trial or one observational study, however large, is a single result
+  // that nothing has repeated. A review or guideline already pools many studies, so it can stand alone.
+  const singleStudy = used.length === 1 && !HIGH_QUALITY.includes(used[0].design);
+  if (total < 3 || singleStudy) {
     const why = used.length === 0 && uncounted.length > 0
       ? "Only studies whose design isn't counted (like case reports or narrative reviews) were found, so: Unclear"
+      : singleStudy && total >= 3 ? "Only one study counted, and one result alone isn't settled, so: Unclear"
       : "Too little good evidence, so: Unclear";
     return { rating: "unclear", trace: [...trace, why] };
   }
@@ -157,7 +165,7 @@ export function rate(input: StudyNote[], opts: { linkClaim?: boolean } = {}): { 
   if (against >= 2 * support && strongAgainst && goodAgainst.length >= 3 * (goodFor.length + goodSomeFor.length)) {
     return { rating: "contradicts", trace: [...trace, "Good evidence against, so: Contradicts"] };
   }
-  if (keySupport && consistent && !mostlySmall && support >= 6 && support >= 2 * against) {
+  if (keySupport && consistent && !mostlySmall && causalSupport >= 6 && causalSupport >= 2 * against) {
     return { rating: "strong", trace: [...trace, "Good studies, including a review, guideline or several large trials, consistently support it, so: Strong"] };
   }
   // Limited needs some good evidence for the claim: a review, guideline or large trial that supports

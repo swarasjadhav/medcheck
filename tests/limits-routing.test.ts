@@ -169,9 +169,11 @@ test("study notes written as \"PMID 11111111\" still count", async () => {
   assert.equal(d.rating, "strong");
 });
 
-test("a Gemini call that times out or hits a Google server error is tried once more", async () => {
+test("a Gemini call that times out is tried once more; a busy Google server up to three more times", async () => {
   resetPacing();
-  for (const fail of [Object.assign(new Error("This operation was aborted"), { name: "AbortError" }), Object.assign(new Error('{"error":{"code":503,"status":"UNAVAILABLE"}}'), { status: 503 })]) {
+  const timeout = Object.assign(new Error("This operation was aborted"), { name: "AbortError" });
+  const busy = Object.assign(new Error('{"error":{"code":503,"message":"This model is currently experiencing high demand.","status":"UNAVAILABLE"}}'), { status: 503 });
+  for (const [fail, tries] of [[timeout, 2], [busy, 4]] as const) {
     let calls = 0;
     const c = clock();
     const out = await paced(async () => { if (++calls === 1) throw fail; return OK; }, c)(req);
@@ -180,10 +182,17 @@ test("a Gemini call that times out or hits a Google server error is tried once m
     assert.ok(c.waits.includes(5000));
     resetPacing();
     calls = 0;
-    await assert.rejects(paced(async () => { calls++; throw fail; }, clock())(req));
-    assert.equal(calls, 2, "only one extra try");
+    const c2 = clock();
+    await assert.rejects(paced(async () => { calls++; throw fail; }, c2)(req));
+    assert.equal(calls, tries, `tries for ${fail.message.slice(0, 20)}`);
     resetPacing();
   }
+  // A busy server that clears on the third try gets an answer, after waits of 5 and 10 seconds.
+  let calls = 0;
+  const c = clock();
+  assert.equal(await paced(async () => { if (++calls < 3) throw busy; return OK; }, c)(req), OK);
+  assert.ok(c.waits.includes(5000) && c.waits.includes(10000));
+  resetPacing();
   const daily = tooMany(`,"quotaId":"GenerateRequestsPerDayPerProjectPerModel-FreeTier"`);
   assert.match(friendlyGeminiError(daily), /midnight Pacific time \(2 AM Central\)/);
 });

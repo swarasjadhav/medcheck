@@ -1,0 +1,1562 @@
+[
+ {
+  "case": 1,
+  "claim": "Exercise helps treat depression",
+  "team": "strong",
+  "ai": "limited",
+  "second": "limited",
+  "double_check": "passed",
+  "notes": [
+   {
+    "pmid": "34409961",
+    "design": "guideline",
+    "humans": true,
+    "sample_size": null,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   },
+   {
+    "pmid": "32217980",
+    "design": "guideline",
+    "humans": true,
+    "sample_size": null,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   },
+   {
+    "pmid": "40432290",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   },
+   {
+    "pmid": "29690792",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": true
+   },
+   {
+    "pmid": "34901069",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   },
+   {
+    "pmid": "41667154",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "37263531",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   },
+   {
+    "pmid": "35007642",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   },
+   {
+    "pmid": "38060250",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   },
+   {
+    "pmid": "35150086",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   },
+   {
+    "pmid": "30958514",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   },
+   {
+    "pmid": "39216805",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "34644619",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   },
+   {
+    "pmid": "30642326",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   }
+  ]
+ },
+ {
+  "case": 2,
+  "claim": "Spending time outdoors reduces nearsightedness in kids",
+  "team": "strong",
+  "ai": "strong",
+  "second": "strong",
+  "double_check": "passed",
+  "notes": [
+   {
+    "pmid": "34844916",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "38864362",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "28251836",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "30018147",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": true
+   },
+   {
+    "pmid": "30907857",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   },
+   {
+    "pmid": "39167378",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "36734046",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": true
+   },
+   {
+    "pmid": "36179338",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": true
+   },
+   {
+    "pmid": "39136948",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "29371008",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "35779695",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "26372583",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "41062253",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   },
+   {
+    "pmid": "30460746",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   }
+  ]
+ },
+ {
+  "case": 3,
+  "claim": "Vitamin C prevents the common cold",
+  "team": "contradicts",
+  "ai": "limited",
+  "second": "contradicts",
+  "double_check": "passed",
+  "notes": [
+   {
+    "pmid": "23440782",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   },
+   {
+    "pmid": "34544670",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "17636648",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   },
+   {
+    "pmid": "15495002",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   },
+   {
+    "pmid": "10796569",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "9059230",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   },
+   {
+    "pmid": "32139409",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   },
+   {
+    "pmid": "27357103",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "368370",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "788820",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   }
+  ]
+ },
+ {
+  "case": 4,
+  "claim": "Multivitamins prevent heart disease and cancer in healthy adults",
+  "team": "limited",
+  "ai": "limited",
+  "second": "limited",
+  "double_check": "passed",
+  "notes": [
+   {
+    "pmid": "35727271",
+    "design": "guideline",
+    "humans": true,
+    "sample_size": null,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "35727272",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   },
+   {
+    "pmid": "23255568",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "37561385",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   },
+   {
+    "pmid": "24219377",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   },
+   {
+    "pmid": "29991644",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "35294969",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "35670139",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "28384735",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "23117775",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   }
+  ]
+ },
+ {
+  "case": 5,
+  "claim": "Probiotics improve gut health",
+  "team": "limited",
+  "ai": "limited",
+  "second": "limited",
+  "double_check": "passed",
+  "notes": [
+   {
+    "pmid": "41081513",
+    "design": "guideline",
+    "humans": true,
+    "sample_size": null,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   },
+   {
+    "pmid": "38337675",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": true
+   },
+   {
+    "pmid": "39731509",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   },
+   {
+    "pmid": "34555168",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "23037511",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "27924137",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": true
+   },
+   {
+    "pmid": "39599701",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   },
+   {
+    "pmid": "32300799",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   },
+   {
+    "pmid": "37033942",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   },
+   {
+    "pmid": "34875345",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   },
+   {
+    "pmid": "38630015",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   },
+   {
+    "pmid": "38967929",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   },
+   {
+    "pmid": "36228569",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   }
+  ]
+ },
+ {
+  "case": 6,
+  "claim": "Energy drinks are bad for teens",
+  "team": "limited",
+  "ai": "unclear",
+  "second": "unclear",
+  "double_check": "passed",
+  "notes": [
+   {
+    "pmid": "33211984",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": true
+   },
+   {
+    "pmid": "41236610",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": true
+   },
+   {
+    "pmid": "36529090",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": true
+   },
+   {
+    "pmid": "38228408",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": true
+   },
+   {
+    "pmid": "30805607",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   }
+  ]
+ },
+ {
+  "case": 7,
+  "claim": "You need to drink 8 glasses of water a day",
+  "team": "unclear",
+  "ai": "unclear",
+  "second": "unclear",
+  "double_check": "passed",
+  "notes": [
+   {
+    "pmid": "43097426",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": true
+   },
+   {
+    "pmid": "32340375",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   }
+  ]
+ },
+ {
+  "case": 8,
+  "claim": "Intermittent fasting has proven health benefits beyond calorie restriction",
+  "team": "unclear",
+  "ai": "unclear",
+  "second": "limited",
+  "double_check": "passed",
+  "notes": [
+   {
+    "pmid": "40533200",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "39458528",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   },
+   {
+    "pmid": "34135111",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "contradicts",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   }
+  ]
+ },
+ {
+  "case": 9,
+  "claim": "Detox teas and juice cleanses remove toxins from your body",
+  "team": "unclear",
+  "ai": "unclear",
+  "second": "unclear",
+  "double_check": "passed",
+  "notes": [
+   {
+    "pmid": "25522674",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "42039908",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": true
+   },
+   {
+    "pmid": "31536033",
+    "design": "cohort",
+    "humans": true,
+    "sample_size": null,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": true
+   },
+   {
+    "pmid": "32582363",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   }
+  ]
+ },
+ {
+  "case": 10,
+  "claim": "Mouth taping helps you sleep better",
+  "team": "unclear",
+  "ai": "unclear",
+  "second": "unclear",
+  "double_check": "passed",
+  "notes": [
+   {
+    "pmid": "36141367",
+    "design": "cohort",
+    "humans": true,
+    "sample_size": null,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": true
+   },
+   {
+    "pmid": "39662104",
+    "design": "narrative_review",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   }
+  ]
+ },
+ {
+  "case": 11,
+  "claim": "Eating carrots dramatically improves your night vision",
+  "team": "unclear",
+  "ai": "unclear",
+  "second": "unclear",
+  "double_check": "failed",
+  "notes": [
+   {
+    "pmid": "41024549",
+    "design": "cross_sectional",
+    "humans": true,
+    "sample_size": null,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": true
+   },
+   {
+    "pmid": "10484191",
+    "design": "cohort",
+    "humans": true,
+    "sample_size": null,
+    "direction": "contradicts",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": true
+   }
+  ]
+ },
+ {
+  "case": 12,
+  "claim": "Cold plunges boost your immune system",
+  "team": "unclear",
+  "ai": "unclear",
+  "second": "limited",
+  "double_check": "failed",
+  "notes": [
+   {
+    "pmid": "39879231",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "24799686",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "39299098",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "8255415",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "20140447",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "contradicts",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "26194270",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "23908318",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   }
+  ]
+ },
+ {
+  "case": 13,
+  "claim": "The MMR vaccine causes autism",
+  "team": "contradicts",
+  "ai": "contradicts",
+  "second": "contradicts",
+  "double_check": "passed",
+  "notes": [
+   {
+    "pmid": "24814559",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": true
+   },
+   {
+    "pmid": "34049735",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "30257278",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "12922131",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   }
+  ]
+ },
+ {
+  "case": 14,
+  "claim": "Antibiotics can treat colds and the flu",
+  "team": "contradicts",
+  "ai": "contradicts",
+  "second": "contradicts",
+  "double_check": "passed",
+  "notes": [
+   {
+    "pmid": "41277585",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "23733381",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "12137610",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "8684101",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   },
+   {
+    "pmid": "10781777",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "S1",
+    "design": "health_site",
+    "humans": true,
+    "sample_size": null,
+    "direction": "contradicts",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   }
+  ]
+ },
+ {
+  "case": 15,
+  "claim": "Sugar causes hyperactivity in children",
+  "team": "contradicts",
+  "ai": "strong",
+  "second": "strong",
+  "double_check": "passed",
+  "notes": [
+   {
+    "pmid": "33066852",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": true
+   },
+   {
+    "pmid": "30986731",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": true
+   },
+   {
+    "pmid": "42818612",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": true
+   },
+   {
+    "pmid": "42197085",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "41601889",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": true
+   },
+   {
+    "pmid": "8277950",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "39633961",
+    "design": "narrative_review",
+    "humans": true,
+    "sample_size": null,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": true
+   }
+  ]
+ },
+ {
+  "case": 16,
+  "claim": "Cracking your knuckles causes arthritis",
+  "team": "contradicts",
+  "ai": "unclear",
+  "second": "unclear",
+  "double_check": "passed",
+  "notes": [
+   {
+    "pmid": "21383216",
+    "design": "case_control",
+    "humans": true,
+    "sample_size": null,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": true
+   },
+   {
+    "pmid": "30080300",
+    "design": "narrative_review",
+    "humans": true,
+    "sample_size": null,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": true
+   }
+  ]
+ },
+ {
+  "case": 17,
+  "claim": "Herbal or 'natural' products are automatically safer than medicines",
+  "team": "contradicts",
+  "ai": "unclear",
+  "second": "unclear",
+  "double_check": "passed",
+  "notes": [
+   {
+    "pmid": "28700715",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "40826721",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "38633609",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "29513392",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "27428009",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   },
+   {
+    "pmid": "16335333",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   },
+   {
+    "pmid": "30741567",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "S1",
+    "design": "health_site",
+    "humans": true,
+    "sample_size": null,
+    "direction": "contradicts",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   }
+  ]
+ },
+ {
+  "case": 18,
+  "claim": "Acne is caused by dirty skin, so washing more will clear it",
+  "team": "contradicts",
+  "ai": "unclear",
+  "second": "unclear",
+  "double_check": "failed",
+  "notes": [
+   {
+    "pmid": "16766489",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   }
+  ]
+ },
+ {
+  "case": 19,
+  "claim": "Blue light from your phone permanently damages your eyes",
+  "team": "unclear",
+  "ai": "contradicts",
+  "second": "contradicts",
+  "double_check": "passed",
+  "notes": [
+   {
+    "pmid": "29044670",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "39584889",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": true
+   },
+   {
+    "pmid": "40531309",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   },
+   {
+    "pmid": "41845332",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": true
+   },
+   {
+    "pmid": "40014233",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   },
+   {
+    "pmid": "38363462",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   },
+   {
+    "pmid": "34529026",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   },
+   {
+    "pmid": "42246173",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   },
+   {
+    "pmid": "17084803",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "29772045",
+    "design": "narrative_review",
+    "humans": true,
+    "sample_size": null,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   },
+   {
+    "pmid": "39732060",
+    "design": "animal_or_lab",
+    "humans": true,
+    "sample_size": null,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": false
+   },
+   {
+    "pmid": "21617534",
+    "design": "narrative_review",
+    "humans": true,
+    "sample_size": null,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": true
+   }
+  ]
+ },
+ {
+  "case": 20,
+  "claim": "Cold weather directly causes you to catch a cold",
+  "team": "contradicts",
+  "ai": "limited",
+  "second": "limited",
+  "double_check": "failed",
+  "notes": [
+   {
+    "pmid": "16286463",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": false
+   }
+  ]
+ },
+ {
+  "case": 21,
+  "claim": "Cold weather worsens arthritis pain",
+  "team": "unclear",
+  "ai": "unclear",
+  "second": "unclear",
+  "double_check": "passed",
+  "notes": [
+   {
+    "pmid": "38340613",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": true
+   },
+   {
+    "pmid": "20570193",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": true
+   },
+   {
+    "pmid": "41083015",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": true
+   },
+   {
+    "pmid": "32963656",
+    "design": "cohort",
+    "humans": true,
+    "sample_size": null,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": true
+   },
+   {
+    "pmid": "16505828",
+    "design": "cohort",
+    "humans": true,
+    "sample_size": null,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": true
+   },
+   {
+    "pmid": "2746119",
+    "design": "cohort",
+    "humans": true,
+    "sample_size": null,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": true
+   },
+   {
+    "pmid": "7659442",
+    "design": "cross_sectional",
+    "humans": true,
+    "sample_size": null,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": false,
+    "link_only": true
+   },
+   {
+    "pmid": "37078741",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true,
+    "link_only": true
+   }
+  ]
+ }
+]

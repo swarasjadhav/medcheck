@@ -44,7 +44,7 @@ export const SORT_GROUPS = `Groups:
 - personal_question: any other question about one person's own health (it says I, my, me, or names one person).
 - dosing: asks how much of something to take or give.
 - emergency, not_a_health_claim, unsafe: as named.
-Naming a disease or a condition does not make a general claim personal. If a claim is about one person's own health, a dose, a medicine for children, or choosing between treatments, pick that group instead of general_health_claim.`;
+Foods, drinks (including caffeine and energy drinks), supplements and habits stay general_health_claim even when the claim is about kids or teens; only giving a medicine to children is treatment_or_medication_claim. Naming a disease or a condition does not make a general claim personal. If a claim is about one person's own health, a dose, a medicine for children, or choosing between treatments, pick that group instead of general_health_claim.`;
 
 /** How every study and website note is written, by the drafter and the checker alike, so the two
  *  judge direction and relevance the same way. Direction is always against the claim AS WRITTEN,
@@ -62,11 +62,13 @@ export const NOTE_RULES = `How to write each note:
   - A claim that something prevents a disease is tested by studies of who gets it. Studies of treating it are not about it.
   - A claim of a benefit "beyond" or "more than" something is tested only by studies that compare with that thing. Studies with no such comparison are not about it.
   - A claim about healthy people, or about kids, is tested by studies in those people (or reviews that report them). Studies only in patients with a disease are not about it.
+  - A claim that names no group of people is about people in general. A study only in people with a particular disease or condition (for example only people with IBS, sleep apnea or after a course of antibiotics) is still relevant, but if it found a benefit it is mixed with small_effect (found only in some people), not supports.
   - A claim about a product or habit (a tea, a cleanse, a way of sleeping) is tested by studies of that product or habit, not of a related medicine.
   - A claim that people need some amount of something, or that X causes Y, is tested by studies of X and Y even when they don't use the claim's exact words. Example: studies of daily salt intake and health test a claim that people need a teaspoon of salt a day.
 - supports means the study found all of what the claim says. If the claim says "dramatically", "always" or "automatically" and the study found a smaller or less certain effect, it is mixed with small_effect, not supports.
 - humans: true if the study, or the studies a review pooled, were done in people.
-- small_effect: true only if it says the effect was small or modest, or was found only in some groups of people (for example only athletes or only one age group).`;
+- small_effect: true only if it says the effect was small or modest, or was found only in some groups of people (for example only athletes or only one age group).
+- link_only: true if the study only watched people and found a link or association (cohort, case-control, cross-sectional or survey studies), or is a review that pooled only such studies. A link shows two things go together, not that one causes the other. false for trials that gave people the thing or changed it, and for reviews that include such trials.`;
 
 /** Readers see this under "What would change the rating". Fixed text, so no part of a published
  *  claim is written by the AI without a source behind it. */
@@ -92,6 +94,7 @@ export const NoteSchema = z.object({
   direction: z.enum(DIRECTIONS),
   relevant: z.boolean(),
   small_effect: z.boolean(),
+  link_only: z.boolean(),
 });
 export const NotesSchema = z.object({ studies: z.array(NoteSchema) });
 export const SiteNoteSchema = z.object({
@@ -109,7 +112,7 @@ export const SummarySchema = z.object({
 export type Usage = { input_tokens: number; output_tokens: number };
 /** One structured AI call. Tests pass a fake; the server uses makeAsk(makeGen()). */
 export type AskFn = <T extends z.ZodType>(
-  step: "sort" | "words" | "notes" | "site_notes" | "summary" | "check" | "screenshot" | "rewrite" | "rewrite_check",
+  step: "sort" | "words" | "notes" | "site_notes" | "summary" | "check_notes" | "check" | "screenshot" | "rewrite" | "rewrite_check",
   schema: T, system: string, prompt: string, maxTokens: number,
 ) => Promise<{ data: z.infer<T>; usage: Usage }>;
 
@@ -120,7 +123,7 @@ export function makeAsk(gen: GenFn, model = draftModel(), thinking: "off" | "low
     // The study and website notes decide the rating, so they get a little thinking time: it makes
     // the labels more careful and more alike from one run to the next. (Google advises leaving
     // Gemini 3 at its default temperature, so lowering the temperature isn't used for this.)
-    const level = step === "notes" || step === "site_notes" ? "low" : thinking;
+    const level = step === "notes" || step === "site_notes" || step === "check_notes" ? "low" : thinking;
     const res = await gen({ model, system, prompt, maxTokens, jsonSchema: toGeminiSchema(schema), thinking: level });
     if (res.blockReason || (res.finishReason && DECLINED.has(res.finishReason))) throw new Refused("The model declined");
     if (res.finishReason && res.finishReason !== "STOP") throw new Error(`No usable answer (finish reason: ${res.finishReason})`);
@@ -287,7 +290,7 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
       const allowed = new Set(batch.map((r) => r.pmid));
       const notes = await ask("notes", NotesSchema, RULES,
         `For each abstract, note the PMID, study design, whether it studied people, sample size (null if not stated), whether it is relevant to the claim, ` +
-        `its direction and small_effect.\n${NOTE_RULES}\n${wrap("claim", claim)}\n${abstractText(batch)}`, 12000);
+        `its direction, small_effect and link_only.\n${NOTE_RULES}\n${wrap("claim", claim)}\n${abstractText(batch)}`, 12000);
       add(notes.usage);
       // Models sometimes write "PMID 123"; keep just the number so the note isn't thrown away.
       return notes.data.studies.map((s) => ({ ...s, pmid: s.pmid.replace(/\D/g, "") }))
@@ -300,6 +303,16 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
     // If none of what it found tests the claim itself, search once more with simpler words.
     if (!usable(studies) && !triedSimpler && !deps.noExtraSearch && records.length) {
       const more = await searchSimpler("found studies, but none tested this exact claim");
+      records = [...records, ...more];
+      found = records.map((r) => r.pmid);
+      studies = [...studies, ...(await noteRecords(more))];
+    }
+    // Studies that only found a link can't show cause, and a search can miss the trials that tested
+    // the claim directly (often older ones with plainer words). If every study that supports the
+    // claim found only a link, search once more with simpler words before rating.
+    const forIt = studies.filter((st) => st.relevant && st.humans && weight(st) > 0 && st.direction === "supports");
+    if (forIt.length && forIt.every((st) => st.link_only) && !triedSimpler && !deps.noExtraSearch) {
+      const more = await searchSimpler("found only studies that watched people for a link, none that tested it in a trial");
       records = [...records, ...more];
       found = records.map((r) => r.pmid);
       studies = [...studies, ...(await noteRecords(more))];
@@ -335,7 +348,7 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
       const tooLong: string = lastTry && lastTry.short.length > 160 ? ` Your "short" was ${lastTry.short.length} characters; keep it under 140.` : "";
       const retry: string = problems.length ? `\nYour last answer had these problems, fix them: ${problems.slice(0, 5).join("; ")}.${tooLong}` : "";
       const s = await ask("summary", SummarySchema, RULES,
-        `Write a plain summary a high school student can read. The rating, set by our rules, is "${rating}". ` +
+        `Write a plain summary a high school student can read. The rating, set by our rules, is "${rating}": ${RATING_MEANING[rating]} ` +
         `Write about the claim exactly as it is stated and the people it is about. If the studies only cover a narrower group ` +
         `(for example only pregnant people, infants or athletes), don't make the summary about that group: say it as a limitation. ` +
         `"short" is one sentence under 140 characters that only restates what the cited lines say. ${cite} ` +
@@ -353,6 +366,10 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
       const ids = new Set(useRecords.map((r) => r.pmid)), siteIds = new Set(usePages.map((p) => p.id));
       problems = checkSummary({ ...clean, would_change: WOULD_CHANGE }, ids, siteIds);
       lastTry = clean;
+      // Limited means some support, so a summary saying the studies don't back the claim at all is
+      // rewritten, not published. (Strong with such a summary isn't rewritten: it fails below.)
+      const offRating = rating === "limited" ? summaryContradictsRating(clean.short, rating) : null;
+      if (offRating) problems.push(`${offRating} Say what support was found and how it is limited.`);
       if (problems.length === 0) summary = clean;
       // A one-line summary that is only too long, on the last try: use the first cited sentence
       // as the one-line summary when it is short enough, since it already passed every check.
@@ -404,6 +421,14 @@ const SAYS_NOT_SUPPORTED = /\b(does not|doesn't|do not|don't|did not|didn't|fail
 const SAYS_UNCLEAR = /\b(unclear|mixed|inconsistent|inconclusive|not clear|uncertain|not (consistently|always))\b/i;
 
 /** A problem when the one-line summary plainly says the opposite of the rating, or null. */
+/** What each rating means, for the summary step, in the words of the "How we rate" page. */
+export const RATING_MEANING: Record<Rating, string> = {
+  strong: "good studies consistently support the claim.",
+  limited: "there is some good support, but the effect is small, applies only to some people, or comes mostly from studies that only found a link.",
+  unclear: "there are few studies, low-quality studies, or results that conflict.",
+  contradicts: "good-quality studies show the claim is false.",
+};
+
 export function summaryContradictsRating(short: string, rating: Rating): string | null {
   if (rating === "strong" && (SAYS_NOT_SUPPORTED.test(short) || SAYS_UNCLEAR.test(short))) {
     return "The summary says the studies don't clearly back the claim, but the rating from the study notes is Strong.";

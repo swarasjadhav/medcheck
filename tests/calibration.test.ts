@@ -29,7 +29,7 @@ test("both the drafter and the checker are given the same note rules", async () 
   const checkLog: typeof log = [];
   const agree = { category: "general_health_claim", studies: SUPPORTING_NOTES, websites: [],
     sentences: [0, 1, 2, 3].map((index) => ({ index, verdict: "supported", reason: "ok" })), problems: ["none"] };
-  await verifyDraft("Walking after meals lowers blood sugar", d, { ask: fakeAsk({ check: agree }, checkLog), efetch: async (ids) => RECORDS.filter((r) => ids.includes(r.pmid)) });
+  await verifyDraft("Walking after meals lowers blood sugar", d, { ask: fakeAsk({ check_notes: agree, check: agree }, checkLog), efetch: async (ids) => RECORDS.filter((r) => ids.includes(r.pmid)) });
   assert.ok(checkLog[0].prompt.includes(NOTE_RULES));
 });
 
@@ -45,7 +45,7 @@ test("the checker reads every study the rating came from, not only the cited one
   const agree = { category: "general_health_claim", studies: notes, websites: [],
     sentences: [0, 1, 2, 3].map((index) => ({ index, verdict: "supported", reason: "ok" })), problems: ["none"] };
   const r = await verifyDraft("Walking after meals lowers blood sugar", d, {
-    ask: fakeAsk({ check: agree }), efetch: async (ids) => { asked = ids; return records.filter((x) => ids.includes(x.pmid)); },
+    ask: fakeAsk({ check_notes: agree, check: agree }), efetch: async (ids) => { asked = ids; return records.filter((x) => ids.includes(x.pmid)); },
   });
   assert.ok(asked.includes("44444444"), "the uncited study is fetched for the checker too");
   assert.equal(r.pass, true, r.reasons.join("; "));

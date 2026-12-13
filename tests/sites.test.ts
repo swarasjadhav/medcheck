@@ -229,18 +229,18 @@ const agreeSites = {
 
 test("the checker re-opens every website page and passes only when the quote is still there", async () => {
   const log: { step: string; prompt: string; system: string }[] = [];
-  const ok = await verifyDraft("Washing hands stops germs spreading", await siteDraft(), { ask: fakeAsk({ check: agreeSites }, log), fetchPages, refetchMedlinePlus });
+  const ok = await verifyDraft("Washing hands stops germs spreading", await siteDraft(), { ask: fakeAsk({ check_notes: agreeSites, check: agreeSites }, log), fetchPages, refetchMedlinePlus });
   assert.equal(ok.pass, true, ok.reasons.join("; "));
   assert.match(log[0].prompt, /<website>\nS2: CDC, "About Handwashing" \(https:\/\/www\.cdc\.gov\/clean-hands\/\)\nAbout handwashing/);
 
   const changed = await verifyDraft("Washing hands stops germs spreading", await siteDraft(), {
-    ask: fakeAsk({ check: agreeSites }), refetchMedlinePlus,
+    ask: fakeAsk({ check_notes: agreeSites, check: agreeSites }), refetchMedlinePlus,
     fetchPages: async (urls) => ({ pages: new Map(urls.map((u) => [u, u === cdc.url ? "This page now says something else entirely about soap." : pageText[u]])), cost_usd: 0 }),
   });
   assert.equal(changed.pass, false);
   assert.ok(changed.reasons[0].includes("isn't on the page"));
 
-  const gone = await verifyDraft("Washing hands stops germs spreading", await siteDraft(), { ask: fakeAsk({ check: agreeSites }), fetchPages, refetchMedlinePlus: async () => null });
+  const gone = await verifyDraft("Washing hands stops germs spreading", await siteDraft(), { ask: fakeAsk({ check_notes: agreeSites, check: agreeSites }), fetchPages, refetchMedlinePlus: async () => null });
   assert.equal(gone.pass, false);
   assert.match(gone.reasons[0], /Couldn't re-open/);
 });
@@ -291,11 +291,15 @@ test("no published text is written by the AI without a source: the 'what would c
 test("the one-line summary is checked against the sources too", async () => {
   const log: { step: string; prompt: string; system: string }[] = [];
   const shortWrong = { ...agreeSites, sentences: [...agreeSites.sentences.slice(0, 3), { index: 3, verdict: "not_supported", reason: "adds a claim no source makes" }] };
-  const r = await verifyDraft("Washing hands stops germs spreading", await siteDraft(), { ask: fakeAsk({ check: shortWrong }, log), fetchPages, refetchMedlinePlus });
+  const r = await verifyDraft("Washing hands stops germs spreading", await siteDraft(), { ask: fakeAsk({ check_notes: agreeSites, check: shortWrong }, log), fetchPages, refetchMedlinePlus });
   assert.equal(r.pass, false);
   assert.ok(r.reasons.some((x) => x.startsWith("The one-line summary is not supported")), r.reasons.join("; "));
-  assert.match(log[0].prompt, /3\. Health agencies say washing hands helps stop germs spreading\. \[cites: S1, S2, S3\]/);
-  assert.match(log[0].prompt, /general knowledge is "not_supported"/);
+  const sentencesCall = log.find((l) => l.step === "check")!;
+  assert.match(sentencesCall.prompt, /3\. Health agencies say washing hands helps stop germs spreading\. \[cites: S1, S2, S3\]/);
+  assert.match(sentencesCall.prompt, /general knowledge is "not_supported"/);
+  // The checker's notes are made without seeing the draft's sentences.
+  const notesCall = log.find((l) => l.step === "check_notes")!;
+  assert.doesNotMatch(notesCall.prompt, /Health agencies say washing hands/);
 });
 
 test("published AI claims and answers carry the label Summarized by AI", () => {

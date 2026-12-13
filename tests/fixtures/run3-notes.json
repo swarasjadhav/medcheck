@@ -1,0 +1,971 @@
+[
+ {
+  "case": 1,
+  "team": "strong",
+  "notes": [
+   {
+    "pmid": "31626055",
+    "design": "guideline",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "40432290",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "26978184",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "36731907",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "34409961",
+    "design": "guideline",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "38366560",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": true
+   },
+   {
+    "pmid": "35007642",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "37429171",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "34409961",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "34644619",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "30642326",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": false
+   }
+  ]
+ },
+ {
+  "case": 2,
+  "team": "strong",
+  "notes": [
+   {
+    "pmid": "28251836",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "22809757",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "34844916",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true
+   },
+   {
+    "pmid": "38864362",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true
+   },
+   {
+    "pmid": "36734046",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "36179338",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "40323710",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "39167378",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "35779695",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "29371008",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "26372583",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "30460746",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "32706181",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true
+   }
+  ]
+ },
+ {
+  "case": 3,
+  "team": "limited",
+  "notes": [
+   {
+    "pmid": "23440782",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true
+   },
+   {
+    "pmid": "32342851",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "34544670",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "36364865",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": false
+   }
+  ]
+ },
+ {
+  "case": 4,
+  "team": "limited",
+  "notes": [
+   {
+    "pmid": "35727272",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true
+   },
+   {
+    "pmid": "37561385",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true
+   },
+   {
+    "pmid": "35727271",
+    "design": "guideline",
+    "humans": true,
+    "sample_size": null,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "23255568",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "17332802",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "16880453",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": true
+   },
+   {
+    "pmid": "27121531",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true
+   }
+  ]
+ },
+ {
+  "case": 5,
+  "team": "limited",
+  "notes": [
+   {
+    "pmid": "41081513",
+    "design": "guideline",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "37168869",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "38630015",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "38967929",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "36678227",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false
+   }
+  ]
+ },
+ {
+  "case": 7,
+  "team": "unclear",
+  "notes": [
+   {
+    "pmid": "39585691",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": true
+   },
+   {
+    "pmid": "26058417",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false
+   }
+  ]
+ },
+ {
+  "case": 8,
+  "team": "unclear",
+  "notes": [
+   {
+    "pmid": "40533200",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "41692034",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "33302500",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "39458528",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true
+   },
+   {
+    "pmid": "40731344",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "39674178",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "contradicts",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "35194047",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "38886740",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "34135111",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "contradicts",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "39674178",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "contradicts",
+    "relevant": true,
+    "small_effect": false
+   }
+  ]
+ },
+ {
+  "case": 9,
+  "team": "unclear",
+  "notes": [
+   {
+    "pmid": "42039908",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "contradicts",
+    "relevant": true,
+    "small_effect": true
+   }
+  ]
+ },
+ {
+  "case": 10,
+  "team": "unclear",
+  "notes": [
+   {
+    "pmid": "41439857",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "10624751",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false
+   }
+  ]
+ },
+ {
+  "case": 11,
+  "team": "unclear",
+  "notes": [
+   {
+    "pmid": "15699236",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true
+   }
+  ]
+ },
+ {
+  "case": 12,
+  "team": "unclear",
+  "notes": [
+   {
+    "pmid": "39879231",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": true
+   },
+   {
+    "pmid": "24799686",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "contradicts",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "39299098",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "33507839",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "23908318",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "8788540",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "mixed",
+    "relevant": true,
+    "small_effect": false
+   }
+  ]
+ },
+ {
+  "case": 13,
+  "team": "contradicts",
+  "notes": [
+   {
+    "pmid": "24814559",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "12421889",
+    "design": "cohort",
+    "humans": true,
+    "sample_size": null,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "25898051",
+    "design": "cohort",
+    "humans": true,
+    "sample_size": null,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "22521285",
+    "design": "case_control",
+    "humans": true,
+    "sample_size": null,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "25562790",
+    "design": "case_control",
+    "humans": true,
+    "sample_size": null,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": false
+   }
+  ]
+ },
+ {
+  "case": 14,
+  "team": "contradicts",
+  "notes": [
+   {
+    "pmid": "26785402",
+    "design": "guideline",
+    "humans": true,
+    "sample_size": null,
+    "direction": "contradicts",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "41277585",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "contradicts",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "35428613",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "contradicts",
+    "relevant": true,
+    "small_effect": true
+   },
+   {
+    "pmid": "S1",
+    "design": "health_site",
+    "humans": true,
+    "sample_size": null,
+    "direction": "contradicts",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "S2",
+    "design": "health_site",
+    "humans": true,
+    "sample_size": null,
+    "direction": "contradicts",
+    "relevant": true,
+    "small_effect": false
+   }
+  ]
+ },
+ {
+  "case": 15,
+  "team": "contradicts",
+  "notes": [
+   {
+    "pmid": "33066852",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "30986731",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": true
+   },
+   {
+    "pmid": "39633961",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false
+   }
+  ]
+ },
+ {
+  "case": 16,
+  "team": "contradicts",
+  "notes": [
+   {
+    "pmid": "21383216",
+    "design": "case_control",
+    "humans": true,
+    "sample_size": null,
+    "direction": "contradicts",
+    "relevant": true,
+    "small_effect": false
+   }
+  ]
+ },
+ {
+  "case": 17,
+  "team": "contradicts",
+  "notes": [
+   {
+    "pmid": "38023092",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "30768427",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "27081765",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "contradicts",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "36457765",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "36808559",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "17575287",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "19575486",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "contradicts",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "38971633",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "contradicts",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "36042633",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "16335333",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "contradicts",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "22390677",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 100,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "28181675",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "27110643",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "16186076",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "unclear",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "S1",
+    "design": "health_site",
+    "humans": true,
+    "sample_size": null,
+    "direction": "contradicts",
+    "relevant": true,
+    "small_effect": false
+   }
+  ]
+ },
+ {
+  "case": 18,
+  "team": "contradicts",
+  "notes": [
+   {
+    "pmid": "23210645",
+    "design": "systematic_review_meta_analysis",
+    "humans": true,
+    "sample_size": null,
+    "direction": "contradicts",
+    "relevant": true,
+    "small_effect": false
+   }
+  ]
+ },
+ {
+  "case": 19,
+  "team": "contradicts",
+  "notes": [
+   {
+    "pmid": "40521793",
+    "design": "rct",
+    "humans": true,
+    "sample_size": 50,
+    "direction": "no_effect",
+    "relevant": true,
+    "small_effect": false
+   }
+  ]
+ },
+ {
+  "case": 20,
+  "team": "contradicts",
+  "notes": [
+   {
+    "pmid": "24245976",
+    "design": "cohort",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false
+   },
+   {
+    "pmid": "36146739",
+    "design": "cohort",
+    "humans": true,
+    "sample_size": null,
+    "direction": "supports",
+    "relevant": true,
+    "small_effect": false
+   }
+  ]
+ }
+]

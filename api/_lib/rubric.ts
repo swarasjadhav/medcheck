@@ -53,6 +53,13 @@ export function weight(s: StudyNote): number {
 const isGood = (s: StudyNote) => HIGH_QUALITY.includes(s.design) || (s.design === "rct" && (s.sample_size ?? 0) >= 100);
 const isAgainst = (s: StudyNote) => s.direction === "contradicts" || s.direction === "no_effect";
 
+/** One study's note as a line of the rating trace. Notes that weren't counted say why. */
+export function noteLine(s: StudyNote): string {
+  const skipped = !s.relevant ? ", not about this claim" : !s.humans ? ", not in people" : weight(s) === 0 ? ", design not counted" : "";
+  return `${s.design === "health_site" ? "Website" : "PMID"} ${s.pmid}: ${s.design.replaceAll("_", " ")}, weight ${weight(s)}, ` +
+    `${s.direction.replace("_", " ")}${s.small_effect ? ", small effect or only some people" : ""}${skipped}`;
+}
+
 export function rate(notes: StudyNote[]): { rating: Rating; trace: string[] } {
   const used = notes.filter((s) => s.relevant && s.humans && weight(s) > 0);
   const trace: string[] = [];
@@ -73,7 +80,7 @@ export function rate(notes: StudyNote[]): { rating: Rating; trace: string[] } {
       support += w / 2;
       against += w / 2;
     }
-    trace.push(`${s.design === "health_site" ? "Website" : "PMID"} ${s.pmid}: ${s.design.replaceAll("_", " ")}, weight ${w}, ${s.direction.replace("_", " ")}${s.small_effect ? ", small effect or only some people" : ""}`);
+    trace.push(noteLine(s));
   }
   // Two or more health organizations saying the claim is wrong counts as good evidence against.
   if (sitesAgainst >= 2) strongAgainst = true;
@@ -90,7 +97,11 @@ export function rate(notes: StudyNote[]): { rating: Rating; trace: string[] } {
   trace.push(`Support ${support}, against ${against}, total ${total}; good studies: ${goodFor.length} for, ${goodAgainst.length} against`);
 
   if (total < 3) return { rating: "unclear", trace: [...trace, "Too little good evidence, so: Unclear"] };
-  if (against >= 2 * support && strongAgainst) return { rating: "contradicts", trace: [...trace, "Good evidence against, so: Contradicts"] };
+  // Contradicts mirrors Strong: the good studies have to agree, at least 3 of every 4 good studies
+  // that found a direction going against the claim.
+  if (against >= 2 * support && strongAgainst && goodAgainst.length >= 3 * goodFor.length) {
+    return { rating: "contradicts", trace: [...trace, "Good evidence against, so: Contradicts"] };
+  }
   if (keySupport && consistent && !mostlySmall && support >= 6 && support >= 2 * against) {
     return { rating: "strong", trace: [...trace, "Good studies, including a review, guideline or several large trials, consistently support it, so: Strong"] };
   }
@@ -99,6 +110,13 @@ export function rate(notes: StudyNote[]): { rating: Rating; trace: string[] } {
       : !keySupport ? "there's no supporting review, guideline or set of several large trials"
       : "the good studies don't agree consistently enough";
     return { rating: "limited", trace: [...trace, `More support than not, but ${why}, so: Limited`] };
+  }
+  // The Limited definition: "some good evidence, but the effect is small or applies only to some
+  // people". Two or more good studies finding just that, with none finding a clear effect, is
+  // that pattern, even when other studies found no effect overall.
+  const smallGood = used.filter((s) => isGood(s) && s.small_effect && (s.direction === "supports" || s.direction === "mixed"));
+  if (smallGood.length >= 2 && clearFor.length === 0) {
+    return { rating: "limited", trace: [...trace, `${smallGood.length} good studies found an effect that is small or only in some people, so: Limited`] };
   }
   return { rating: "unclear", trace: [...trace, "Evidence is mixed, so: Unclear"] };
 }

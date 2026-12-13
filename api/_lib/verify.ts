@@ -16,7 +16,7 @@
 // here on purpose, because a fallback would let a different model sign off on a claim the
 // checker wouldn't. A declined check simply goes to the team's list.
 import { z } from "zod";
-import { makeAsk, NoteSchema, SORT_GROUPS, Refused, SiteNoteSchema, siteNotesToStudyNotes, wrap, type AskFn, type Draft } from "./agent.js";
+import { makeAsk, NOTE_RULES, NoteSchema, SORT_GROUPS, Refused, SiteNoteSchema, siteNotesToStudyNotes, wrap, type AskFn, type Draft } from "./agent.js";
 import { efetch as realEfetch, type PubMedRecord } from "./pubmed.js";
 import { rate, type Rating, type StudyNote } from "./rubric.js";
 import { adviceKind, gate } from "./safety.js";
@@ -106,7 +106,10 @@ export async function verifyDraft(claim: string, draft: Draft, deps: VerifyDeps 
   const pages = draft.sites ?? [];
 
   // 2a. Re-fetch every cited study straight from PubMed. Each must exist, have an abstract and match.
-  const fresh = cited.length ? await (deps.efetch ?? realEfetch)(cited) : [];
+  //     The other studies the draft's rating came from are fetched too, so the checker rates from
+  //     the same set of studies (it still makes its own notes on them).
+  const toFetch = [...new Set([...cited, ...(draft.rated ?? [])])];
+  const fresh = toFetch.length ? await (deps.efetch ?? realEfetch)(toFetch) : [];
   const byId = new Map(fresh.map((r) => [r.pmid, r]));
   const missing = cited.filter((p) => !byId.get(p)?.abstract);
   if (missing.length) return fail(`PubMed has no abstract for PMID ${missing.join(", ")}.`);
@@ -149,15 +152,16 @@ export async function verifyDraft(claim: string, draft: Draft, deps: VerifyDeps 
     ...lines.map((l, i) => `${i}. ${l.text} [cites: ${[...l.pmids, ...(l.sites ?? [])].join(", ")}]`),
     `${lines.length}. ${draft.short ?? ""} [cites: ${[...cited, ...citedSites].join(", ")}]`,
   ].join("\n");
-  const abstracts = fresh.map((r) => wrap("abstract", `PMID ${r.pmid} (${r.year ?? "year unknown"}): ${r.title}\n${r.abstract}`)).join("\n");
+  const abstracts = fresh.filter((r) => r.abstract).map((r) => wrap("abstract", `PMID ${r.pmid} (${r.year ?? "year unknown"}): ${r.title}\n${r.abstract}`)).join("\n");
   const websites = pages.map((p) => wrap("website", `${p.id}: ${p.site}, "${p.title}" (${p.url})\n${excerptForChecker(freshPages.get(p.id)!, p.quotes, 12000)}`)).join("\n");
   let answer: CheckAnswer;
   try {
     const res = await ask("check", CheckSchema, RULES,
       `Sort the claim into one group.\n${SORT_GROUPS}\nThen make your own note for every abstract, and for every website page (by id, like S1) say whether ` +
       `it addresses this exact claim and whether it supports it, contradicts it, finds no effect, is mixed or unclear. ` +
-      `For each abstract, set small_effect to true only if it says the effect was small, modest or only in some groups of people. ` +
+      `${NOTE_RULES}\n` +
       `Then, for each numbered sentence (numbered from 0), say whether the abstracts and pages it cites support it. ` +
+      `A sentence about a narrower group of people than the claim is about (for example only infants or only athletes), presented as the answer for everyone, is a wrong_population problem. ` +
       `Every part of a sentence must come from what it cites: anything that only comes from general knowledge is "not_supported". ` +
       `Finally list any problems, or "none".\n` +
       `${wrap("claim", claim)}\n${wrap("sentences", numbered)}\n${abstracts}\n${websites}`, 16000);

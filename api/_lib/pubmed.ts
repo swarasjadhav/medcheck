@@ -60,6 +60,8 @@ export const FILTERS = {
   reviews: '(systematic[sb] OR "Meta-Analysis"[pt] OR "Practice Guideline"[pt] OR "Guideline"[pt])',
   trials: '"Randomized Controlled Trial"[pt]',
   observational: '("Cohort Studies"[mh] OR "Case-Control Studies"[mh])',
+  // No study-type filter: used only when the typed searches find few studies.
+  any: "hasabstract",
   // Records with an abstract, in English, about people (keeps new, not-yet-indexed records).
   base: "hasabstract AND english[la] NOT (animals[mh] NOT humans[mh])",
 } as const;
@@ -177,6 +179,12 @@ export async function findEvidence(topic: string[], outcome: string[], max = 15)
   if (ids.length < 6) {
     const obs = await esearch(buildTerm(topic, outcome, FILTERS.observational), 6);
     ids = [...new Set([...ids, ...obs.pmids])];
+  }
+  // Some claims have few studies, and those aren't always tagged with a study type yet.
+  // Then also take the best matches of any kind, so a thin topic isn't left with one study.
+  if (ids.length < 6) {
+    const any = await esearch(buildTerm(topic, outcome, FILTERS.any), 6);
+    ids = [...new Set([...ids, ...any.pmids])];
   }
   return efetch(ids.slice(0, max));
 }

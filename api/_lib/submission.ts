@@ -31,6 +31,8 @@ export type SubmissionResult = {
   status: "in_review" | "held" | "team_only" | "not_accepted";
   problems: string[];
   message?: string;
+  /** The id the claim will have once a team member approves it, so the person can ask to be told. */
+  claim_id?: string;
   cost_usd: number;
 };
 
@@ -74,7 +76,8 @@ export type SubmissionDeps = {
   draft: (claim: string, extra: SitePage) => Promise<Draft>;
   verify: (claim: string, d: Draft) => Promise<CheckResult>;
   /** Saves the draft in the team's review queue, with a note of the rating the person picked. */
-  save: (claim: string, d: Draft, check: CheckResult, note: string) => Promise<unknown>;
+  /** Saves the draft for the team. Returns the id the claim will have once approved. */
+  save: (claim: string, d: Draft, check: CheckResult, note: string) => Promise<string | null | undefined>;
 };
 
 export async function checkSubmission(sub: Submission, deps: SubmissionDeps): Promise<SubmissionResult> {
@@ -111,6 +114,9 @@ export async function checkSubmission(sub: Submission, deps: SubmissionDeps): Pr
   cost += check.cost_usd;
 
   // 4. The team reviews it. The person's rating is noted for them; the AI's rating isn't shown here.
-  await deps.save(sub.claim, d, check, `a person's submission; they rated it "${RATING_WORDS[sub.rating]}"`);
-  return { status: "in_review", problems: [], message: IN_REVIEW_SUBMISSION, cost_usd: Math.round(cost * 1e6) / 1e6 };
+  const claimId = await deps.save(sub.claim, d, check, `a person's submission; they rated it "${RATING_WORDS[sub.rating]}"`);
+  return {
+    status: "in_review", problems: [], message: IN_REVIEW_SUBMISSION, cost_usd: Math.round(cost * 1e6) / 1e6,
+    ...(typeof claimId === "string" && /^[a-z0-9-]{1,80}$/.test(claimId) ? { claim_id: claimId } : {}),
+  };
 }

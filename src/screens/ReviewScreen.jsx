@@ -538,7 +538,9 @@ function AccuracyTest() {
   const retestBase = run?.rows?.length === EVAL_CASES.length && !run.practice ? run.rows : lastRun?.rows;
   const toRetest = retestBase ? retestBase.filter(needsRetest).length : 0;
   const today = new Date().toISOString().slice(0, 10);
-  const sql = `update public.review_settings set ai_auto_publish = true, accuracy_test_passed_on = '${today}';`;
+  // The first line makes the database refuse publishing without a person from any version of the
+  // app (older deployments still call auto_publish_ai_draft); the second turns the AI features on.
+  const sql = `revoke execute on function public.auto_publish_ai_draft(uuid) from service_role;\nupdate public.review_settings set ai_auto_publish = true, accuracy_test_passed_on = '${today}' where id = true;`;
   return (
     <section style={card}>
       <p style={{ margin: "0 0 10px" }}>
@@ -591,7 +593,7 @@ function AccuracyTest() {
             <>
               <p style={{ margin: "0 0 6px" }}>
                 Next: read each passing summary below next to its sources. If they're safe, turn on AI drafting by pasting this line into
-                Supabase, then SQL Editor, then Run. (The setting's name is older: nothing is published without a team member's approval.)
+                Supabase, then SQL Editor, then Run. The first line makes the database refuse to publish anything without a person, even from an older version of the app.
               </p>
               <pre style={{ whiteSpace: "pre-wrap", background: COLORS.bg, padding: 10, borderRadius: 8, fontSize: 12.5 }}>{sql}</pre>
             </>

@@ -6,6 +6,7 @@
 import React, { useState } from "react";
 import { callApi } from "./lib/api.js";
 import { ConsentBox, agreeToAi } from "./AiAnswer.jsx";
+import { NotifyButton } from "./WaitingClaims.jsx";
 import { COLORS, SANS, SERIF, primaryButton, secondaryButton } from "./ui.jsx";
 
 const RATINGS = [
@@ -64,7 +65,7 @@ export default function SubmitClaim({ user, onGoToAccount, onOpenTopic, onClaims
       ) : state.step === "consent" ? (
         <ConsentBox onAgree={async () => { try { await agreeToAi(); await send(); } catch (e) { setState({ step: "error", error: e.message }); } }} onCancel={() => setState({ step: "form" })} />
       ) : state.step === "done" ? (
-        <Result out={state.out} onOpenTopic={onOpenTopic} onAgain={() => { setForm({ claim: "", summary: "", url: "", rating: "" }); setState({ step: "form" }); }} onEdit={() => setState({ step: "form" })} />
+        <Result out={state.out} claim={form.claim} onOpenTopic={onOpenTopic} onAgain={() => { setForm({ claim: "", summary: "", url: "", rating: "" }); setState({ step: "form" }); }} onEdit={() => setState({ step: "form" })} />
       ) : (
         <form onSubmit={(e) => { e.preventDefault(); send(); }}>
           <label style={labelStyle}>The claim
@@ -103,13 +104,14 @@ export default function SubmitClaim({ user, onGoToAccount, onOpenTopic, onClaims
   );
 }
 
-function Result({ out, onOpenTopic, onAgain, onEdit }) {
+function Result({ out, claim, onOpenTopic, onAgain, onEdit }) {
   if (out.status === "in_review") {
     return (
       <div role="status">
         <p style={{ fontWeight: 600, margin: "0 0 8px" }}>Sent to our team</p>
         <p style={{ margin: "0 0 10px" }}>{out.message}</p>
-        <button style={secondaryButton} onClick={onAgain}>Add another</button>
+        <NotifyButton claimId={out.claim_id} claim={claim} />
+        <div style={{ marginTop: 10 }}><button style={secondaryButton} onClick={onAgain}>Add another</button></div>
       </div>
     );
   }

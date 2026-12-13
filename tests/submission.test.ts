@@ -47,7 +47,7 @@ function deps(over: Partial<SubmissionDeps> & { saved?: string[] } = {}): Submis
     readPage: async () => page,
     draft: async () => draft("contradicts"),
     verify: async () => ({ pass: true, reasons: [], tokens: { input: 0, output: 0 }, cost_usd: 0.001 }) as never,
-    save: async (_c, _d, _k, note) => { over.saved?.push(note); },
+    save: async (_c, _d, _k, note) => { over.saved?.push(note); return "sugar-makes-kids-hyperactive"; },
     ...over,
   };
 }
@@ -62,7 +62,7 @@ test("when everything checks out, the claim goes to the team for approval and no
   assert.match(saved[0], /submission; they rated it "False"/);
   // The person never sees the AI's rating before a team member approves it.
   assert.equal("evidence_rating" in r, false);
-  assert.equal("claim_id" in r, false);
+  assert.equal(r.claim_id, "sugar-makes-kids-hyperactive");
   assert.match(String(r.message), /team/i);
 });
 

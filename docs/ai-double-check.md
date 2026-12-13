@@ -111,9 +111,17 @@ record the date.
 When it passes, in the Supabase SQL editor:
 
 ```sql
+-- 1. The database refuses publishing without a person, from any version of the app.
+revoke execute on function public.auto_publish_ai_draft(uuid) from service_role;
+-- 2. Turn the AI features on (the date the test passed).
 update public.review_settings
-set ai_auto_publish = true, accuracy_test_passed_on = 'YYYY-MM-DD';  -- the date the test passed
+set ai_auto_publish = true, accuracy_test_passed_on = 'YYYY-MM-DD' where id = true;
 ```
+
+Line 1 matters while any older deployment is still running, including the live site before pull
+request 5 is merged: older code calls `auto_publish_ai_draft`. Older code also showed the AI's rating
+straight to the person, which the database can't stop, so keep `AI_ANSWERS_ENABLED` and
+`AI_CRON_ENABLED` unset for Production in Vercel until the new code is live there.
 
 The setting is still named `ai_auto_publish` from an earlier version, but now it only turns on the
 AI drafting features. Nothing is published without a team member's approval.

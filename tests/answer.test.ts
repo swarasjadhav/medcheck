@@ -29,7 +29,7 @@ function deps(over: Partial<AnswerDeps> = {}) {
     verify: async () => { calls.push("verify"); return pass; },
     addSpend: async (usd) => { calls.push(`spend:${usd.toFixed(2)}`); },
     record: async () => { calls.push("record"); return "rec1"; },
-    saveDraft: async () => { calls.push("saveDraft"); },
+    saveDraft: async () => { calls.push("saveDraft"); return "walking-after-meals"; },
     sendToTeam: async () => { calls.push("toTeam"); },
     ...over,
   };
@@ -43,7 +43,7 @@ test("a checked answer runs every step in order and waits for the team, with no 
   assert.equal(r.body.status, "in_review");
   assert.equal(r.body.message, IN_REVIEW);
   assert.equal(r.body.id, "rec1");
-  assert.deepEqual(calls, ["enabled", "blocked", "consent", "cached", "quota", "draft", "verify", "spend:0.03", "record", "saveDraft"]);
+  assert.deepEqual(calls, ["enabled", "blocked", "consent", "cached", "quota", "draft", "verify", "spend:0.03", "saveDraft", "record"]);
   // Nothing the AI wrote reaches the person before a team member approves it.
   for (const key of ["rating", "short", "sentences", "limitations", "sources", "trace", "label", "credit", "sites", "added_claim_id"]) {
     assert.equal(key in r.body, false, key);
@@ -143,4 +143,23 @@ test("an answer that uses a MedlinePlus page still shows nothing until the team 
   assert.equal(r.body.status, "in_review");
   assert.equal("sources" in r.body, false);
   assert.ok(calls.includes("saveDraft"));
+});
+
+test("the waiting message carries the id the claim will have, so the person can ask to be told", async () => {
+  let kept: unknown = null;
+  const { d } = deps({ record: async (_c, _n, stored) => { kept = stored.team_claim_id; return "rec1"; } });
+  const r = await runAnswer("Walking after meals lowers blood sugar", d);
+  assert.equal(r.body.claim_id, "walking-after-meals");
+  assert.equal(kept, "walking-after-meals");
+  // Asking again later gives the same id from the private record, with no new AI call.
+  const again = deps({ cached: async () => ({ id: "rec1", result: { ...good, check: { pass: true, reasons: [] }, team_claim_id: "walking-after-meals" }, created_at: new Date().toISOString() }) });
+  const r2 = await runAnswer("Walking after meals lowers blood sugar", again.d);
+  assert.equal(r2.body.claim_id, "walking-after-meals");
+  assert.equal(again.calls.includes("draft"), false);
+});
+
+test("an id that isn't a plain claim id is never sent back", async () => {
+  const { d } = deps({ saveDraft: async () => "<script>" });
+  const r = await runAnswer("Walking after meals lowers blood sugar", d);
+  assert.equal("claim_id" in r.body, false);
 });

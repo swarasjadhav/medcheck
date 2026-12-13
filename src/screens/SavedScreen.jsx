@@ -3,6 +3,7 @@ import React from "react";
 import { Bookmark } from "lucide-react";
 import { accountsEnabled } from "../lib/supabase.js";
 import { COLORS, SANS, ClaimRow, ScreenTitle, SaveButton, secondaryButton } from "../ui.jsx";
+import { WaitingList } from "../WaitingClaims.jsx";
 
 export default function SavedScreen({ topics, savedIds, onOpenTopic, onToggleSave, user, syncError, onGoToAccount }) {
   // Keep the order people saved them in (newest first), and skip ids we no longer have.
@@ -24,6 +25,8 @@ export default function SavedScreen({ topics, savedIds, onOpenTopic, onToggleSav
           {syncError}
         </p>
       )}
+
+      <WaitingList topics={topics} />
 
       {saved.length === 0 ? (
         <div

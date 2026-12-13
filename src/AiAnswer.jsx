@@ -10,6 +10,7 @@ import { callApi, getApi } from "./lib/api.js";
 import { supabase } from "./lib/supabase.js";
 import { relatedClaims } from "./lib/related.js";
 import { COLORS, SERIF, ClaimRow, SectionLabel, primaryButton, secondaryButton } from "./ui.jsx";
+import { NotifyButton } from "./WaitingClaims.jsx";
 
 export const CONSENT_TEXT =
   "To answer, MedCheck sends what you type, or a screenshot you choose, to Google's Gemini, an AI service. " +
@@ -114,6 +115,7 @@ export function AnswerBody({ out, query = "", topics = [], onOpenTopic }) {
   return (
     <div>
       <p role="status" style={{ margin: 0 }}>{out.message}</p>
+      <NotifyButton claimId={out.claim_id} claim={query} />
       <Related related={related} onOpenTopic={onOpenTopic} />
     </div>
   );

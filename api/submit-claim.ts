@@ -59,7 +59,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         },
       }),
       verify: (claim, d) => verifyDraft(claim, d, { gen }),
-      save: (claim, d, check, note) => saveAgentDraft(admin, claim, d, check, { createdBy: user.id, startedBy: note }),
+      save: async (claim, d, check, note) => (await saveAgentDraft(admin, claim, d, check, { createdBy: user.id, startedBy: note })).claimId,
     });
     if (out.cost_usd) await admin.rpc("add_ai_spend", { p_cost_usd: out.cost_usd });
     // "held" tells the person we kept it for the team, so it goes on the team's Requests list too.

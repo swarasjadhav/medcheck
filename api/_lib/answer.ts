@@ -40,12 +40,13 @@ export type AnswerDeps = {
   addSpend: (usd: number) => Promise<void>;
   /** Keeps a private record (ai_drafts). Returns its id, used for reports. */
   record: (claim: string, normalized: string, stored: StoredAnswer, cost: number) => Promise<string | null>;
-  /** Saves the answer as a draft claim in the team's review queue. Never publishes it. */
-  saveDraft: (claim: string, d: Draft, check: CheckResult) => Promise<unknown>;
+  /** Saves the answer as a draft claim in the team's review queue. Never publishes it.
+   *  Returns the id the claim will have once a team member approves it. */
+  saveDraft: (claim: string, d: Draft, check: CheckResult) => Promise<string | null | undefined>;
   sendToTeam: (claim: string) => Promise<void>;
 };
 
-export type StoredAnswer = Draft & { check: { pass: boolean; reasons: string[] } };
+export type StoredAnswer = Draft & { check: { pass: boolean; reasons: string[] }; team_claim_id?: string | null };
 
 export type AnswerResult =
   | { http: number; body: Record<string, unknown> };
@@ -63,7 +64,7 @@ export async function runAnswer(rawClaim: unknown, deps: AnswerDeps): Promise<An
 
   const normalized = normalizeClaim(g.text);
   const hit = await deps.cached(normalized);
-  if (hit && isFinishedDraft(hit.result)) return { http: 200, body: { status: "in_review", message: IN_REVIEW } };
+  if (hit && isFinishedDraft(hit.result)) return { http: 200, body: { status: "in_review", message: IN_REVIEW, ...claimIdOf(hit.result.team_claim_id) } };
   if (hit && Date.now() - Date.parse(hit.created_at) < RETRY_FAILED_AFTER_DAYS * 86_400_000) {
     return { http: 200, body: { status: "sent_to_team", message: TO_TEAM } };
   }
@@ -79,16 +80,22 @@ export async function runAnswer(rawClaim: unknown, deps: AnswerDeps): Promise<An
   }
   await deps.addSpend(cost);
 
-  const stored: StoredAnswer = { ...d, check: { pass: check.pass, reasons: check.reasons } };
+  // The draft goes to the team first, so the private record can keep the id its claim will have
+  // (a person can ask to be told when that claim is approved; the id is not a rating).
+  const teamClaimId = d.status === "ai_draft" ? (await deps.saveDraft(g.text, d, check)) ?? null : null;
+  const stored: StoredAnswer = { ...d, check: { pass: check.pass, reasons: check.reasons }, team_claim_id: teamClaimId };
   const id = await deps.record(g.text, normalized, stored, cost);
 
-  const finished = isFinishedDraft(stored);
-  if (d.status === "ai_draft") await deps.saveDraft(g.text, d, check);
-  if (!finished) {
+  if (!isFinishedDraft(stored)) {
     await deps.sendToTeam(g.text);
-    return { http: 200, body: { status: "sent_to_team", message: TO_TEAM } };
+    return { http: 200, body: { status: "sent_to_team", message: TO_TEAM, ...claimIdOf(teamClaimId) } };
   }
-  return { http: 200, body: { status: "in_review", message: IN_REVIEW, id } };
+  return { http: 200, body: { status: "in_review", message: IN_REVIEW, id, ...claimIdOf(teamClaimId) } };
+}
+
+/** Only a plain claim id (letters, digits, hyphens) goes back to the app. */
+function claimIdOf(v: unknown): { claim_id?: string } {
+  return typeof v === "string" && /^[a-z0-9-]{1,80}$/.test(v) ? { claim_id: v } : {};
 }
 
 /** A finished draft that passed every check: it waits for the team, so it isn't drafted again. */

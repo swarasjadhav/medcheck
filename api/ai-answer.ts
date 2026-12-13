@@ -62,7 +62,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return data?.id ?? null;
       },
       // Saved for the team to review. Never published by code.
-      saveDraft: (claim, d, check) => saveAgentDraft(admin, claim, d, check, { startedBy: "a person's AI search" }),
+      saveDraft: async (claim, d, check) => (await saveAgentDraft(admin, claim, d, check, { startedBy: "a person's AI search" })).claimId,
       sendToTeam: async (claim) => { await admin.from("claim_requests").insert({ user_id: user!.id, claim_text: claim }); },
     });
     return res.status(out.http).json(out.body);

@@ -3,6 +3,8 @@
 import React, { useEffect, useState } from "react";
 import { Home, FileSearch, HelpCircle, Bookmark, User, MessageCircle } from "lucide-react";
 import { cachedClaims, loadClaims } from "./lib/claims.js";
+import { ReadyNotes } from "./WaitingClaims.jsx";
+import { readWaiting } from "./lib/waiting-claims.js";
 import { pathFor, parsePath } from "./routes.js";
 import { parseAppLink } from "./lib/deep-link.js";
 import { isNativeApp } from "./config.js";
@@ -114,6 +116,21 @@ export default function App() {
   // After the AI adds a claim, reload the list so it shows up in Feed, search and the chat.
   const reloadClaims = () => loadClaims().then(({ topics }) => setTopics(topics), () => {});
 
+  // "Tell me when it's ready": while claims are waiting for the team, check the claims list again
+  // whenever MedCheck comes back to the screen (at most every 2 minutes) and every 10 minutes.
+  useEffect(() => {
+    let last = Date.now();
+    const check = () => {
+      if (document.visibilityState !== "visible" || !readWaiting().length || Date.now() - last < 120_000) return;
+      last = Date.now();
+      reloadClaims();
+    };
+    const timer = setInterval(check, 600_000);
+    document.addEventListener("visibilitychange", check);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", check); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const goBack = () => {
     // Opened from inside the app: use the browser's history.
     // Opened from a shared link: there's nothing to go back to, so show where they came from.
@@ -203,6 +220,7 @@ export default function App() {
       </header>
 
       <main id="main" tabIndex={-1} className="app-main">
+        {screen !== "claim" && screen !== "review" && <ReadyNotes topics={TOPICS} onOpenTopic={openTopic} />}
         {screen === "feed" && (
           <FeedScreen topics={TOPICS} onOpenTopic={openTopic} isSaved={saves.isSaved} onToggleSave={saves.toggle} />
         )}

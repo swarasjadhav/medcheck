@@ -12,7 +12,8 @@ export const casesSignature = (cases = EVAL_CASES) => cases.map((c) => c.claim).
 export function retryPlan(err, tries) {
   // Google's per-minute limit: wait a minute and run the same claim again, up to 3 times.
   // PubMed busy: same, so a PubMed outage is never scored as "no evidence".
-  if (err?.retry && tries < 3) return { wait: 60_000, reason: err.reason === "pubmed" ? "pubmed" : "rate" };
+  // Gemini slow or Google busy: same.
+  if (err?.retry && tries < 3) return { wait: 60_000, reason: ["pubmed", "slow"].includes(err.reason) ? err.reason : "rate" };
   // No answer at all ("Failed to fetch": the connection dropped, the Wi-Fi blinked, the computer
   // slept), or Vercel's own gateway errors (500, 503, 504: the function crashed or ran out of time).
   // Try the same claim twice more, waiting 20 then 40 seconds.
@@ -59,7 +60,8 @@ export async function runAccuracy(opts) {
 export function loadProgress(storage, build) {
   try {
     const saved = JSON.parse(storage?.getItem(PROGRESS_KEY) || "null");
-    if (!saved || saved.signature !== casesSignature() || !Array.isArray(saved.rows) || !saved.rows.length) return null;
+    // Saved even when nothing finished yet, so a stop at claim 1 still shows Continue.
+    if (!saved || saved.signature !== casesSignature() || !Array.isArray(saved.rows)) return null;
     if (saved.rows.length >= EVAL_CASES.length) return null;
     return { rows: saved.rows, sameBuild: Boolean(build) && saved.build === build, savedAt: saved.savedAt };
   } catch {

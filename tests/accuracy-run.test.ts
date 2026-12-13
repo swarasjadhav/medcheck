@@ -75,3 +75,11 @@ test("saved progress is reused only for the same claims list and says whether th
 test("PubMed busy is waited out like Google's limit, with its own note", () => {
   assert.deepEqual(retryPlan({ retry: true, status: 503, reason: "pubmed" }, 0), { wait: 60_000, reason: "pubmed" });
 });
+
+test("Gemini slow is waited out, and a stop at claim 1 can still continue", () => {
+  assert.deepEqual(retryPlan({ retry: true, status: 503, reason: "slow" }, 1), { wait: 60_000, reason: "slow" });
+  assert.equal(retryPlan({ retry: false, status: 429, reason: "daily" }, 0), null, "the daily limit is not retried");
+  const s = memory();
+  saveProgress(s, [], "abc1234");
+  assert.deepEqual(loadProgress(s, "abc1234")?.rows, []);
+});

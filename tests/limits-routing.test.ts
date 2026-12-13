@@ -168,3 +168,22 @@ test("study notes written as \"PMID 11111111\" still count", async () => {
   assert.equal(d.status, "ai_draft");
   assert.equal(d.rating, "strong");
 });
+
+test("a Gemini call that times out or hits a Google server error is tried once more", async () => {
+  resetPacing();
+  for (const fail of [Object.assign(new Error("This operation was aborted"), { name: "AbortError" }), Object.assign(new Error('{"error":{"code":503,"status":"UNAVAILABLE"}}'), { status: 503 })]) {
+    let calls = 0;
+    const c = clock();
+    const out = await paced(async () => { if (++calls === 1) throw fail; return OK; }, c)(req);
+    assert.equal(out, OK);
+    assert.equal(calls, 2);
+    assert.ok(c.waits.includes(5000));
+    resetPacing();
+    calls = 0;
+    await assert.rejects(paced(async () => { calls++; throw fail; }, clock())(req));
+    assert.equal(calls, 2, "only one extra try");
+    resetPacing();
+  }
+  const daily = tooMany(`,"quotaId":"GenerateRequestsPerDayPerProjectPerModel-FreeTier"`);
+  assert.match(friendlyGeminiError(daily), /midnight Pacific time \(2 AM Central\)/);
+});

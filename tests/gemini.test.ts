@@ -52,7 +52,7 @@ test("a failed Gemini call becomes a short plain sentence, not Google's raw JSON
   assert.ok(!text.includes("{"));
   assert.match(friendlyGeminiError(Object.assign(new Error("x"), { status: 429 })), /limit/);
   assert.match(friendlyGeminiError(Object.assign(new Error("API key not valid"), { status: 400 })), /GEMINI_API_KEY/);
-  assert.match(friendlyGeminiError(Object.assign(new Error("t"), { name: "TimeoutError" })), /too long/);
+  assert.match(friendlyGeminiError(Object.assign(new Error("t"), { name: "TimeoutError" })), /more than a minute/);
   assert.equal(friendlyGeminiError(new Error("something odd")), "Gemini didn't answer.");
 });
 

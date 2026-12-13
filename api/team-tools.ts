@@ -19,7 +19,7 @@ import path from "node:path";
 import { PubMedBusy, runEvalCase } from "./_lib/accuracy.js";
 import { pickTopics } from "./_lib/autodraft.js";
 import { knownClaims } from "./_lib/dedupe.js";
-import { friendlyGeminiError, isDailyLimit, isRateLimit, makeGen } from "./_lib/gemini.js";
+import { friendlyGeminiError, isDailyLimit, isGoogleServerError, isRateLimit, isTimeout, makeGen } from "./_lib/gemini.js";
 import { findPopularClaims, pagesForToday, parsePageList } from "./_lib/popular.js";
 import { adminClient, dailyBudgetUsd, isTeamMember, startPost, userFromRequest } from "./_lib/server.js";
 import { EVAL_CASES } from "../src/lib/accuracy-score.js";
@@ -81,8 +81,11 @@ async function accuracy(admin: SupabaseClient, req: VercelRequest, res: VercelRe
     // PubMed busy or down: the Review screen waits a minute and runs this claim again by itself,
     // so a PubMed outage never shows up as "no evidence".
     if (e instanceof PubMedBusy) return res.status(503).json({ error: `${e.message} Try again in a few minutes.`, retry: true, reason: "pubmed" });
+    // Gemini slow or Google's servers busy: also waited out and rerun by the Review screen.
+    if (isTimeout(e) || isGoogleServerError(e)) return res.status(503).json({ error: friendlyGeminiError(e), retry: true, reason: "slow" });
     // A per-minute limit: the Review screen waits a minute and runs this case again by itself.
+    // A daily limit is not retried: the message says when Google resets it.
     const retry = isRateLimit(e) && !isDailyLimit(e);
-    return res.status(retry ? 429 : 502).json({ error: friendlyGeminiError(e), retry });
+    return res.status(retry ? 429 : 502).json({ error: friendlyGeminiError(e), retry, reason: isDailyLimit(e) ? "daily" : "" });
   }
 }

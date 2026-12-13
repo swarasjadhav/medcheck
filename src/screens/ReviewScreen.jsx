@@ -453,6 +453,7 @@ function AccuracyTest() {
         const note =
           waiting === "rate" ? `${head}Google asked MedCheck to slow down, so the test is waiting a minute before it tries this claim again.`
           : waiting === "pubmed" ? `${head}PubMed, the study database, is busy, so the test is waiting a minute before it tries this claim again.`
+          : waiting === "slow" ? `${head}Gemini was slow or busy, so the test is waiting a minute before it tries this claim again.`
           : waiting === "connection" ? `${head}The connection dropped, so the test is waiting a little and trying this claim again.`
           : `${head}${EVAL_CASES[index].claim}`;
         setRun({ rows: [...rows], running: true, note });
@@ -464,12 +465,17 @@ function AccuracyTest() {
       setRun({ rows: result.rows, running: false, note: "Finished." });
       return;
     }
+    // Save even when nothing finished, so Continue shows after any stop.
+    saveProgress(storage(), result.rows, BUILD_ID);
     setSaved(loadProgress(storage(), BUILD_ID));
-    const kept = result.rows.length ? ` The ${result.rows.length} claims already tested are saved in this browser, so you can continue from claim ${result.rows.length + 1}.` : "";
+    const kept = result.rows.length
+      ? ` The ${result.rows.length} claims already tested are saved in this browser. Press Continue to pick up at claim ${result.rows.length + 1}.`
+      : " Press Continue to try claim 1 again.";
+    const daily = result.error?.reason === "daily" ? " Continuing before then will stop again." : "";
     setRun({
       rows: result.rows,
       running: false,
-      note: result.error ? `Stopped at ${result.stoppedAt + 1} of ${total}: ${result.error.message}${kept}` : `Stopped.${kept}`,
+      note: result.error ? `Stopped at ${result.stoppedAt + 1} of ${total}: ${result.error.message}${daily}${kept}` : `Stopped.${kept}`,
     });
   };
   const score = run && !run.running ? scoreEval(run.rows) : null;

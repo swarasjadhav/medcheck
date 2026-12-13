@@ -37,17 +37,30 @@ const pick = (name: string, fallback: string) => {
 export const draftModel = () => pick("GEMINI_MODEL", DEFAULT_DRAFT_MODEL);
 export const checkerModel = () => pick("GEMINI_CHECKER_MODEL", DEFAULT_CHECKER_MODEL);
 
+/** The call ran past its time limit (Gemini slow, or the connection to Google stalled). */
+export function isTimeout(e: unknown): boolean {
+  const err = e as { name?: string; message?: string } | null;
+  return err?.name === "TimeoutError" || err?.name === "AbortError" || /timed? ?out|aborted/i.test(String(err?.message ?? ""));
+}
+
+/** Google's own servers had a problem (5xx). Usually passes in a minute. */
+export function isGoogleServerError(e: unknown): boolean {
+  const err = e as { status?: number; message?: string } | null;
+  const msg = String(err?.message ?? "");
+  const code = Number(err?.status) || Number((msg.match(/"code"\s*:\s*(\d{3})/) ?? [])[1]) || 0;
+  return code >= 500 || /UNAVAILABLE|overloaded|INTERNAL/.test(msg);
+}
+
 /** A short, plain sentence for a failed Gemini call, instead of Google's raw JSON. */
 export function friendlyGeminiError(e: unknown): string {
   const err = e as { status?: number; name?: string; message?: string } | null;
   const msg = String(err?.message ?? "");
   const code = Number(err?.status) || Number((msg.match(/"code"\s*:\s*(\d{3})/) ?? [])[1]) || 0;
-  if (err?.name === "TimeoutError" || err?.name === "AbortError" || /timed? ?out|aborted/i.test(msg))
-    return "Gemini took too long to answer.";
+  if (isTimeout(e)) return "Gemini took more than a minute to answer one step.";
   if (code === 404 || /NOT_FOUND|no longer available/i.test(msg))
     return "The Gemini model MedCheck asked for isn't available to this API key.";
   if ((code === 429 || /RESOURCE_EXHAUSTED/.test(msg)) && /PerDay|per day|daily/i.test(msg))
-    return "This Gemini key has used up Google's free requests for today. Try again tomorrow.";
+    return "This Gemini key has used up Google's free requests for today. Google resets them at midnight Pacific time (2 AM Central).";
   if (code === 429 || /RESOURCE_EXHAUSTED|quota|rate limit/i.test(msg))
     return "Google's per-minute limit for this Gemini key was reached.";
   if (code === 401 || code === 403 || /API key not valid|API_KEY_INVALID|PERMISSION_DENIED/i.test(msg))
@@ -153,6 +166,12 @@ export function paced(inner: GenFn, opts: PaceOptions = {}): GenFn {
       try {
         return await inner(req);
       } catch (e) {
+        // A slow or failed call (timeout, or Google's servers busy) is tried once more after a short pause.
+        if ((isTimeout(e) || isGoogleServerError(e)) && attempt === 0 && waited + 5_000 <= budget) {
+          waited += 5_000;
+          await sleep(5_000);
+          continue;
+        }
         if (!isRateLimit(e) || isDailyLimit(e) || attempt >= 3) throw e;
         const wait = Math.min(retryDelayMs(e) ?? 20_000 * (attempt + 1), 60_000);
         if (waited + wait > budget) throw e;

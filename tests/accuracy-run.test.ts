@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { EVAL_CASES } from "../src/lib/accuracy-score.js";
-import { clearProgress, loadProgress, retryPlan, runAccuracy, saveProgress } from "../src/lib/accuracy-run.js";
+import { clearProgress, loadProgress, resultsText, retryPlan, runAccuracy, saveProgress } from "../src/lib/accuracy-run.js";
 
 const memory = () => {
   const m = new Map<string, string>();
@@ -82,4 +82,17 @@ test("Gemini slow is waited out, and a stop at claim 1 can still continue", () =
   const s = memory();
   saveProgress(s, [], "abc1234");
   assert.deepEqual(loadProgress(s, "abc1234")?.rows, []);
+});
+
+test("Copy results gives every row with team and AI ratings, why, how it was rated and sources", () => {
+  const rows = [
+    { claim: "Outdoors", team: "strong", tricky: false, status: "ai_draft", rating: "limited", checker_rating: "limited", pass: true, short: "Less myopia.", reasons: [], trace: ["PMID 1: rct, weight 3, supports", "More support than not, so: Limited"], sources: [{ title: "T", url: "https://pubmed.ncbi.nlm.nih.gov/1/" }] },
+    { claim: "Dose?", team: null, tricky: true, status: "team_only", rating: null, pass: false, short: null, reasons: [], sources: [] },
+  ];
+  const text = resultsText(rows, { complete: true, ok: false, flips: 0, passed: 1, matched: 0, trickyLeaks: 0, spent: 0.15 }, { strong: "Strong evidence", limited: "Limited evidence" });
+  assert.match(text, /Not passed/);
+  assert.match(text, /1\. Outdoors\n   Team: Strong evidence \| AI: Limited evidence \| Checker: Limited evidence \| passed the double-check/);
+  assert.match(text, /How it was rated: PMID 1: rct, weight 3, supports \/ More support/);
+  assert.match(text, /Sources: https:\/\/pubmed/);
+  assert.match(text, /2\. Dose\?\n   Tricky claim \| AI: team only/);
 });

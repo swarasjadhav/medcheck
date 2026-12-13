@@ -156,6 +156,7 @@ export async function verifyDraft(claim: string, draft: Draft, deps: VerifyDeps 
     const res = await ask("check", CheckSchema, RULES,
       `Sort the claim into one group.\n${SORT_GROUPS}\nThen make your own note for every abstract, and for every website page (by id, like S1) say whether ` +
       `it addresses this exact claim and whether it supports it, contradicts it, finds no effect, is mixed or unclear. ` +
+      `For each abstract, set small_effect to true only if it says the effect was small, modest or only in some groups of people. ` +
       `Then, for each numbered sentence (numbered from 0), say whether the abstracts and pages it cites support it. ` +
       `Every part of a sentence must come from what it cites: anything that only comes from general knowledge is "not_supported". ` +
       `Finally list any problems, or "none".\n` +

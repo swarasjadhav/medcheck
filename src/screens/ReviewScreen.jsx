@@ -7,7 +7,7 @@ import { isNativeApp, SITE_URL } from "../config.js";
 import { EVIDENCE_LEVELS } from "../evidence-levels.js";
 import { hoursCsv } from "../lib/volunteer-form.js";
 import { EVAL_CASES, MIN_MATCH, MIN_PASSED, TEAM_CASES, scoreEval } from "../lib/accuracy-score.js";
-import { clearProgress, loadProgress, runAccuracy, saveProgress } from "../lib/accuracy-run.js";
+import { clearProgress, loadProgress, resultsText, runAccuracy, saveProgress } from "../lib/accuracy-run.js";
 import { COLORS, SANS, SERIF, ScreenTitle, primaryButton, secondaryButton } from "../ui.jsx";
 
 const TABS = [
@@ -429,6 +429,30 @@ const keepAwake = async () => {
   }
 };
 
+// Copies the whole result list as plain text, to paste into a message instead of screenshots.
+function CopyResults({ rows, score }) {
+  const [copied, setCopied] = useState("");
+  const copy = async () => {
+    const labels = Object.fromEntries(Object.entries(EVIDENCE_LEVELS).map(([k, v]) => [k, v.label]));
+    const text = resultsText(rows, score, labels);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied("Copied. Paste it into a message.");
+    } catch {
+      // Clipboard blocked: show the text so it can be selected and copied by hand.
+      setCopied(text);
+    }
+  };
+  return (
+    <>
+      <button style={secondaryButton} onClick={copy}>Copy results</button>
+      {copied && (copied.startsWith("Copied")
+        ? <span role="status" style={{ alignSelf: "center", ...small }}>{copied}</span>
+        : <textarea readOnly value={copied} style={{ width: "100%", minHeight: 160, fontSize: 12 }} onFocus={(e) => e.target.select()} />)}
+    </>
+  );
+}
+
 // The accuracy test, run on the server with its Gemini key: no setup on anyone's computer.
 // It only reads and reports. Turning on the AI afterwards is a line the team pastes into Supabase.
 function AccuracyTest() {
@@ -501,6 +525,7 @@ function AccuracyTest() {
           {run?.running ? "Testing…" : saved ? "Start over" : "Run the accuracy test"}
         </button>
         {run?.running && <button style={secondaryButton} onClick={() => { stop.current = true; }}>Stop</button>}
+        {run?.rows.length > 0 && !run.running && <CopyResults rows={run.rows} score={score} />}
       </div>
       {saved && !run?.running && !saved.sameBuild && (
         <p style={{ ...small, margin: "8px 0 0" }}>

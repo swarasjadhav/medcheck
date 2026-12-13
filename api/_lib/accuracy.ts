@@ -9,6 +9,8 @@ export type EvalCase = { claim: string; team: string | null; tricky: boolean };
 export type EvalRow = EvalCase & {
   status: string; rating: string | null; pass: boolean; checker_rating: string | null;
   short: string | null; sources: { title: string; url: string }[]; reasons: string[]; cost_usd: number;
+  /** How code picked the rating: each study's design and direction, then the rule used. */
+  trace?: string[];
 };
 
 /** PubMed was busy or down for this claim. Not the AI's mistake: the claim is run again, not scored. */
@@ -40,6 +42,7 @@ export async function runEvalCase(c: EvalCase, gen: GenFn): Promise<EvalRow> {
     short: d.short ?? null,
     sources: (d.sources ?? []).map((s) => ({ title: s.title, url: s.url })),
     reasons: check?.reasons ?? d.problems ?? [],
+    trace: d.trace ?? [],
     cost_usd: Math.round((d.cost_usd + (check?.cost_usd ?? 0)) * 1e6) / 1e6,
   };
 }

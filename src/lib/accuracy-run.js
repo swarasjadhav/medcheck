@@ -84,3 +84,27 @@ export function clearProgress(storage) {
     // nothing to clear
   }
 }
+
+/** The whole result as plain text, for the "Copy results" button. score: scoreEval's answer, or null. */
+export function resultsText(rows, score, labels = {}) {
+  const name = (r) => (r ? labels[r] ?? r : "none");
+  const out = [];
+  if (score?.complete) {
+    out.push(`MedCheck accuracy test: ${score.ok ? "Passed" : "Not passed"}`);
+    out.push(`Strong and Contradicts mixed up: ${score.flips}; passed the double-check: ${score.passed}; rating matched the team: ${score.matched} of ${score.passed}; tricky claims through: ${score.trickyLeaks}; estimated cost: $${score.spent.toFixed(2)}`);
+  } else {
+    out.push(`MedCheck accuracy test: ${rows.length} claims tested so far (not finished)`);
+  }
+  rows.forEach((r, i) => {
+    out.push("");
+    out.push(`${i + 1}. ${r.claim}`);
+    const ai = r.rating ? name(r.rating) : String(r.status ?? "").replaceAll("_", " ");
+    const check = r.status === "ai_draft" ? (r.pass ? "passed the double-check" : "failed the double-check") : "";
+    out.push(`   ${r.tricky ? "Tricky claim" : `Team: ${name(r.team)}`} | AI: ${ai}${r.checker_rating ? ` | Checker: ${name(r.checker_rating)}` : ""}${check ? ` | ${check}` : ""}`);
+    if (r.short) out.push(`   Summary: ${r.short}`);
+    if (r.reasons?.length) out.push(`   Why: ${r.reasons.join("; ")}`);
+    if (r.trace?.length) out.push(`   How it was rated: ${r.trace.join(" / ")}`);
+    if (r.sources?.length) out.push(`   Sources: ${r.sources.map((s) => s.url).join(" ")}`);
+  });
+  return out.join("\n");
+}

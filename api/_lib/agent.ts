@@ -69,6 +69,7 @@ export const NoteSchema = z.object({
   sample_size: z.number().int().nullable(),
   direction: z.enum(DIRECTIONS),
   relevant: z.boolean(),
+  small_effect: z.boolean(),
 });
 export const NotesSchema = z.object({ studies: z.array(NoteSchema) });
 export const SiteNoteSchema = z.object({
@@ -240,7 +241,9 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
     let studies: StudyNote[] = [];
     if (records.length) {
       const notes = await ask("notes", NotesSchema, RULES,
-        `For each abstract, note the PMID, study design, whether it studied people, sample size (null if not stated), whether it is relevant to the claim, and whether it supports or contradicts the claim.\n${wrap("claim", claim)}\n${abstracts}`, 12000);
+        `For each abstract, note the PMID, study design, whether it studied people, sample size (null if not stated), whether it is relevant to the claim, and whether it supports or contradicts the claim. ` +
+        `"no_effect" means it found no effect on the claim's outcome. Set small_effect to true only if the abstract says the effect was small, ` +
+        `modest or only in some groups of people (for example only athletes or only one age group).\n${wrap("claim", claim)}\n${abstracts}`, 12000);
       add(notes.usage);
       // Models sometimes write "PMID 123"; keep just the number so the note isn't thrown away.
       studies = notes.data.studies.map((s) => ({ ...s, pmid: s.pmid.replace(/\D/g, "") }))

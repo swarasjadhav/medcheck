@@ -1,24 +1,23 @@
 // "Ask the AI": for a search that matches no claim the team has reviewed.
-// Shown only when AI answers are switched on (see docs/ai-double-check.md). Every answer is
-// labeled "Summarized by AI", checked by a second AI and not by a person, shows its sources (PubMed studies
-// and pages from trusted health websites), and can
-// be reported. Nothing is sent to the AI until the person agrees (Apple guideline 5.1.2(i)).
+// Shown only when AI answers are switched on (see docs/ai-double-check.md). The AI drafts a rating
+// from PubMed studies and trusted health websites, a second AI checks it, and then it waits for a
+// team member. Nothing the AI wrote is shown until a person approves it; then it appears in the
+// claims list labeled "Drafted with AI help, checked by the MedCheck team". Nothing is sent to the AI until the person agrees
+// (Apple guideline 5.1.2(i)).
 import React, { useEffect, useState } from "react";
-import { Bot, ExternalLink } from "lucide-react";
+import { Bot } from "lucide-react";
 import { callApi, getApi } from "./lib/api.js";
 import { supabase } from "./lib/supabase.js";
-import ReportButton from "./ReportSheet.jsx";
 import { relatedClaims } from "./lib/related.js";
-import RewriteTools from "./RewriteTools.jsx";
-import { COLORS, SANS, SERIF, ClaimRow, EvidenceMeter, SectionLabel, Verdict, primaryButton, secondaryButton } from "./ui.jsx";
+import { COLORS, SERIF, ClaimRow, SectionLabel, primaryButton, secondaryButton } from "./ui.jsx";
 
 export const CONSENT_TEXT =
   "To answer, MedCheck sends what you type, or a screenshot you choose, to Google's Gemini, an AI service. " +
   "It doesn't send your name or email, but a screenshot can show names or faces, so crop those out first. " +
   "The AI looks for answers only in PubMed, the U.S. National Library of Medicine's database of studies, and " +
   "trusted health websites such as MedlinePlus, the CDC, the NHS and Mayo Clinic. It only summarizes those " +
-  "sources, and a second AI checks every sentence against them. If it passes, your question (never your name) " +
-  "may be added to MedCheck as a claim labeled \"Summarized by AI\". No person reviews it first. " +
+  "sources, and a second AI checks every sentence against them. Then a person on the MedCheck team reviews it. " +
+  "If they approve it, your question (never your name) is added to MedCheck as a claim labeled \"Drafted with AI help, checked by the MedCheck team\". " +
   "Google may keep what is sent and, on its free service, use it to improve its products, so don't type or " +
   "share anything personal. AI can be wrong, so this isn't medical advice.";
 
@@ -59,7 +58,7 @@ export function ConsentBox({ onAgree, onCancel }) {
 
 export const agreeToAi = () => callApi("ai-consent", { agree: true });
 
-export default function AiAnswer({ query, user, onGoToAccount, topics = [], onOpenTopic, onClaimsAdded }) {
+export default function AiAnswer({ query, user, onGoToAccount, topics = [], onOpenTopic }) {
   const [state, setState] = useState({ step: "idle" });
   const claim = query.trim();
   useEffect(() => setState({ step: "idle" }), [claim]);
@@ -70,7 +69,6 @@ export default function AiAnswer({ query, user, onGoToAccount, topics = [], onOp
     try {
       const out = await callApi("ai-answer", { claim });
       setState({ step: "done", out });
-      if (out.added_claim_id) onClaimsAdded?.();
     } catch (e) {
       if (e.message === "consent_needed") setState({ step: "consent" });
       else setState({ step: "error", error: e.message });
@@ -109,78 +107,15 @@ export default function AiAnswer({ query, user, onGoToAccount, topics = [], onOp
   );
 }
 
-/** A checked AI answer: rating, summary, and every source it used, linked. */
+/** What the AI search sends back. No AI rating is shown here: a draft that passed every check waits
+ *  for a team member to approve it, and only then appears in the claims list. */
 export function AnswerBody({ out, query = "", topics = [], onOpenTopic }) {
   const related = onOpenTopic ? relatedClaims(topics, query, null, 3) : [];
-  if (out.status !== "ai_answer") {
-    return (
-      <div>
-        <p role="status" style={{ margin: 0 }}>{out.message}</p>
-        <Related related={related} onOpenTopic={onOpenTopic} />
-      </div>
-    );
-  }
-  const sources = out.sources || [];
-  const cite = (line) => [
-    ...(line.pmids || []).map((p) => sources.findIndex((s) => s.pmid === p) + 1),
-    ...(line.sites || []).map((id) => sources.findIndex((s) => s.site_id === id) + 1),
-  ].filter((n) => n > 0);
   return (
-    <section aria-label="AI answer" style={{ fontFamily: SANS, color: COLORS.dark }}>
-      <p style={{ display: "inline-flex", alignItems: "center", gap: 6, margin: "0 0 10px", padding: "4px 10px", borderRadius: 999, background: "#F1ECE2", fontSize: 12, fontWeight: 700 }}>
-        <Bot size={13} aria-hidden="true" /> {out.label}
-      </p>
-      {out.rating && <Verdict level={out.rating} />}
-      {out.rating && <EvidenceMeter level={out.rating} />}
-      {out.short && <p style={{ fontFamily: SERIF, fontSize: 16, margin: "10px 0" }}>{out.short}</p>}
-      <ul style={{ paddingLeft: 20, margin: "0 0 10px" }}>
-        {(out.sentences || []).map((s, i) => (
-          <li key={i}>{s.text} <sup aria-label={`Sources ${cite(s).join(", ")}`}>{cite(s).map((n) => `[${n}]`).join("")}</sup></li>
-        ))}
-      </ul>
-      {out.limitations?.length > 0 && (
-        <>
-          <p style={{ fontWeight: 600, margin: "0 0 4px" }}>Limits of this evidence</p>
-          <ul style={{ paddingLeft: 20, margin: "0 0 10px" }}>
-            {out.limitations.map((s, i) => <li key={i}>{s.text}</li>)}
-          </ul>
-        </>
-      )}
-      {out.would_change && <p style={{ margin: "0 0 10px" }}><strong>What would change this:</strong> {out.would_change}</p>}
-      <p style={{ fontWeight: 600, margin: "0 0 6px" }}>Sources the AI used</p>
-      <ol style={{ listStyle: "none", padding: 0, margin: "0 0 6px" }}>
-        {sources.map((s, i) => (
-          <li key={s.url} style={{ marginBottom: 8 }}>
-            <a
-              href={s.url}
-              target="_blank"
-              rel="noreferrer"
-              style={{ display: "flex", gap: 10, alignItems: "flex-start", textDecoration: "none", background: COLORS.white, border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: "10px 12px", minHeight: 44 }}
-            >
-              <span aria-hidden="true" style={{ fontWeight: 700, color: COLORS.teal }}>{i + 1}</span>
-              <span style={{ flex: 1 }}>
-                <span style={{ display: "block", fontWeight: 600, color: COLORS.dark }}>{s.title}</span>
-                <span style={{ display: "block", fontSize: 12, color: COLORS.muted }}>
-                  {[s.pmid ? "PubMed study" : null, s.journal, s.year].filter(Boolean).join(" · ")}
-                </span>
-              </span>
-              <ExternalLink size={14} color={COLORS.muted} aria-hidden="true" />
-              <span className="sr-only">(opens in a new window)</span>
-            </a>
-          </li>
-        ))}
-      </ol>
-      <p style={{ fontSize: 12, color: COLORS.muted, margin: "0 0 10px" }}>{out.credit}. This isn't medical advice.</p>
-      {out.added_claim_id && (
-        <div role="status" style={{ margin: "0 0 10px", padding: "10px 12px", borderRadius: 10, background: "#E6F3EF" }}>
-          <p style={{ margin: "0 0 8px", fontWeight: 600 }}>This answer passed every check and was added to MedCheck's claims, labeled "Summarized by AI".</p>
-          {onOpenTopic && <button style={secondaryButton} onClick={() => onOpenTopic({ id: out.added_claim_id })}>Open the new claim</button>}
-        </div>
-      )}
-      {out.id && <RewriteTools target={{ answer: out.id }} />}
-      {out.id && <ReportButton aiDraftId={out.id} />}
+    <div>
+      <p role="status" style={{ margin: 0 }}>{out.message}</p>
       <Related related={related} onOpenTopic={onOpenTopic} />
-    </section>
+    </div>
   );
 }
 

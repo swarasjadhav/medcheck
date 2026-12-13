@@ -2,27 +2,30 @@
 // design, so it lives here, separate from the database and the AI, where tests can drive it.
 //
 // Order: switch -> sign-in -> blocked -> consent -> safety gate -> cache -> daily limits ->
-// drafter -> second-AI checker -> save (published as a claim only if the database allows it).
-// Only an answer that passed every code check AND the checker is shown, labeled "Summarized by AI".
+// drafter -> second-AI checker -> save as a draft for the team.
+// No AI rating is shown to the person who asked. A draft that passed every check waits in the team's
+// review queue and appears in the claims list, labeled "Drafted with AI help, checked by the MedCheck
+// team", only after a team member approves it. Everything else goes to the team's Requests list.
 // Diagnosis, treatment choice, medicine, and own-symptom or test-result questions go to Requests, where the weekly job may pick general ones up.
 import type { Draft } from "./agent.js";
-import { MEDLINEPLUS_CREDIT } from "./medlineplus.js";
-import { NLM_CREDIT } from "./pubmed.js";
 import { gate, normalizeClaim } from "./safety.js";
-import { noDashes } from "./text.js";
 import type { CheckResult } from "./verify.js";
 
-// The team's wording: the AI only summarizes the sources it shows; it doesn't make anything up.
+// The label for a claim the AI published with no person. Kept for claims published that way before
+// Dec 13; code no longer publishes any.
 export const AI_ANSWER_LABEL = "Summarized by AI";
 // 2: the AI also searches trusted health websites, so everyone is asked again.
 // 3: the AI is now Google's Gemini, and screenshots can be sent too, so everyone is asked again.
-export const CONSENT_VERSION = 3;
+// 4: a team member now reviews every AI draft before it's shown, so the consent text changed.
+export const CONSENT_VERSION = 4;
 // Never pay twice for the same question: a checked answer is reused for 180 days, and a question
 // the AI couldn't answer isn't retried for 30 days (the team has it on their list by then).
 export const CACHE_DAYS = 180;
 export const RETRY_FAILED_AFTER_DAYS = 30;
 export const TO_TEAM =
   "The AI couldn't give a checked answer for this one, so we've sent it to the MedCheck team to research.";
+export const IN_REVIEW =
+  "The AI found studies on this and drafted a rating. A MedCheck team member checks every AI draft before it's shown, so it will appear in the claims list once they approve it.";
 
 export type AnswerDeps = {
   enabled: () => Promise<boolean>;
@@ -37,9 +40,8 @@ export type AnswerDeps = {
   addSpend: (usd: number) => Promise<void>;
   /** Keeps a private record (ai_drafts). Returns its id, used for reports. */
   record: (claim: string, normalized: string, stored: StoredAnswer, cost: number) => Promise<string | null>;
-  /** Saves the answer as a draft claim; the database publishes it only if every rule holds.
-   *  Returns the new claim's id when it was published to the claims list. */
-  saveDraft: (claim: string, d: Draft, check: CheckResult) => Promise<string | null | void>;
+  /** Saves the answer as a draft claim in the team's review queue. Never publishes it. */
+  saveDraft: (claim: string, d: Draft, check: CheckResult) => Promise<unknown>;
   sendToTeam: (claim: string) => Promise<void>;
 };
 
@@ -61,7 +63,7 @@ export async function runAnswer(rawClaim: unknown, deps: AnswerDeps): Promise<An
 
   const normalized = normalizeClaim(g.text);
   const hit = await deps.cached(normalized);
-  if (hit && isShowable(hit.result)) return { http: 200, body: publicView(hit.id, hit.result) };
+  if (hit && isFinishedDraft(hit.result)) return { http: 200, body: { status: "in_review", message: IN_REVIEW } };
   if (hit && Date.now() - Date.parse(hit.created_at) < RETRY_FAILED_AFTER_DAYS * 86_400_000) {
     return { http: 200, body: { status: "sent_to_team", message: TO_TEAM } };
   }
@@ -80,28 +82,16 @@ export async function runAnswer(rawClaim: unknown, deps: AnswerDeps): Promise<An
   const stored: StoredAnswer = { ...d, check: { pass: check.pass, reasons: check.reasons } };
   const id = await deps.record(g.text, normalized, stored, cost);
 
-  const shown = d.status === "ai_draft" && check.pass && d.category === "general_health_claim";
-  const addedClaimId = d.status === "ai_draft" ? await deps.saveDraft(g.text, d, check) : null;
-  if (!shown) {
+  const finished = isFinishedDraft(stored);
+  if (d.status === "ai_draft") await deps.saveDraft(g.text, d, check);
+  if (!finished) {
     await deps.sendToTeam(g.text);
     return { http: 200, body: { status: "sent_to_team", message: TO_TEAM } };
   }
-  return { http: 200, body: { ...publicView(id, stored), ...(addedClaimId ? { added_claim_id: addedClaimId } : {}) } };
+  return { http: 200, body: { status: "in_review", message: IN_REVIEW, id } };
 }
 
-/** What the app gets: our own summary with study links. Never the abstracts. */
-export function publicView(id: string | null, d: StoredAnswer) {
-  return {
-    id, status: "ai_answer", label: AI_ANSWER_LABEL,
-    credit: [NLM_CREDIT, ...((d.sources ?? []).some((s) => s.url?.startsWith("https://medlineplus.gov/")) ? [MEDLINEPLUS_CREDIT] : [])].join(". "),
-    rating: d.rating, short: noDashes(d.short),
-    sentences: d.sentences?.map((l) => ({ ...l, text: noDashes(l.text) })),
-    limitations: d.limitations?.map((l) => ({ ...l, text: noDashes(l.text) })),
-    would_change: d.would_change, sources: d.sources,
-  };
-}
-
-/** Cached answers are reused only if they were shown the first time. */
-export function isShowable(d: StoredAnswer | null | undefined): boolean {
+/** A finished draft that passed every check: it waits for the team, so it isn't drafted again. */
+export function isFinishedDraft(d: StoredAnswer | null | undefined): boolean {
   return Boolean(d && d.status === "ai_draft" && d.check?.pass && d.category === "general_health_claim");
 }

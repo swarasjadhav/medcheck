@@ -1,9 +1,8 @@
 // POST /api/team-draft  { claim: string, claim_id?: string, auto_publish?: boolean }
 // Team only. Runs the AI evidence agent on a claim and saves the result as a draft for review.
 // A second AI (the checker) double-checks it. The draft waits in the review screen and is
-// published by a team member's Approve tap, or, only if the team switched it on, automatically
-// after passing the checker (general health claims only, labeled as not checked by a person).
-// auto_publish: true marks a run from the "Add claims" button in the job's log.
+// published only by a team member's Approve tap. Nothing is ever published automatically.
+// auto_publish: true only marks a run from the "Add claims" button in the job's log (older name).
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { draftClaim, readers } from "./_lib/agent.js";
 import { makeGen } from "./_lib/gemini.js";

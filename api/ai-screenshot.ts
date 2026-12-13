@@ -1,8 +1,8 @@
 // POST /api/ai-screenshot  { image: "<base64>", mimeType: "image/jpeg" }
 // The screenshot checker: Gemini reads the health claims in a picture of a social media post and
 // sends back up to three, as plain sentences. Nothing is judged here. The person picks a claim,
-// and the app checks it like any search: reviewed claims first, then the AI answer with every
-// guardrail (trusted sources, second-AI checker, sensitive questions to the team).
+// and the app checks it like any search: reviewed claims first, then an AI draft with every
+// guardrail (trusted sources, second-AI checker), which waits for a team member's approval.
 // The picture isn't saved. Same switches, sign-in, consent and daily limits as AI answers.
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { CONSENT_VERSION } from "./_lib/answer.js";

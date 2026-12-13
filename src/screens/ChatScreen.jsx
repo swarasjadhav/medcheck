@@ -2,13 +2,12 @@
 // same rules as search:
 //   1. A claim already in MedCheck is shown only when it's really the same claim (sameClaims in
 //      lib/search.js), with its verdict. Free, no AI.
-//   2. Otherwise, with AI answers switched on, the AI answer from /api/ai-answer: only PubMed and
-//      trusted health sites, a second AI checks every sentence, each source is linked, and the
-//      reply is labeled "Summarized by AI". Diagnosis, treatment, medicine and personal-symptom
-//      questions get the safe reply and go to the team.
-//   3. A checked answer gets a plain verdict (true, false, unclear) worked out from the rating in
-//      code, and is added to the claims list when the database allows publishing without a person.
-//   4. If the sources don't cover it, the reply says so plainly.
+//   2. Otherwise, with AI answers switched on, /api/ai-answer: the AI drafts a rating from PubMed
+//      and trusted health sites and a second AI checks it. No AI rating is shown in the chat: the
+//      reply says the draft is waiting for the team, and it appears in the claims list only after a
+//      team member approves it. Diagnosis, treatment, medicine and personal-symptom questions get
+//      the safe reply and go to the team.
+//   3. If the sources don't cover it, the reply says so plainly.
 // The chat has no memory between questions on purpose: each question is checked on its own.
 import React, { useEffect, useRef, useState } from "react";
 import { Bot, Send } from "lucide-react";
@@ -43,7 +42,6 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, o
     try {
       const out = await callApi("ai-answer", { claim: question });
       replace(id, { kind: "ai", out });
-      if (out.added_claim_id) onClaimsAdded?.();
     } catch (e) {
       if (e.message === "consent_needed") replace(id, { kind: "consent" });
       else replace(id, { kind: "text", text: e.message });

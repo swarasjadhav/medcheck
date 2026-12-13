@@ -1,8 +1,8 @@
 // The weekly AI drafting job (api/cron-draft.ts). Pure logic here so tests can drive it.
 //
-// Each run drafts a small batch of new claims. A draft that passes the second AI's check is
-// published as "Summarized by AI" (only when the database switch and accuracy test allow it);
-// the rest are held as drafts and not shown. Medicine and dose claims are never published.
+// Each run drafts a small batch of new claims and saves each one, with the second AI's check, to
+// the team's review queue. Nothing is shown until a team member approves it.
+// Medicine and dose claims are never drafted.
 //
 // Where topics come from, in order:
 //   1. Questions people asked that MedCheck had no claim for (claim_requests, oldest first).
@@ -25,7 +25,7 @@ export type AutoDraftDeps = {
   known: () => Promise<Known>;
   /** The app's daily AI budget. False once today's budget is used up. */
   takeQuota: () => Promise<boolean>;
-  /** Drafts, checks and saves one claim (published only if it passes). Returns what it cost and what happened. */
+  /** Drafts, checks and saves one claim for team review. Returns what it cost and what happened. */
   draft: (claim: string) => Promise<{ cost_usd: number; outcome: string }>;
   weeklyBudgetUsd: number;
   batch: number;

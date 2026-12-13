@@ -6,11 +6,10 @@
 //      sentence of the person's summary in what the page says.
 //   3. The claim is researched from scratch like any other (PubMed and the trusted sites, with the
 //      person's page as one of the sources), rated by code, and double-checked by the checker.
-//   4. The person's rating must match the rating the evidence gets.
-// If everything holds, the claim is published as "Summarized by AI" (only when publishing without a
-// person is on); the published summary is written from the sources, and the person's link is one of
-// them. Otherwise the person is told what didn't match and it's held for the team. Diagnosis,
-// treatment, medicine and personal-symptom claims always go to the team.
+//   4. The draft goes to the team's review queue, with the rating the person picked noted for the team.
+// No AI rating is shown to the person: a team member reviews every AI draft, and the claim appears in
+// MedCheck only after they approve it. If the page or summary checks fail, the person is told what
+// didn't match. Diagnosis, treatment, medicine and personal-symptom claims always go to the team.
 import { z } from "zod";
 import { makeAsk, wrap, type Draft } from "./agent.js";
 import { checkerModel, geminiCostUsd, type GenFn } from "./gemini.js";
@@ -21,16 +20,17 @@ import type { CheckResult } from "./verify.js";
 
 export const RATINGS: Rating[] = ["strong", "limited", "unclear", "contradicts"];
 export const RATING_WORDS: Record<Rating, string> = { strong: "True", limited: "Possibly true", unclear: "Unclear", contradicts: "False" };
+export const IN_REVIEW_SUBMISSION =
+  "Thanks. Your summary matched the page, and the AI found more evidence. A MedCheck team member reviews every claim the AI drafts, including the rating you picked, and it will appear in MedCheck once they approve it.";
 export const MIN_SUMMARY = 40;
 export const MAX_SUMMARY = 1200;
 
 export type Submission = { claim: string; summary: string; url: string; rating: Rating };
 
 export type SubmissionResult = {
-  status: "published" | "held" | "team_only" | "not_accepted";
+  status: "in_review" | "held" | "team_only" | "not_accepted";
   problems: string[];
-  claim_id?: string;
-  evidence_rating?: Rating;
+  message?: string;
   cost_usd: number;
 };
 
@@ -73,9 +73,8 @@ export type SubmissionDeps = {
   /** The normal research, with the person's page added as a source. */
   draft: (claim: string, extra: SitePage) => Promise<Draft>;
   verify: (claim: string, d: Draft) => Promise<CheckResult>;
-  /** Saves the draft for the team. With publish, asks the database to publish it; returns the
-   *  claim id if it did. */
-  save: (claim: string, d: Draft, check: CheckResult, publish: boolean) => Promise<string | null>;
+  /** Saves the draft in the team's review queue, with a note of the rating the person picked. */
+  save: (claim: string, d: Draft, check: CheckResult, note: string) => Promise<unknown>;
 };
 
 export async function checkSubmission(sub: Submission, deps: SubmissionDeps): Promise<SubmissionResult> {
@@ -111,11 +110,7 @@ export async function checkSubmission(sub: Submission, deps: SubmissionDeps): Pr
   const check = await deps.verify(sub.claim, d);
   cost += check.cost_usd;
 
-  // 4. The person's rating must match what the evidence says.
-  if (d.rating !== sub.rating) problems.push(`The evidence rates this claim "${RATING_WORDS[d.rating]}", not "${RATING_WORDS[sub.rating]}".`);
-  if (!check.pass) problems.push("Our second AI check didn't confirm every sentence against the sources, so a person needs to look first.");
-  const claimId = await deps.save(sub.claim, d, check, problems.length === 0);
-  if (problems.length) return held(problems, { evidence_rating: d.rating });
-  if (!claimId) return held(["It passed every check and is waiting for our team to publish it."], { evidence_rating: d.rating });
-  return { status: "published", problems: [], claim_id: claimId, evidence_rating: d.rating, cost_usd: Math.round(cost * 1e6) / 1e6 };
+  // 4. The team reviews it. The person's rating is noted for them; the AI's rating isn't shown here.
+  await deps.save(sub.claim, d, check, `a person's submission; they rated it "${RATING_WORDS[sub.rating]}"`);
+  return { status: "in_review", problems: [], message: IN_REVIEW_SUBMISSION, cost_usd: Math.round(cost * 1e6) / 1e6 };
 }

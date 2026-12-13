@@ -2,9 +2,8 @@
 // default) finds PubMed studies and trusted health website pages and summarizes them, then the
 // checker (Gemini 3.5 Flash-Lite by default) double-checks it against those sources.
 //
-// A draft that passes is published as "Summarized by AI" only if publishing without a person is
-// switched on (review_settings.ai_auto_publish AND accuracy_test_passed_on). OFF by default.
-// Everything else is held as a draft, with the checker's reasons, and not shown.
+// Every draft is saved to the team's review queue, with the checker's reasons, and nothing is shown
+// until a team member approves it.
 //
 //   npx tsx scripts/draft-claims.ts data/claim-ideas.txt            (first 25 lines)
 //   npx tsx scripts/draft-claims.ts data/claim-ideas.txt --from 25 --max 25
@@ -37,7 +36,7 @@ async function main() {
   const batch = lines.slice(from, from + max);
   const admin = db();
   const client = gemini();
-  let spent = 0, saved = 0, published = 0;
+  let spent = 0, saved = 0;
   const known = await knownClaims(admin);
 
   for (const raw of batch) {
@@ -55,17 +54,15 @@ async function main() {
       }
       const check = await verifyDraft(g.text, draft, { gen: client });
       spent += check.cost_usd;
-      const s = await saveAgentDraft(admin, g.text, draft, check);
+      await saveAgentDraft(admin, g.text, draft, check);
       saved++;
-      if (s.published === "yes_without_person") published++;
       console.log(`${check.pass ? "PASSED CHECK" : "FAILED CHECK"} (${draft.rating}) ${g.text}` +
-        (check.pass ? "" : `\n    ${check.reasons.join("\n    ")}`) +
-        (s.published === "yes_without_person" ? "\n    Published, labeled as not checked by a person." : ""));
+        (check.pass ? "" : `\n    ${check.reasons.join("\n    ")}`));
     } catch (e) {
       console.log(`ERROR: ${g.text}: ${e instanceof Error ? e.message : e}`);
     }
   }
-  console.log(`\n${saved} drafts saved for review, ${published} published. Estimated AI cost this run: $${spent.toFixed(2)}.`);
+  console.log(`\n${saved} drafts saved for the team to review. Estimated AI cost this run: $${spent.toFixed(2)}.`);
   console.log(`Next batch: --from ${from + batch.length}`);
 }
 main().catch((e) => { console.error(e.message ?? e); process.exit(1); });

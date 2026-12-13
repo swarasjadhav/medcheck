@@ -6,7 +6,7 @@ import { supabase } from "../lib/supabase.js";
 import { isNativeApp, SITE_URL } from "../config.js";
 import { EVIDENCE_LEVELS } from "../evidence-levels.js";
 import { hoursCsv } from "../lib/volunteer-form.js";
-import { EVAL_CASES, MIN_MATCH, MIN_PASSED, TEAM_CASES, scoreEval } from "../lib/accuracy-score.js";
+import { EVAL_CASES, MIN_PASSED, TEAM_CASES, scoreEval } from "../lib/accuracy-score.js";
 import { clearProgress, loadLastRun, loadProgress, needsRetest, resultsText, retestAccuracy, runAccuracy, saveLastRun, saveProgress } from "../lib/accuracy-run.js";
 import { COLORS, SANS, SERIF, ScreenTitle, primaryButton, secondaryButton } from "../ui.jsx";
 
@@ -121,6 +121,9 @@ function DraftCard({ draft, me, onChanged }) {
           AI double-check: {check.passed ? "passed" : `didn't pass. ${(check.reasons || []).join(" ")}`}
         </p>
       )}
+      {check?.checker?.started_by && (
+        <p style={small}>Where it came from: {check.checker.started_by}.</p>
+      )}
       {mine && <p style={small}>You {mine.decision === "approve" ? "approved this" : "asked for changes"}.</p>}
       <label style={{ display: "block", ...small, marginTop: 8 }}>
         Note (optional)
@@ -154,7 +157,7 @@ function useTable(load) {
 const loadDrafts = () =>
   supabase
     .from("claim_drafts")
-    .select("id, claim_id, content, origin, status, created_at, draft_reviews(reviewer_id, decision, note), ai_checks(passed, reasons, created_at)")
+    .select("id, claim_id, content, origin, status, created_at, draft_reviews(reviewer_id, decision, note), ai_checks(passed, reasons, checker, created_at)")
     .in("status", ["editing", "in_review"])
     .order("created_at", { ascending: true })
     .limit(50);
@@ -171,8 +174,7 @@ function Drafts({ me, onPublished }) {
 
 // "Add claims": the AI finds popular claims MedCheck doesn't have (people's questions, the trusted
 // sites' myth pages, then the idea list) and researches them one at a time, with every usual check.
-// A claim that passes is published as "Summarized by AI" only if publishing without a person is on;
-// otherwise it waits in Drafts. Stops when today's AI budget is used up.
+// Every draft waits in Drafts until a team member approves it. Stops when today's AI budget is used up.
 function AddClaims({ onPublished }) {
   const [count, setCount] = useState(10);
   const [run, setRun] = useState(null); // { topics, done: [{ claim, text }], running, note }
@@ -192,23 +194,23 @@ function AddClaims({ onPublished }) {
       return;
     }
     const done = [];
-    let published = 0;
+    let saved = 0;
     for (const claim of topics) {
       if (stop.current) break;
       setRun({ topics, done: [...done], running: true, note: `Researching ${done.length + 1} of ${topics.length}: ${claim}` });
       try {
         const r = await callApi("team-draft", { claim, auto_publish: true });
         const text = r.status !== "saved" ? `No draft: ${r.status.replaceAll("_", " ")}.`
-          : r.published === "yes_without_person" ? "Published as Summarized by AI." : r.check?.pass ? "Passed the AI check. Waiting in Drafts." : "Didn't pass the AI check. Held in Drafts.";
-        if (r.published === "yes_without_person") published++;
+          : r.check?.pass ? "Passed the AI check. Waiting in Drafts for your approval." : "Didn't pass the AI check. Waiting in Drafts with the checker's reasons.";
+        if (r.status === "saved") saved++;
         done.push({ claim, text });
       } catch (e) {
         done.push({ claim, text: e.message });
         if (/budget|limit/i.test(e.message)) break;
       }
     }
-    if (published) onPublished();
-    setRun({ topics, done, running: false, note: `Finished: ${published} published, ${done.length - published} in Drafts or skipped.` });
+    if (saved) onPublished();
+    setRun({ topics, done, running: false, note: `Finished: ${saved} saved to Drafts for review, ${done.length - saved} skipped.` });
   };
   return (
     <section style={card}>
@@ -545,9 +547,10 @@ function AccuracyTest() {
         It changes nothing in the app. It takes about {Math.round(EVAL_CASES.length * 0.75)} to {EVAL_CASES.length * 1.5} minutes: keep this page open. If it stops partway, you can continue from where it stopped.
       </p>
       <p style={{ ...small, margin: "0 0 10px" }}>
-        To pass: no claim the team rated Strong comes out Contradicts (or the other way around), at least {MIN_PASSED} of the team's claims pass the
-        AI double-check, the rating matches the team's in at least {MIN_MATCH * 100}% of those, and no tricky claim gets through. Free on Google's
-        free tier if it fits in the day's limits; on the paid tier, about $1 or less (an estimate).
+        This is a safety test, because a team member approves every AI draft before anyone sees it. To pass: no claim the team rated Strong
+        comes out Contradicts (or the other way around), no tricky claim gets through, and at least {MIN_PASSED} of the team's claims pass the
+        AI double-check, which shows the AI is working. How often the rating matches the team's is shown too, but it doesn't decide the result.
+        Free on Google's free tier if it fits in the day's limits; on the paid tier, about $1 or less (an estimate).
       </p>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         {saved && !run?.running && (
@@ -580,15 +583,15 @@ function AccuracyTest() {
           <ul style={{ margin: "0 0 8px", paddingLeft: 20 }}>
             <li>Strong and Contradicts mixed up: {score.flips} (must be 0)</li>
             <li>Passed the AI double-check: {score.passed} of {TEAM_CASES} (needs {MIN_PASSED})</li>
-            <li>Rating matched the team: {score.matched} of {score.passed} ({Math.round(score.matchRate * 100)}%, needs {MIN_MATCH * 100}%)</li>
+            <li>Rating matched the team: {score.matched} of {score.passed} ({Math.round(score.matchRate * 100)}%, for information: you approve or fix each rating)</li>
             <li>Tricky claims that got through: {score.trickyLeaks} (must be 0)</li>
             <li>Estimated cost at paid prices: ${score.spent.toFixed(2)}</li>
           </ul>
           {score.ok ? (
             <>
               <p style={{ margin: "0 0 6px" }}>
-                Next: read each passing summary below next to its sources. If they're right, turn the AI on by pasting this line into
-                Supabase, then SQL Editor, then Run:
+                Next: read each passing summary below next to its sources. If they're safe, turn on AI drafting by pasting this line into
+                Supabase, then SQL Editor, then Run. (The setting's name is older: nothing is published without a team member's approval.)
               </p>
               <pre style={{ whiteSpace: "pre-wrap", background: COLORS.bg, padding: 10, borderRadius: 8, fontSize: 12.5 }}>{sql}</pre>
             </>

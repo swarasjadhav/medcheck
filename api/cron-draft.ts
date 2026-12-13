@@ -1,8 +1,8 @@
 // GET /api/cron-draft: the weekly AI drafting job. Vercel Cron calls it (schedule in vercel.json).
-// Off unless AI_CRON_ENABLED=true AND the database switch for publishing without a person is on
-// with a passed accuracy test recorded (the same switch as AI answers). Needs CRON_SECRET, which
-// Vercel sends with every cron call, so nobody else can start it. A draft that passes every check
-// is published as "Summarized by AI" (the database re-checks the rules); the rest are held.
+// Off unless AI_CRON_ENABLED=true AND the database AI switch is on with a passed safety test
+// recorded (the same switch as AI answers). Needs CRON_SECRET, which Vercel sends with every cron
+// call, so nobody else can start it. Every draft goes to the team's review queue; none is published
+// until a team member approves it.
 // What it picks and its limits: api/_lib/autodraft.ts.
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { readFile } from "node:fs/promises";
@@ -27,9 +27,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!settings.enabled) return res.status(200).json({ ran: false, reason: "AI_CRON_ENABLED isn't true." });
   const admin = adminClient();
   if (!admin || !process.env.GEMINI_API_KEY) return res.status(500).json({ error: "The AI isn't set up yet." });
-  // No accuracy test recorded, or publishing without a person switched off: don't spend anything.
+  // No safety test recorded, or the AI switch off: don't spend anything.
   const { data: on } = await admin.rpc("ai_answers_enabled");
-  if (on !== true) return res.status(200).json({ ran: false, reason: "Turn on publishing without a person (after the accuracy test passes) first." });
+  if (on !== true) return res.status(200).json({ ran: false, reason: "Turn on the AI switch (after the safety test passes) first." });
   const gen = makeGen();
   const started = Date.now();
 
@@ -72,8 +72,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const check = await verifyDraft(claim, d, { gen });
       cost += check.cost_usd;
       await admin.rpc("add_ai_spend", { p_cost_usd: cost });
-      const saved = await saveAgentDraft(admin, claim, d, check, { autoPublish: true, startedBy: STARTED_BY });
-      return { cost_usd: cost, outcome: saved.published === "yes_without_person" ? "published as Summarized by AI" : check.pass ? "held: passed the AI check, not published" : "held: failed the AI check" };
+      await saveAgentDraft(admin, claim, d, check, { startedBy: STARTED_BY });
+      return { cost_usd: cost, outcome: check.pass ? "waiting for the team: passed the AI check" : "waiting for the team: failed the AI check" };
     },
   });
   return res.status(200).json(out);

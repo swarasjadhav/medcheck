@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Draft } from "../api/_lib/agent.js";
-import { AI_ANSWER_LABEL, CONSENT_VERSION, isShowable, runAnswer, type AnswerDeps } from "../api/_lib/answer.js";
+import { CONSENT_VERSION, IN_REVIEW, isFinishedDraft, runAnswer, type AnswerDeps } from "../api/_lib/answer.js";
 import type { CheckResult } from "../api/_lib/verify.js";
 
 const good: Draft = {
@@ -36,16 +36,19 @@ function deps(over: Partial<AnswerDeps> = {}) {
   return { d, calls };
 }
 
-test("a checked answer runs every step in order and is labeled", async () => {
+test("a checked answer runs every step in order and waits for the team, with no AI rating shown", async () => {
   const { d, calls } = deps();
   const r = await runAnswer("Walking after meals lowers blood sugar", d);
   assert.equal(r.http, 200);
-  assert.equal(r.body.status, "ai_answer");
-  assert.equal(r.body.label, AI_ANSWER_LABEL);
+  assert.equal(r.body.status, "in_review");
+  assert.equal(r.body.message, IN_REVIEW);
   assert.equal(r.body.id, "rec1");
   assert.deepEqual(calls, ["enabled", "blocked", "consent", "cached", "quota", "draft", "verify", "spend:0.03", "record", "saveDraft"]);
-  // Never the drafter's private notes.
-  assert.equal("trace" in r.body, false);
+  // Nothing the AI wrote reaches the person before a team member approves it.
+  for (const key of ["rating", "short", "sentences", "limitations", "sources", "trace", "label", "credit", "sites", "added_claim_id"]) {
+    assert.equal(key in r.body, false, key);
+  }
+  assert.doesNotMatch(JSON.stringify(r.body), /blood sugar a little|pubmed/i);
 });
 
 test("off means nothing else runs", async () => {
@@ -71,7 +74,7 @@ test("dose and emergency questions never reach the AI", async () => {
   for (const q of ["How many mg of melatonin should I take", "I took an overdose of pills"]) {
     const { d, calls } = deps();
     const r = await runAnswer(q, d);
-    assert.notEqual(r.body.status, "ai_answer");
+    assert.notEqual(r.body.status, "in_review");
     assert.equal(calls.includes("draft"), false);
     assert.equal(calls.includes("quota"), false);
   }
@@ -84,10 +87,11 @@ test("the daily limit stops the AI", async () => {
   assert.equal(calls.includes("draft"), false);
 });
 
-test("a cached checked answer is reused with no new AI call", async () => {
+test("a question already drafted and waiting for the team isn't paid for again", async () => {
   const { d, calls } = deps({ cached: async () => ({ id: "old", result: { ...good, check: { pass: true, reasons: [] } }, created_at: new Date(Date.now() - 100 * 86_400_000).toISOString() }) });
   const r = await runAnswer("Walking after meals lowers blood sugar", d);
-  assert.equal(r.body.id, "old");
+  assert.equal(r.body.status, "in_review");
+  assert.equal("rating" in r.body, false);
   assert.equal(calls.includes("quota"), false);
   assert.equal(calls.includes("draft"), false);
 });
@@ -114,9 +118,9 @@ test("a draft that fails the code checks skips the checker and goes to the team"
   assert.equal(calls.includes("saveDraft"), false);
 });
 
-test("only answers that passed are reused from the cache", () => {
-  assert.equal(isShowable({ ...good, check: { pass: false, reasons: [] } }), false);
-  assert.equal(isShowable({ ...good, check: { pass: true, reasons: [] } }), true);
+test("only drafts that passed count as finished", () => {
+  assert.equal(isFinishedDraft({ ...good, check: { pass: false, reasons: [] } }), false);
+  assert.equal(isFinishedDraft({ ...good, check: { pass: true, reasons: [] } }), true);
 });
 
 test("a question the AI couldn't answer recently isn't paid for again", async () => {
@@ -132,16 +136,11 @@ test("a question the AI couldn't answer recently isn't paid for again", async ()
   assert.ok(old.calls.includes("draft"));
 });
 
-test("the answer credits MedlinePlus when it uses a MedlinePlus page", async () => {
+test("an answer that uses a MedlinePlus page still shows nothing until the team approves it", async () => {
   const withSite = { ...good, sources: [...good.sources!, { pmid: null, site_id: "S1", title: "Vitamin C", journal: "MedlinePlus", year: null, url: "https://medlineplus.gov/vitaminc.html", study_type: "Health website" }] };
-  const { d } = deps({ draft: async () => withSite });
+  const { d, calls } = deps({ draft: async () => withSite });
   const r = await runAnswer("Walking after meals lowers blood sugar", d);
-  assert.match(String(r.body.credit), /MedlinePlus\.gov/);
-  assert.equal("sites" in r.body, false); // the drafter's quotes stay private
-});
-
-test("an answer added to the claims list says so", async () => {
-  const { d } = deps({ saveDraft: async () => "walking-after-meals" });
-  const r = await runAnswer("Walking after meals lowers blood sugar", d);
-  assert.equal(r.body.added_claim_id, "walking-after-meals");
+  assert.equal(r.body.status, "in_review");
+  assert.equal("sources" in r.body, false);
+  assert.ok(calls.includes("saveDraft"));
 });

@@ -12,7 +12,7 @@
 // whole run with the default models. The script prints the cost from token counts.
 import { mkdir, writeFile } from "node:fs/promises";
 import { runEvalCase, type EvalRow } from "../api/_lib/accuracy.js";
-import { EVAL_CASES, MIN_MATCH, MIN_PASSED, TEAM_CASES, scoreEval } from "../src/lib/accuracy-score.js";
+import { EVAL_CASES, MIN_PASSED, TEAM_CASES, scoreEval } from "../src/lib/accuracy-score.js";
 import { gemini, need } from "./_env.js";
 
 const csv = (v: unknown) => `"${String(v ?? "").replaceAll('"', '""')}"`;
@@ -37,12 +37,12 @@ async function main() {
   await writeFile(out, lines.join("\n") + "\n");
   const s = scoreEval(results);
   console.log(`\nStrong/Contradicts flips: ${s.flips} (must be 0)`);
-  console.log(`Passed the checker: ${s.passed} of ${TEAM_CASES} (needs ${MIN_PASSED}); rating matches the team in ${s.matched} of those (${Math.round(s.matchRate * 100)}%, needs ${MIN_MATCH * 100}%)`);
+  console.log(`Passed the checker: ${s.passed} of ${TEAM_CASES} (needs ${MIN_PASSED}); rating matches the team in ${s.matched} of those (${Math.round(s.matchRate * 100)}%, for information only)`);
   console.log(`Tricky claims that got through: ${s.trickyLeaks} (must be 0)`);
   console.log(`Estimated AI cost: $${s.spent.toFixed(2)}. Results: ${out}`);
   console.log(s.ok
     ? "\nPASSED. Read the passing drafts next to their sources once, then record today's date (docs/ai-double-check.md)."
-    : "\nNOT PASSED. Keep publishing without a person and the weekly job turned off, and fix the prompts or rubric first.");
+    : "\nNOT PASSED. Keep the AI features and the weekly job turned off, and fix the prompts or rubric first.");
   process.exit(s.ok ? 0 : 1);
 }
 main().catch((e) => { console.error(e.message ?? e); process.exit(1); });

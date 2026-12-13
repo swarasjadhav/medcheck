@@ -59,10 +59,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         },
       }),
       verify: (claim, d) => verifyDraft(claim, d, { gen }),
-      save: async (claim, d, check, publish) => {
-        const saved = await saveAgentDraft(admin, claim, d, check, { createdBy: user.id, autoPublish: publish, startedBy: "user submission" });
-        return saved.published === "yes_without_person" ? saved.claimId : null;
-      },
+      save: (claim, d, check, note) => saveAgentDraft(admin, claim, d, check, { createdBy: user.id, startedBy: note }),
     });
     if (out.cost_usd) await admin.rpc("add_ai_spend", { p_cost_usd: out.cost_usd });
     if (out.status === "team_only") await admin.from("claim_requests").insert({ user_id: user.id, claim_text: pre.sub.claim });

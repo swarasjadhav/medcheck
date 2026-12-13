@@ -1,11 +1,11 @@
 // POST /api/ai-answer  { claim: string }
 // The AI answer for a search that matched no published claim. Off unless BOTH are true:
 //   - Vercel setting AI_ANSWERS_ENABLED=true (a fast off switch, no app update needed), and
-//   - the database switch for publishing without a person is on, with an accuracy test recorded
-//     (review_settings.ai_auto_publish and accuracy_test_passed_on; see docs/ai-double-check.md).
-// Every answer is checked by a second AI. One that passes every check, about a general health
-// claim, is published as a claim labeled "Summarized by AI" (the database re-checks every rule in
-// auto_publish_ai_draft). Anything else is held as a draft and not shown. Order: api/_lib/answer.ts.
+//   - the database AI switch is on, with a passed safety test recorded (review_settings.ai_auto_publish,
+//     an older name: code no longer publishes anything with it, and accuracy_test_passed_on;
+//     see docs/ai-double-check.md).
+// Every answer is checked by a second AI and saved as a draft for the team. No AI rating is shown:
+// a draft appears in the claims list only after a team member approves it. Order: api/_lib/answer.ts.
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { draftClaim, readers } from "./_lib/agent.js";
 import { makeGen } from "./_lib/gemini.js";
@@ -61,12 +61,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           .select("id").single();
         return data?.id ?? null;
       },
-      // Published only if the database agrees (switch on, accuracy test recorded, general claim,
-      // checker passed). Otherwise it's held as a draft and not shown.
-      saveDraft: async (claim, d, check) => {
-        const saved = await saveAgentDraft(admin, claim, d, check, { autoPublish: true });
-        return saved.published === "yes_without_person" ? saved.claimId : null;
-      },
+      // Saved for the team to review. Never published by code.
+      saveDraft: (claim, d, check) => saveAgentDraft(admin, claim, d, check, { startedBy: "a person's AI search" }),
       sendToTeam: async (claim) => { await admin.from("claim_requests").insert({ user_id: user!.id, claim_text: claim }); },
     });
     return res.status(out.http).json(out.body);

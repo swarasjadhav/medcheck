@@ -1,12 +1,12 @@
 // "Add a claim you saw online": the person gives the claim, a short summary of what the page says,
 // the link (from a trusted health site) and the rating they think fits. The AI checks the summary
-// against the page, researches the claim on PubMed and the trusted sites, and code compares the
-// ratings. All rules are on the server (api/_lib/submission.ts). It only gets published, labeled
-// "Summarized by AI", when everything matches; otherwise the person sees what didn't.
+// against the page and researches the claim on PubMed and the trusted sites. All rules are on the
+// server (api/_lib/submission.ts). No AI rating is shown here: the draft goes to the team, and the
+// claim appears only after a team member approves it.
 import React, { useState } from "react";
 import { callApi } from "./lib/api.js";
 import { ConsentBox, agreeToAi } from "./AiAnswer.jsx";
-import { COLORS, SANS, SERIF, Verdict, primaryButton, secondaryButton } from "./ui.jsx";
+import { COLORS, SANS, SERIF, primaryButton, secondaryButton } from "./ui.jsx";
 
 const RATINGS = [
   { id: "strong", label: "True" },
@@ -29,7 +29,6 @@ export default function SubmitClaim({ user, onGoToAccount, onOpenTopic, onClaims
     try {
       const out = await callApi("submit-claim", form);
       setState({ step: "done", out });
-      if (out.status === "published") onClaimsAdded?.();
     } catch (e) {
       if (e.message === "consent_needed") setState({ step: "consent" });
       else setState({ step: "error", error: e.message });
@@ -55,7 +54,7 @@ export default function SubmitClaim({ user, onGoToAccount, onOpenTopic, onClaims
       <h2 id="submit-title" style={{ fontFamily: SERIF, fontSize: 18, margin: "0 0 6px" }}>Add a claim you saw online</h2>
       <p style={{ margin: "0 0 12px", fontSize: 14, color: COLORS.muted }}>
         Give us the claim, what a trusted health site says about it, and the link. The AI checks your summary against that page,
-        looks for more evidence on PubMed and trusted sites, and publishes it labeled "Summarized by AI" only if everything matches.
+        looks for more evidence on PubMed and trusted sites, and sends it to our team. It appears in MedCheck once a team member approves it.
       </p>
       {!user ? (
         <>
@@ -105,15 +104,12 @@ export default function SubmitClaim({ user, onGoToAccount, onOpenTopic, onClaims
 }
 
 function Result({ out, onOpenTopic, onAgain, onEdit }) {
-  if (out.status === "published") {
+  if (out.status === "in_review") {
     return (
       <div role="status">
-        <p style={{ fontWeight: 600, margin: "0 0 8px" }}>Everything matched. Your claim is now in MedCheck, labeled "Summarized by AI", with your link as one of its sources.</p>
-        <Verdict level={out.evidence_rating} />
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <button style={primaryButton} onClick={() => onOpenTopic({ id: out.claim_id })}>Open the claim</button>
-          <button style={secondaryButton} onClick={onAgain}>Add another</button>
-        </div>
+        <p style={{ fontWeight: 600, margin: "0 0 8px" }}>Sent to our team</p>
+        <p style={{ margin: "0 0 10px" }}>{out.message}</p>
+        <button style={secondaryButton} onClick={onAgain}>Add another</button>
       </div>
     );
   }
@@ -122,7 +118,6 @@ function Result({ out, onOpenTopic, onAgain, onEdit }) {
     <div role="status">
       <p style={{ fontWeight: 600, margin: "0 0 6px" }}>{title}</p>
       <ul style={{ paddingLeft: 20, margin: "0 0 10px" }}>{(out.problems || []).map((p, i) => <li key={i}>{p}</li>)}</ul>
-      {out.evidence_rating && <Verdict level={out.evidence_rating} />}
       {out.status === "held" && <p style={{ fontSize: 13, color: COLORS.muted, margin: "0 0 10px" }}>We've kept it for our team to look at.</p>}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         {out.status === "not_accepted" && <button style={primaryButton} onClick={onEdit}>Edit</button>}

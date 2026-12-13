@@ -41,25 +41,29 @@ const genSays = (summary: object): GenFn => async () => ({
 });
 const draft = (rating: Draft["rating"]): Draft => ({ status: "ai_draft", category: "general_health_claim", rating, tokens: { input: 0, output: 0 }, cost_usd: 0.005 });
 
-function deps(over: Partial<SubmissionDeps> & { saved?: boolean[] } = {}): SubmissionDeps {
+function deps(over: Partial<SubmissionDeps> & { saved?: string[] } = {}): SubmissionDeps {
   return {
     gen: genSays({ page_is_about_claim: true, sentences: [{ text: "Studies have not found it.", said_on_page: true }] }),
     readPage: async () => page,
     draft: async () => draft("contradicts"),
     verify: async () => ({ pass: true, reasons: [], tokens: { input: 0, output: 0 }, cost_usd: 0.001 }) as never,
-    save: async (_c, _d, _k, publish) => { over.saved?.push(publish); return publish ? "claim-123" : null; },
+    save: async (_c, _d, _k, note) => { over.saved?.push(note); },
     ...over,
   };
 }
 
 const sub = () => { const r = precheck(good); if (!r.ok) throw new Error("bad fixture"); return r.sub; };
 
-test("when everything matches, the claim is published", async () => {
-  const saved: boolean[] = [];
+test("when everything checks out, the claim goes to the team for approval and nothing is published", async () => {
+  const saved: string[] = [];
   const r = await checkSubmission(sub(), deps({ saved }));
-  assert.equal(r.status, "published");
-  assert.equal(r.claim_id, "claim-123");
-  assert.deepEqual(saved, [true]);
+  assert.equal(r.status, "in_review");
+  assert.equal(saved.length, 1);
+  assert.match(saved[0], /submission; they rated it "False"/);
+  // The person never sees the AI's rating before a team member approves it.
+  assert.equal("evidence_rating" in r, false);
+  assert.equal("claim_id" in r, false);
+  assert.match(String(r.message), /team/i);
 });
 
 test("a summary the page doesn't back up is held, and nothing is drafted", async () => {
@@ -73,22 +77,21 @@ test("a summary the page doesn't back up is held, and nothing is drafted", async
   assert.equal(drafted, false);
 });
 
-test("a rating that doesn't fit the evidence is held and not published", async () => {
-  const saved: boolean[] = [];
-  const r = await checkSubmission(sub(), deps({ saved, draft: async () => draft("limited") }));
-  assert.equal(r.status, "held");
-  assert.match(r.problems.join(" "), /Possibly true/);
-  assert.deepEqual(saved, [false]);
-});
-
-test("a failed second check is held", async () => {
-  const saved: boolean[] = [];
-  const r = await checkSubmission(sub(), deps({ saved, verify: async () => ({ pass: false, reasons: ["x"], tokens: { input: 0, output: 0 }, cost_usd: 0 }) as never }));
-  assert.equal(r.status, "held");
-  assert.deepEqual(saved, [false]);
+test("a rating the AI disagrees with, or a failed second check, still goes to the team, with no rating shown", async () => {
+  for (const over of [
+    { draft: async () => draft("limited") },
+    { verify: async () => ({ pass: false, reasons: ["x"], tokens: { input: 0, output: 0 }, cost_usd: 0 }) as never },
+  ]) {
+    const saved: string[] = [];
+    const r = await checkSubmission(sub(), deps({ saved, ...over }));
+    assert.equal(r.status, "in_review");
+    assert.equal(saved.length, 1);
+    assert.equal("evidence_rating" in r, false);
+  }
 });
 
 test("a page that can't be opened is held", async () => {
   const r = await checkSubmission(sub(), deps({ readPage: async () => null }));
   assert.equal(r.status, "held");
 });
+

@@ -8,7 +8,8 @@
 // team", only after a team member approves it. Everything else goes to the team's Requests list.
 // Diagnosis, treatment choice, medicine, and own-symptom or test-result questions go to Requests, for the team.
 import type { Draft } from "./agent.js";
-import { gate, normalizeClaim } from "./safety.js";
+import { adviceKind, gate, normalizeClaim } from "./safety.js";
+import type { QuickLink } from "./quicklinks.js";
 import type { CheckResult } from "./verify.js";
 
 // The label for a claim the AI published with no person. Kept for claims published that way before
@@ -101,4 +102,25 @@ function claimIdOf(v: unknown): { claim_id?: string } {
 /** A finished draft that passed every check: it waits for the team, so it isn't drafted again. */
 export function isFinishedDraft(d: StoredAnswer | null | undefined): boolean {
   return Boolean(d && d.status === "ai_draft" && d.check?.pass && d.category === "general_health_claim");
+}
+
+export type QuickDeps = Pick<AnswerDeps, "enabled" | "userId" | "isBlocked" | "consentVersion"> & {
+  links: (claim: string) => Promise<QuickLink[]>;
+};
+
+/**
+ * The instant first answer (ai-answer with quick: true): links to what MedlinePlus and PubMed have
+ * on the claim, with no AI and no rating, shown while the full draft runs. Same checks first as the
+ * full answer. Dose and emergency claims get the gate's message; questions about a person's own
+ * health get no links (status "advice"), so they go to the team as before. Free: no daily limit.
+ */
+export async function runQuick(rawClaim: unknown, deps: QuickDeps): Promise<AnswerResult> {
+  if (!(await deps.enabled())) return err(503, "AI answers are turned off right now.");
+  if (!deps.userId) return err(401, "Please sign in to ask the AI.");
+  if (await deps.isBlocked()) return err(403, "AI answers aren't available on this account.");
+  if ((await deps.consentVersion()) < CONSENT_VERSION) return err(403, "consent_needed");
+  const g = gate(rawClaim);
+  if (!g.ok) return { http: 200, body: { status: g.kind, message: g.message } };
+  if (adviceKind(g.text)) return { http: 200, body: { status: "advice", links: [] } };
+  return { http: 200, body: { status: "links", links: await deps.links(g.text).catch(() => []) } };
 }

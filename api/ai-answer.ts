@@ -1,4 +1,6 @@
-// POST /api/ai-answer  { claim: string }
+// POST /api/ai-answer  { claim: string, quick?: true }
+// quick: true is the instant first answer: links to what MedlinePlus and PubMed have on the claim,
+// no AI and no rating, shown in a few seconds while the full draft below runs (api/_lib/quicklinks.ts).
 // The AI answer for a search that matched no published claim. Off unless BOTH are true:
 //   - Vercel setting AI_ANSWERS_ENABLED=true (a fast off switch, no app update needed), and
 //   - the database AI switch is on, with a passed safety test recorded (review_settings.ai_auto_publish,
@@ -10,7 +12,8 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { draftClaim, readers } from "./_lib/agent.js";
 import { makeGen } from "./_lib/gemini.js";
 import { makeFindSites } from "./_lib/sites.js";
-import { CACHE_DAYS, runAnswer, type StoredAnswer } from "./_lib/answer.js";
+import { CACHE_DAYS, runAnswer, runQuick, type StoredAnswer } from "./_lib/answer.js";
+import { findQuickLinks } from "./_lib/quicklinks.js";
 import { saveAgentDraft } from "./_lib/drafts.js";
 import { adminClient, dailyBudgetUsd, startPost, userFromRequest } from "./_lib/server.js";
 import { verifyDraft } from "./_lib/verify.js";
@@ -26,21 +29,33 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const gen = makeGen();
   const limit = Math.max(0, Number(process.env.AI_DAILY_LIMIT_PER_USER ?? "3")) || 3;
 
+  const checks = {
+    userId: user?.id ?? null,
+    enabled: async () => {
+      const { data } = await admin.rpc("ai_answers_enabled");
+      return data === true;
+    },
+    isBlocked: async () => {
+      const { data } = await admin.from("ai_blocked").select("user_id").eq("user_id", user!.id).maybeSingle();
+      return Boolean(data);
+    },
+    consentVersion: async () => {
+      const { data } = await admin.from("ai_consent").select("version").eq("user_id", user!.id).maybeSingle();
+      return data?.version ?? 0;
+    },
+  };
+  if (req.body?.quick === true) {
+    try {
+      const out = await runQuick(req.body?.claim, { ...checks, links: (claim) => findQuickLinks(claim) });
+      return res.status(out.http).json(out.body);
+    } catch {
+      return res.status(200).json({ status: "links", links: [] });
+    }
+  }
+
   try {
     const out = await runAnswer(req.body?.claim, {
-      userId: user?.id ?? null,
-      enabled: async () => {
-        const { data } = await admin.rpc("ai_answers_enabled");
-        return data === true;
-      },
-      isBlocked: async () => {
-        const { data } = await admin.from("ai_blocked").select("user_id").eq("user_id", user!.id).maybeSingle();
-        return Boolean(data);
-      },
-      consentVersion: async () => {
-        const { data } = await admin.from("ai_consent").select("version").eq("user_id", user!.id).maybeSingle();
-        return data?.version ?? 0;
-      },
+      ...checks,
       cached: async (normalized) => {
         const since = new Date(Date.now() - CACHE_DAYS * 86_400_000).toISOString();
         const { data } = await admin.from("ai_drafts").select("id, result, created_at")

@@ -58,7 +58,7 @@ export function parseMedlinePlus(xml: string): Topic[] {
   return out;
 }
 
-async function query(term: string, retmax: number): Promise<Topic[]> {
+export async function searchMedlinePlus(term: string, retmax: number): Promise<Topic[]> {
   const u = new URL(BASE);
   u.searchParams.set("db", "healthTopics");
   u.searchParams.set("term", term);
@@ -75,13 +75,13 @@ export async function findMedlinePlus(topic: string[]): Promise<SitePage[]> {
   const words = topic.map((t) => t.replace(/[^\p{L}\p{N} -]/gu, " ").trim()).filter(Boolean).slice(0, 3);
   if (!words.length) return [];
   const term = words.map((w) => (w.includes(" ") ? `"${w}"` : w)).join(" OR ");
-  const topics = await query(term, 2);
+  const topics = await searchMedlinePlus(term, 2);
   return topics.map((t) => ({ id: "", url: t.url, title: t.title, site: "MedlinePlus", quotes: t.summary }));
 }
 
 /** The checker's fresh read of a MedlinePlus page: the summary as MedlinePlus serves it today. */
 export async function refetchMedlinePlus(url: string, title: string): Promise<string | null> {
-  const topics = await query(`title:"${title.replace(/"/g, "")}"`, 5);
+  const topics = await searchMedlinePlus(`title:"${title.replace(/"/g, "")}"`, 5);
   const t = topics.find((x) => x.url.replace(/\/$/, "") === url.replace(/\/$/, ""));
   return t ? t.summary.join("\n") : null;
 }

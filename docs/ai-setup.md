@@ -74,7 +74,7 @@ With `GEMINI_SITE_SEARCH=on`, Gemini searches Google for pages on CDC, NIH, WHO,
 
 ```bash
 npm install
-npm test          # 209 tests: safety gate, rubric, PubMed, trusted websites, Gemini, drafter, checker, AI answers, screenshots, simpler words, translation, myth quiz, nightly job and idea list, volunteer forms, widget, no em dashes
+npm test          # 215 tests: safety gate, rubric, PubMed, trusted websites, Gemini, drafter, checker, AI answers, screenshots, simpler words, translation, myth quiz, nightly job and idea list, instant links, volunteer forms, widget, no em dashes
 npm run typecheck
 npm run build
 ```
@@ -123,6 +123,8 @@ When a search isn't one of MedCheck's claims, a signed-in person can have the AI
 What happens, in order: sign-in check, blocked-account check, a one-time consent screen that names Google's Gemini (Apple guideline 5.1.2(i)), the dose and emergency filter, a saved-answer check (the same question is never paid for twice: answers are kept 180 days, and a question that failed isn't tried again for 30 days), the per-person and daily-budget limits, the AI summary, the second-AI check. Nothing the AI writes is shown to the person. Every draft goes to the team's Drafts with the checker's reasons, and the person sees that the team is reviewing it. Once a team member approves it, it's published as a claim labeled "Drafted with AI help, checked by the MedCheck team". Questions about a diagnosis, a treatment choice, a medicine, or someone's own symptoms or test results go to Requests instead.
 
 Sources are PubMed studies and pages from the trusted health websites listed in docs/ai-double-check.md.
+
+In the Ask chat, the person first gets an instant answer (`ai-answer` with `quick: true`): links to up to 2 MedlinePlus pages and 3 PubMed studies about the claim, labeled "MedCheck hasn't reviewed this claim yet, so there's no rating". It uses no AI, so it's free and doesn't count toward the daily limits. Each link shows the source's own title only, and a page or study counts only when it names the claim's main words. Both lookups stop after 8 seconds. Dose and emergency questions get the usual safety message instead, and questions about someone's own health get no links and go to the team. The full AI draft then runs in the background, as above, and the "Tell me when it's ready" button follows.
 
 ## Draft every idea (one time)
 

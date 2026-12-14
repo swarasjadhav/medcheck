@@ -23,6 +23,8 @@ import { COLORS, SANS, ClaimRow, ScreenTitle, Verdict, secondaryButton } from ".
 
 const STARTERS = ["Hi!", "Tell me a health fact", "Does cracking your knuckles cause arthritis?", "Is sugar bad for kids' behavior?", "Do energy drinks dehydrate you?"];
 const NOT_COVERED = "The trusted sources didn't give a checked answer for this, so I won't guess.";
+// The instant links only ever point at MedlinePlus and PubMed.
+const SAFE_LINK = /^https:\/\/(medlineplus\.gov|pubmed\.ncbi\.nlm\.nih\.gov)\//;
 const AI_OFF = "This claim isn't in MedCheck yet. Searching trusted health sites with AI isn't turned on in this version of the app yet, so I can't look it up right now.";
 
 let saved = []; // keeps the conversation while switching screens, until the app is closed
@@ -43,13 +45,35 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, o
   const add = (m) => setMessages((list) => [...list, { id: `${Date.now()}-${list.length}`, ...m }]);
   const replace = (id, m) => setMessages((list) => list.map((x) => (x.id === id ? { ...x, ...m } : x)));
 
-  const askAi = async (question, id) => {
+  // First the instant answer: links to what MedlinePlus and PubMed have on the claim, with no AI and
+  // no rating, in a few seconds. Then the full AI draft runs in the background and goes to the team;
+  // the person can keep chatting meanwhile. `ready` is called as soon as they have something to read.
+  const askAi = async (question, id, ready = () => {}) => {
+    let links = null;
+    try {
+      const quick = await callApi("ai-answer", { claim: question, quick: true });
+      if (quick.status === "links") {
+        links = (quick.links || []).filter((l) => SAFE_LINK.test(String(l.url)));
+        replace(id, { kind: "links", links, pending: true });
+        ready();
+      } else if (quick.status !== "advice") {
+        // A dose, emergency or not-a-claim message: nothing more to do.
+        replace(id, { kind: "ai", out: quick });
+        return;
+      }
+    } catch (e) {
+      if (e.message === "consent_needed") {
+        replace(id, { kind: "consent" });
+        return;
+      }
+      // Anything else: go on to the full search.
+    }
     try {
       const out = await callApi("ai-answer", { claim: question });
-      replace(id, { kind: "ai", out });
+      replace(id, links ? { kind: "links", links, pending: false, out } : { kind: "ai", out });
     } catch (e) {
       if (e.message === "consent_needed") replace(id, { kind: "consent" });
-      else replace(id, { kind: "text", text: e.message });
+      else replace(id, links ? { kind: "links", links, pending: false, error: e.message } : { kind: "text", text: e.message });
     }
   };
 
@@ -104,8 +128,10 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, o
     const id = `${Date.now()}-ai`;
     setMessages((list) => [...list, { id, from: "bot", kind: "waiting", question }]);
     setBusy(true);
-    await askAi(question, id);
-    setBusy(false);
+    // Free the box as soon as the links show, so the person can ask something else meanwhile.
+    let freed = false;
+    await askAi(question, id, () => { freed = true; setBusy(false); });
+    if (!freed) setBusy(false);
   };
 
   return (
@@ -221,14 +247,52 @@ function BotReply({ m, topics, onOpenTopic, onGoToAccount, onAgree, onCancel, on
   if (m.kind === "waiting") {
     return (
       <p style={{ margin: 0, display: "flex", alignItems: "center", gap: 8 }}>
-        <Bot size={16} aria-hidden="true" /> Searching PubMed and trusted health sites for articles… this can take a few minutes, so you can leave this screen open.
+        <Bot size={16} aria-hidden="true" /> Looking this up on MedlinePlus and PubMed…
       </p>
     );
   }
+  if (m.kind === "links") return <QuickLinks m={m} topics={topics} onOpenTopic={onOpenTopic} />;
   if (m.kind === "consent") return <ConsentBox onAgree={onAgree} onCancel={onCancel} />;
   if (m.kind === "ai") {
     const out = m.out.status === "sent_to_team" ? { ...m.out, message: `${NOT_COVERED} ${m.out.message}` } : m.out;
     return <AnswerBody out={out} query={m.question} topics={topics} onOpenTopic={onOpenTopic} />;
   }
   return <p style={{ margin: 0 }}>{m.text}</p>;
+}
+
+// The instant answer: no rating and no AI writing, only links to the sources' own pages, clearly
+// labeled as not reviewed. The team's checked rating comes later, once a team member approves it.
+function QuickLinks({ m, topics, onOpenTopic }) {
+  const muted = { fontSize: 13, color: COLORS.muted };
+  return (
+    <div>
+      <p style={{ margin: "0 0 8px" }}>
+        {m.links.length
+          ? "MedCheck hasn't reviewed this claim yet, so there's no rating. Here's what trusted health sources have on it:"
+          : "MedCheck hasn't reviewed this claim yet, and I didn't find a trusted page on it right away."}
+      </p>
+      {m.links.length > 0 && (
+        <>
+          <ul style={{ margin: "0 0 8px", paddingLeft: 18 }}>
+            {m.links.map((l) => (
+              <li key={l.url} style={{ marginBottom: 6 }}>
+                <a href={l.url} target="_blank" rel="noopener noreferrer" style={{ color: COLORS.teal }}>{l.title}</a>
+                <div style={muted}>{l.source === "PubMed" ? `PubMed study${l.detail ? `: ${l.detail}` : ""}` : "MedlinePlus.gov health topic"}</div>
+              </li>
+            ))}
+          </ul>
+          <p style={{ ...muted, margin: "0 0 8px" }}>
+            These are the sources' own pages, not MedCheck's answer, and a study's title isn't a rating. Links from MedlinePlus.gov and PubMed, courtesy of the U.S. National Library of Medicine.
+          </p>
+        </>
+      )}
+      {m.pending && (
+        <p style={{ margin: 0, display: "flex", alignItems: "center", gap: 8, ...muted }}>
+          <Bot size={16} aria-hidden="true" /> I'm also drafting a full check for our team to review and rate. That takes a few minutes, and you can keep chatting.
+        </p>
+      )}
+      {m.out && <AnswerBody out={m.out} query={m.question} topics={topics} onOpenTopic={onOpenTopic} />}
+      {m.error && <p style={{ margin: 0 }}>{m.error}</p>}
+    </div>
+  );
 }

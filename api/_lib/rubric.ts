@@ -27,6 +27,18 @@ export type StudyNote = {
 };
 export type Rating = "strong" | "limited" | "unclear" | "contradicts";
 
+/** What the claim page shows for a source: "Points toward the claim", "Points against the claim"
+ *  or "Mixed or no clear answer". From the notes both readers agreed on; null when the study isn't
+ *  about the claim, so nothing is shown rather than a guess. A narrower group counts as mixed, the
+ *  same way the rating rules count it. Pure. */
+export type Finding = "supports" | "against" | "mixed";
+export function findingFromNote(n: StudyNote | undefined): Finding | null {
+  if (!n || !n.relevant || !n.humans) return null;
+  if (n.direction === "supports") return n.narrower_group ? "mixed" : "supports";
+  if (n.direction === "contradicts" || n.direction === "no_effect") return "against";
+  return "mixed";
+}
+
 const HIGH_QUALITY: Design[] = ["systematic_review_meta_analysis", "guideline"];
 
 export function weight(s: StudyNote): number {

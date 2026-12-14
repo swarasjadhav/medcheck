@@ -1,7 +1,9 @@
 // The evidence page for one claim.
 import React from "react";
-import { ChevronLeft, ChevronRight, ExternalLink, AlertTriangle, Bot, Volume2, Square } from "lucide-react";
+import { ChevronLeft, ChevronRight, AlertTriangle, Bot, Volume2, Square } from "lucide-react";
 import ReportButton from "../ReportSheet.jsx";
+import { CorrectionsNote, DueForReview, SourcesSection } from "../EvidenceBreakdown.jsx";
+import { formatDate } from "../lib/evidence-breakdown.js";
 import RewriteTools from "../RewriteTools.jsx";
 import { useAiAnswersOn } from "../AiAnswer.jsx";
 import { relatedClaims } from "../lib/related.js";
@@ -19,13 +21,6 @@ import {
   ClaimRow,
   secondaryButton,
 } from "../ui.jsx";
-
-function formatDate(isoDate) {
-  const [y, m, d] = String(isoDate).split("-").map(Number);
-  if (!y || !m || !d) return isoDate;
-  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  return `${months[m - 1]} ${d}, ${y}`;
-}
 
 // Who checked this claim, said plainly. AI-written claims are always labeled.
 export function reviewLabel(topic) {
@@ -204,6 +199,8 @@ export default function ClaimScreen({ topic, onBack, saved, onToggleSave, onOpen
           </button>
         </div>
 
+        <CorrectionsNote corrections={topic.corrections} />
+
         {topic.caution && (
           <div
             role="note"
@@ -267,45 +264,13 @@ export default function ClaimScreen({ topic, onBack, saved, onToggleSave, onOpen
           </div>
         )}
 
-        <h2 className="section-heading" style={{ marginBottom: 10 }}>
-          Sources
-        </h2>
-        {topic.sources.map((s, i) => (
-          <a
-            key={i}
-            href={s.url || "#"}
-            target="_blank"
-            rel="noreferrer"
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "flex-start",
-              gap: 10,
-              textDecoration: "none",
-              background: COLORS.white,
-              border: `1px solid ${COLORS.border}`,
-              borderRadius: 12,
-              padding: "13px 15px",
-              marginBottom: 10,
-            }}
-          >
-            <div>
-              <div style={{ fontFamily: SANS, fontSize: 13.5, fontWeight: 600, color: COLORS.dark, marginBottom: 3 }}>
-                {s.title}
-              </div>
-              <div style={{ fontFamily: SANS, fontSize: 12, color: COLORS.muted }}>
-                {[s.type, s.publisher, s.year].filter(Boolean).join(" · ")}
-              </div>
-            </div>
-            <ExternalLink size={15} color={COLORS.muted} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
-            <span className="sr-only">(opens in a new window)</span>
-          </a>
-        ))}
+        <SourcesSection sources={topic.sources} />
 
         <p style={{ fontFamily: SANS, fontSize: 12.5, lineHeight: 1.5, color: COLORS.muted, margin: "14px 0 0" }}>
           {reviewLabel(topic)}
           {topic.reviewedOn ? ` · Last reviewed ${formatDate(topic.reviewedOn)}` : ""}
         </p>
+        <DueForReview reviewedOn={topic.reviewedOn} />
         {topic.sources.some((s) => s.pmid) && (
           <p style={{ fontFamily: SANS, fontSize: 12, color: COLORS.muted, margin: "6px 0 0" }}>
             Study details from PubMed, courtesy of the U.S. National Library of Medicine.

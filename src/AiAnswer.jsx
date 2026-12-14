@@ -101,7 +101,7 @@ export default function AiAnswer({ query, user, onGoToAccount, topics = [], onOp
     <div style={box}>
       <button style={primaryButton} onClick={ask} disabled={state.step === "asking"}>
         <Bot size={15} aria-hidden="true" style={{ marginRight: 6, verticalAlign: "-2px" }} />
-        {state.step === "asking" ? "Searching PubMed and trusted health sites… this can take a minute" : "Search trusted health sites for this claim"}
+        {state.step === "asking" ? "Searching PubMed and trusted health sites… this can take a few minutes" : "Search trusted health sites for this claim"}
       </button>
       {state.step === "error" && <p role="alert" style={{ color: COLORS.rust, margin: "6px 0 0" }}>{state.error}</p>}
     </div>

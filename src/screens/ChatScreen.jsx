@@ -216,7 +216,7 @@ function BotReply({ m, topics, onOpenTopic, onGoToAccount, onAgree, onCancel, on
   if (m.kind === "waiting") {
     return (
       <p style={{ margin: 0, display: "flex", alignItems: "center", gap: 8 }}>
-        <Bot size={16} aria-hidden="true" /> Searching PubMed and trusted health sites for articles… this can take a minute.
+        <Bot size={16} aria-hidden="true" /> Searching PubMed and trusted health sites for articles… this can take a few minutes, so you can leave this screen open.
       </p>
     );
   }

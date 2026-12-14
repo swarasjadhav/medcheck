@@ -119,7 +119,7 @@ export function searchTopics(topics, query) {
 const LOOSE_WORDS = new Set(
   ("prevent reduce increase improve boost remove treat damage directly automatically dramatically permanently " +
     "proven benefit beyond common body need day better health healthy adult every daily keep keeps going while " +
-    "shut night from being").split(" ").map(stem)
+    "shut night from being weather").split(" ").map(stem)
 );
 
 /**

@@ -56,6 +56,10 @@ test("the chat only calls a claim 'already checked' when it's really the same cl
   assert.deepEqual(ids("does vitamin c prevent colds"), ["vitamin-c-colds"]);
   assert.deepEqual(ids("does sugar make kids hyper"), ["sugar-hyperactivity"]);
   assert.deepEqual(ids("Does cracking your knuckles cause arthritis?"), ["knuckle-cracking-arthritis"]);
+  // "the cold" and "cold weather" are the same claim.
+  assert.deepEqual(ids("does cold make you sick"), ["cold-weather-catching-cold"]);
+  assert.deepEqual(ids("Does cold weather make you sick?"), ["cold-weather-catching-cold"]);
+  assert.deepEqual(ids("does weather make you sick"), []);
 });
 
 test("every rating has a plain verdict", async () => {

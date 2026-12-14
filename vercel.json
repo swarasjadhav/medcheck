@@ -77,6 +77,22 @@
     {
       "path": "/api/cron-draft?run=10",
       "schedule": "0 13 * * *"
+    },
+    {
+      "path": "/api/cron-draft?run=11",
+      "schedule": "0 14 * * *"
+    },
+    {
+      "path": "/api/cron-draft?run=12",
+      "schedule": "0 15 * * *"
+    },
+    {
+      "path": "/api/cron-draft?run=13",
+      "schedule": "0 16 * * *"
+    },
+    {
+      "path": "/api/cron-draft?run=14",
+      "schedule": "0 17 * * *"
     }
   ]
 }

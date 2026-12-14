@@ -1,5 +1,6 @@
 // Saving an agent draft for the team. An AI draft is never published by code: it waits in the
-// team's review queue until a team member approves it (publish_draft in the database).
+// team's review queue until a team member approves it (publish_draft in the database). The one
+// exception is the nightly job with AI_CRON_AUTO_PUBLISH on (api/_lib/draftjob.ts).
 // Used by api/team-draft.ts, api/ai-answer.ts, api/submit-claim.ts, api/cron-draft.ts and scripts/draft-claims.ts.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { draftToContent, type Draft } from "./agent.js";
@@ -56,6 +57,6 @@ export async function saveAgentDraft(
     est_cost_usd: opts.costUsd ?? check.cost_usd,
   });
   // The team decided (Dec 13) that a person approves every AI rating before anyone sees it, so this
-  // never calls auto_publish_ai_draft, whatever the database switch says.
+  // never calls auto_publish_ai_draft itself; only the nightly job can, when its own switch is on.
   return { draftId: data.id, claimId, checkPassed };
 }

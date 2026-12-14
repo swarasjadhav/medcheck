@@ -1,7 +1,7 @@
 // GET /api/cron-draft: the nightly AI job. While data/claim-ideas.txt still has ideas MedCheck
 // hasn't drafted, each night drafts AI_CRON_DAILY_IDEAS (default 25) of them, as "idea list" claims
 // against the idea list's own cap. Once the list is empty, each night it finds up to
-// AI_CRON_DAILY_CLAIMS (default 20) NEW health claims people commonly hear and drafts them for the team.
+// AI_CRON_DAILY_CLAIMS (default 25) NEW health claims people commonly hear and drafts them for the team.
 // When Google's free requests for the day run out, the run stops and the next night carries on. Vercel Cron calls it
 // several times each night (schedules in vercel.json), because one run can only do 2 or 3 claims
 // before Vercel's 5-minute limit; each run carries on where the last stopped.
@@ -9,7 +9,12 @@
 // Off unless AI_CRON_ENABLED=true AND the database AI switch is on with a passed safety test
 // recorded (the same switch as AI answers). Needs CRON_SECRET, which Vercel sends with every cron
 // call, so nobody else can start it. Vercel runs cron jobs on Production only, never on previews.
-// Every draft goes to the team's review queue; none is published until a team member approves it.
+// Every draft goes to the team's review queue; none is published until a team member approves it,
+// unless AI_CRON_AUTO_PUBLISH=true AND the database allows auto_publish_ai_draft (both off by
+// default): then a general health claim that passes the AI double-check is published at once,
+// labeled "Summarized by AI", and paused automatically after 2 reports (migration 0006).
+// Two runs never work at the same time, and a claim cut off by the time limit twice is skipped
+// (the "started" rows in api/_lib/draftjob.ts).
 // Its spending has its own daily cap (AI_CRON_DAILY_BUDGET_USD, default $1) and doesn't count toward
 // the app's AI_DAILY_BUDGET_USD, so it never uses up people's searches. Its records are rows in
 // ai_checks with started_by "nightly new claims" (api/_lib/draftjob.ts).
@@ -42,6 +47,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const job = makeDraftJob(admin, gen, NIGHTLY_RUN);
   const ideaRun = makeDraftJob(admin, gen, IDEA_LIST_RUN);
   const started = Date.now();
+  // Vercel Hobby starts each cron at any minute in its hour, so two runs can meet. Let the first finish.
+  if ((await job.busy()) || (await ideaRun.busy())) return res.status(200).json({ ran: false, reason: "Another run is still working. This one stops." });
+  const opts = { nightly: true, autoPublish: settings.autoPublish };
 
   const out = await runNightly({
     ideas: {
@@ -51,9 +59,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const [all, known] = await Promise.all([lines("claim-ideas.txt"), ideaRun.known()]);
         return pickTopics([], all, known, all.length);
       },
-      doneToday: async () => (await ideaRun.totals(utcMidnight())).done.length,
+      doneToday: async () => (await ideaRun.totals(utcMidnight())).finished,
       spentUsd: async () => (await ideaRun.totals()).spent_usd,
-      draft: (claim) => ideaRun.draftOne(claim),
+      draft: (claim) => ideaRun.draftOne(claim, null, opts),
     },
     dailyClaims: settings.dailyClaims,
     dailyBudgetUsd: settings.dailyBudgetUsd,
@@ -91,7 +99,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (cost) await job.log("(finding new claims)", FINDING, cost);
       return { claims: claims_, cost_usd: cost };
     },
-    draft: (claim) => job.draftOne(claim),
+    draft: (claim) => job.draftOne(claim, null, opts),
   });
   return res.status(200).json(out);
 }

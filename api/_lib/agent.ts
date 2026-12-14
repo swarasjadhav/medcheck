@@ -21,7 +21,7 @@ import { summaryContradictsRating } from "../../src/lib/rating-check.js";
 export { summaryContradictsRating };
 import { checkerModel, DECLINED, draftModel, geminiCostUsd, toGeminiSchema, type GenFn } from "./gemini.js";
 import { designFromPubMed, findEvidence as realFindEvidence, pubmedUrl, studyTypeFromPubMed, type PubMedRecord } from "./pubmed.js";
-import { combineNotes, isLinkClaim, noteLine, opposite, rate, weight, type Rating, type StudyNote } from "./rubric.js";
+import { combineNotes, findingFromNote, isLinkClaim, noteLine, opposite, rate, weight, type Finding, type Rating, type StudyNote } from "./rubric.js";
 import { DOSE_OR_ADVICE_TEXT, adviceKind } from "./safety.js";
 import { noDashes } from "./text.js";
 import type { SitePage, SiteSearchFn } from "./sites.js";
@@ -238,6 +238,8 @@ export type Draft = {
 export type Source = {
   pmid: string | null; site_id?: string | null; title: string; journal: string; year: number | null;
   url: string; study_type: string | null;
+  /** What this source found compared with the claim, from the notes both readers agreed on. */
+  finding?: Finding | null;
 };
 
 export type AgentDeps = {
@@ -477,9 +479,11 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
         ...useRecords.filter((r) => used.has(r.pmid)).map((r): Source => ({
           pmid: r.pmid, site_id: null, title: r.title, journal: r.journal, year: r.year,
           url: pubmedUrl(r.pmid), study_type: studyTypeFromPubMed(r.publicationTypes),
+          finding: findingFromNote(studies.find((st) => st.pmid === r.pmid)),
         })),
         ...citedPages.map((p): Source => ({
           pmid: null, site_id: p.id, title: p.title, journal: p.site, year: null, url: p.url, study_type: "Health website",
+          finding: findingFromNote(studies.find((st) => st.pmid === p.id)),
         })),
       ],
       sites: citedPages,
@@ -530,6 +534,7 @@ export function draftToContent(claimText: string, d: Draft, id: string, check?: 
     caution: null,
     sources: d.sources!.map((s) => ({
       title: s.title, publisher: s.journal, year: s.year, url: s.url, pmid: s.pmid, study_type: s.study_type,
+      finding: s.finding ?? null,
     })),
     ai: {
       trace: d.trace, check: check ?? null, cited: { sentences: d.sentences, limitations: d.limitations },

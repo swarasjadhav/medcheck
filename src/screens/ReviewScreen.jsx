@@ -5,6 +5,7 @@ import { callApi } from "../lib/api.js";
 import { supabase } from "../lib/supabase.js";
 import { isNativeApp, SITE_URL } from "../config.js";
 import { EVIDENCE_LEVELS } from "../evidence-levels.js";
+import { FINDINGS } from "../lib/evidence-breakdown.js";
 import { hoursCsv } from "../lib/volunteer-form.js";
 import { EVAL_CASES, MIN_PASSED, TEAM_CASES, scoreEval } from "../lib/accuracy-score.js";
 import { summaryContradictsRating } from "../lib/rating-check.js";
@@ -125,7 +126,7 @@ function DraftCard({ draft, me, onChanged }) {
         <ul>
           {(c.sources || []).map((s) => (
             <li key={s.url}>
-              <a href={s.url} target="_blank" rel="noreferrer">{s.title}</a> <span style={small}>{[s.study_type, s.publisher, s.year].filter(Boolean).join(" · ")}</span>
+              <a href={s.url} target="_blank" rel="noreferrer">{s.title}</a> <span style={small}>{[s.study_type, s.publisher, s.year, FINDINGS[s.finding]?.label].filter(Boolean).join(" · ")}</span>
             </li>
           ))}
         </ul>
@@ -475,24 +476,66 @@ function Requests() {
 
 function Reports() {
   const { rows, error, refresh } = useTable(loadReports);
+  const [fixing, setFixing] = useState(null); // the report being marked fixed
+  const [note, setNote] = useState("");
+  const [saveError, setSaveError] = useState("");
   const setStatus = async (id, status) => {
     await supabase.from("content_reports").update({ status }).eq("id", id);
     refresh();
+  };
+  // "Fixed": the change goes on the claim's public "What changed" list, then the report is closed.
+  // Rating changes are listed by the database on their own; this note says what else changed.
+  const saveFix = async (e, r) => {
+    e.preventDefault();
+    setSaveError("");
+    const text = note.trim();
+    if (r.claim_id && text) {
+      if (text.length < 5) return setSaveError("Write at least a few words.");
+      const { error: err } = await supabase.from("claim_corrections").insert({ claim_id: r.claim_id, note: text, report_id: r.id });
+      if (err) return setSaveError(`Couldn't save the change note: ${err.message}`);
+    }
+    setFixing(null);
+    setNote("");
+    setStatus(r.id, "fixed");
   };
   if (error) return <Message tone="error">{error}</Message>;
   if (!rows) return <Message>Loading…</Message>;
   if (!rows.length) return <Message>No new reports.</Message>;
   return rows.map((r) => (
     <article key={r.id} style={card}>
-      <div style={small}>{new Date(r.created_at).toLocaleDateString()} · {r.reason.replace("_", " ")}</div>
+      <div style={small}>{new Date(r.created_at).toLocaleDateString()} · {r.reason.replaceAll("_", " ")}</div>
       <p style={{ margin: "6px 0" }}>
         {r.claim_id ? <a href={`/claim/${r.claim_id}`}>{r.claim_id}</a> : "An AI draft"}
         {r.details ? `: ${r.details}` : ""}
       </p>
-      <div style={{ display: "flex", gap: 8 }}>
-        <button onClick={() => setStatus(r.id, "fixed")} style={secondaryButton}>Fixed</button>
-        <button onClick={() => setStatus(r.id, "no_change")} style={secondaryButton}>No change needed</button>
-      </div>
+      {fixing === r.id ? (
+        <form onSubmit={(e) => saveFix(e, r)}>
+          {r.claim_id && (
+            <label style={{ ...small, display: "block" }}>
+              What changed? Shown on the claim page under "What changed". Leave empty for a fix nobody needs to
+              know about, like a broken link. A rating change is listed by itself.
+              <textarea
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                maxLength={500}
+                rows={2}
+                placeholder="Corrected the number of people in the 2019 trial."
+                style={{ display: "block", width: "100%", marginTop: 4, padding: 8, borderRadius: 8, border: `1px solid ${COLORS.border}`, boxSizing: "border-box" }}
+              />
+            </label>
+          )}
+          {saveError && <Message tone="error">{saveError}</Message>}
+          <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+            <button type="submit" style={primaryButton}>Mark fixed</button>
+            <button type="button" onClick={() => { setFixing(null); setNote(""); setSaveError(""); }} style={secondaryButton}>Cancel</button>
+          </div>
+        </form>
+      ) : (
+        <div style={{ display: "flex", gap: 8 }}>
+          <button onClick={() => { setFixing(r.id); setNote(""); setSaveError(""); }} style={secondaryButton}>Fixed</button>
+          <button onClick={() => setStatus(r.id, "no_change")} style={secondaryButton}>No change needed</button>
+        </div>
+      )}
     </article>
   ));
 }

@@ -1,4 +1,4 @@
-// Grows the claim list with AI. For each line in the file, the drafter (Gemini 2.5 Flash-Lite by
+// Grows the claim list with AI. For each line in the file, the drafter (Gemini 3.1 Flash-Lite by
 // default) finds PubMed studies and trusted health website pages and summarizes them, then the
 // checker (Gemini 3.5 Flash-Lite by default) double-checks it against those sources.
 //
@@ -10,7 +10,9 @@
 //
 // Needs GEMINI_API_KEY, SUPABASE_URL, SUPABASE_SECRET_KEY, NCBI_API_KEY, NCBI_EMAIL.
 // On Google's free tier this costs nothing (within the daily limits shown in Google AI Studio).
-// On the paid tier, an estimated 1 cent a claim; the script prints the cost from token counts.
+// On the paid tier, about 2 to 3 cents a claim; the script prints the cost from token counts.
+// It runs on your own computer, so it doesn't use or count toward the app's AI_DAILY_BUDGET_USD.
+// At most 50 claims a run.
 // Claims MedCheck already has (published, or a draft that wasn't rejected) are skipped for free.
 import { readFile } from "node:fs/promises";
 import { draftClaim, readers } from "../api/_lib/agent.js";

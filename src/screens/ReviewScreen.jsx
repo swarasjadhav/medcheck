@@ -263,7 +263,9 @@ function DraftAllIdeas({ onPublished }) {
     const queue = [...(info?.left || [])];
     const total = queue.length;
     const r = { done: 0, saved: 0, noDraft: 0, errors: 0, spent: Number(info?.spent_usd || 0), running: true, note: "" };
-    const show = (note) => setRun({ ...r, note: note ?? `${r.done} of ${total} done. ${r.saved} saved to Drafts.` });
+    const show = (note) => setRun({ ...r, note: note ?? (r.done
+      ? `This run: ${r.done} of ${total} done. ${r.saved} saved to Drafts, ${r.noDraft} with no draft, ${r.errors} to try again.`
+      : `This run is working on its first ${Math.min(AT_ONCE, total)} ideas. Each one finishes, or stops with an error, within 5 minutes.`) });
     show();
     const worker = async () => {
       while (queue.length && !stop.current) {
@@ -312,7 +314,7 @@ function DraftAllIdeas({ onPublished }) {
         </button>
         {run?.running && <button style={secondaryButton} onClick={() => { stop.current = true; }}>Stop after the ones in progress</button>}
       </div>
-      {run && <Message>{run.note} {run.running ? `Spent so far: $${run.spent.toFixed(2)}.` : ""}</Message>}
+      {run && <Message>{run.note} {run.running ? `Spent so far, all runs: $${run.spent.toFixed(2)}.` : ""}</Message>}
       <p style={small}>
         Each idea takes a few minutes, so the whole list takes a while. Keep this page open; if you close it or stop, starting again
         carries on with the ideas that are left. It has its own spending cap and doesn't use the app's daily AI budget.

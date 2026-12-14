@@ -8,6 +8,7 @@ import { EVIDENCE_LEVELS } from "../evidence-levels.js";
 import { hoursCsv } from "../lib/volunteer-form.js";
 import { EVAL_CASES, MIN_PASSED, TEAM_CASES, scoreEval } from "../lib/accuracy-score.js";
 import { summaryContradictsRating } from "../lib/rating-check.js";
+import { sortForPublishAll } from "../lib/publish-all.js";
 import { clearProgress, loadLastRun, loadProgress, needsRetest, resultsText, retestAccuracy, runAccuracy, saveLastRun, saveProgress } from "../lib/accuracy-run.js";
 import { COLORS, SANS, SERIF, ScreenTitle, primaryButton, secondaryButton } from "../ui.jsx";
 
@@ -188,12 +189,79 @@ const loadDrafts = () =>
 const loadRequests = () => supabase.from("claim_requests").select("id, claim_text, status, created_at").eq("status", "new").order("created_at").limit(100);
 const loadReports = () => supabase.from("content_reports").select("id, claim_id, ai_draft_id, reason, details, status, created_at").eq("status", "new").order("created_at").limit(100);
 
+// Publishes every draft that already has an approval, no warning and nobody asking for changes,
+// after a confirm step that lists how many go out and which are skipped and why. Each one still goes
+// through publish_draft, so the database checks the approvals itself.
+function PublishAll({ rows, onDone }) {
+  const { ready, skipped } = sortForPublishAll(rows);
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState(null);
+  const run = async () => {
+    setBusy(true);
+    const failed = [];
+    let published = 0;
+    for (const d of ready) {
+      const { error } = await supabase.rpc("publish_draft", { p_draft: d.id });
+      if (error) failed.push(`"${d.content?.claim}": ${error.message}`);
+      else published++;
+    }
+    setBusy(false);
+    setConfirming(false);
+    setResult({ published, failed });
+    onDone();
+  };
+  return (
+    <section style={card}>
+      <strong>Publish all approved drafts</strong>
+      <p style={small}>
+        Publishes only drafts that have at least one approval, no warning, and nobody asking for changes.
+        Drafts with a warning need a person to look at each one.
+      </p>
+      {!confirming && (
+        <button disabled={busy || !ready.length} onClick={() => { setResult(null); setConfirming(true); }} style={primaryButton}>
+          {ready.length ? `Publish all (${ready.length})` : "Nothing ready to publish"}
+        </button>
+      )}
+      {confirming && (
+        <div>
+          <p>
+            {ready.length} draft{ready.length === 1 ? "" : "s"} will be published and shown to everyone:
+          </p>
+          <ul>{ready.map((d) => <li key={d.id}>"{d.content?.claim}"</li>)}</ul>
+          {skipped.length > 0 && (
+            <>
+              <p>{skipped.length} will be skipped:</p>
+              <ul style={small}>{skipped.map((s) => <li key={s.draft.id}>"{s.claim}": {s.why}</li>)}</ul>
+            </>
+          )}
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            <button disabled={busy} onClick={run} style={primaryButton}>{busy ? "Publishing…" : `Yes, publish ${ready.length}`}</button>
+            <button disabled={busy} onClick={() => setConfirming(false)} style={secondaryButton}>Cancel</button>
+          </div>
+        </div>
+      )}
+      {result && (
+        <Message tone={result.failed.length ? "error" : "info"}>
+          Published {result.published}.{result.failed.length ? ` Didn't publish ${result.failed.length}: ${result.failed.join("; ")}` : ""}
+        </Message>
+      )}
+    </section>
+  );
+}
+
 function Drafts({ me, onPublished }) {
   const { rows, error, refresh } = useTable(loadDrafts);
   if (error) return <Message tone="error">{error}</Message>;
   if (!rows) return <Message>Loading…</Message>;
   if (!rows.length) return <Message>No drafts waiting.</Message>;
-  return rows.map((d) => <DraftCard key={d.id} draft={d} me={me} onChanged={() => { refresh(); onPublished(); }} />);
+  const changed = () => { refresh(); onPublished(); };
+  return (
+    <>
+      <PublishAll rows={rows} onDone={changed} />
+      {rows.map((d) => <DraftCard key={d.id} draft={d} me={me} onChanged={changed} />)}
+    </>
+  );
 }
 
 // "Add claims": the AI finds popular claims MedCheck doesn't have (people's questions, the trusted

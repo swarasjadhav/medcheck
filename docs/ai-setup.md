@@ -75,7 +75,7 @@ With `GEMINI_SITE_SEARCH=on`, Gemini searches Google for pages on CDC, NIH, WHO,
 
 ```bash
 npm install
-npm test          # 229 tests: safety gate, rubric, PubMed, trusted websites, Gemini, drafter, checker, AI answers, screenshots, simpler words, translation, myth quiz, nightly job and idea list, instant links, volunteer forms, widget, no em dashes
+npm test          # 231 tests: safety gate, rubric, PubMed, trusted websites, Gemini, drafter, checker, AI answers, screenshots, simpler words, translation, myth quiz, nightly job and idea list, instant links, volunteer forms, widget, no em dashes
 npm run typecheck
 npm run build
 ```
@@ -108,7 +108,7 @@ Start with 10. Each claim is summarized from its sources and double-checked by t
 
 ## 7. Review screen
 
-Open `https://YOUR-SITE/review` signed in as a team member. Tabs: Add claims, Drafts (Approve, Ask for changes, Publish, Reject), Requests (Draft with AI), Reports, Research (PubMed search).
+Open `https://YOUR-SITE/review` signed in as a team member. Tabs: Add claims, Drafts (Approve, Ask for changes, Publish, Reject, and Publish all at the top), Requests (Draft with AI), Reports, Research (PubMed search).
 
 **Add claims** runs a bigger batch now instead of waiting for Monday. Pick 5, 10 or 25. The server picks the topics (people's searches with no claim first, then popular health myths it finds on the trusted sites' myth pages, then `data/claim-ideas.txt`), skipping claims MedCheck already has. Each one is then drafted, double-checked and, if it passes and publishing without a person is on, published as "Summarized by AI". You can stop after the current claim. Every claim counts toward the daily budget (`AI_DAILY_BUDGET_USD`, default $0.50) and stops when it runs out.
 
@@ -116,6 +116,8 @@ How many claims a day for free: each claim takes about 5 requests to the draftin
 
 
 On each AI draft card, code checks that the one-line summary fits the rating (for example, a summary that says "may", "linked" or "in some people" doesn't fit Strong, and one that says research doesn't support the claim doesn't fit Unclear). A draft whose summary doesn't fit, or whose AI double-check didn't pass, shows a warning, and Approve and Publish stay off until the reviewer writes a reason of at least 20 characters. The reason is saved with their approval. New drafts get the same summary check while drafting and in the double-check. This is a check in the app; the database's own rule is still one approval to publish.
+
+"Publish all" at the top of Drafts publishes only drafts that have at least one approval, no warning and nobody asking for changes. It first lists how many will go out and which are skipped and why. A draft with a warning is always skipped, even with a written reason, so a person publishes it from its own card.
 
 ## AI answers on the Fact Check screen
 

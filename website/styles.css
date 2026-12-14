@@ -1992,3 +1992,242 @@ html:has(body.intro) {
     transition: none;
   }
 }
+
+/* See the app: the big four features, each with a small drawing. */
+.spot-grid {
+  display: grid;
+  gap: 22px;
+  margin-bottom: 64px;
+}
+@media (min-width: 760px) {
+  .spot-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+.spot {
+  padding: 22px 24px 26px;
+  border-radius: 24px;
+  background: #fff;
+  border: 1px solid var(--border);
+  box-shadow: 0 14px 36px -28px rgba(26, 46, 53, 0.5);
+}
+.spot h3 {
+  font-size: 22px;
+  margin: 10px 0 8px;
+}
+.spot p {
+  margin: 0;
+  color: var(--muted);
+}
+.spot .tour-tag {
+  margin-top: 18px;
+  background: #e1efeb;
+  color: var(--teal);
+}
+.tour-tag .ic {
+  width: 18px;
+  height: 18px;
+}
+.spot-art {
+  position: relative;
+  min-height: 190px;
+  padding: 18px;
+  border-radius: 18px;
+  overflow: hidden;
+  font-family: var(--sans);
+}
+.spot-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: linear-gradient(150deg, #e7f2ef, #f6f2ea);
+}
+.mini-bubble {
+  max-width: 86%;
+  padding: 9px 13px;
+  border-radius: 16px;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.mini-bubble.me {
+  align-self: flex-end;
+  background: var(--teal);
+  color: #fff;
+  border-bottom-right-radius: 4px;
+}
+.mini-bubble.bot {
+  background: #fff;
+  color: var(--dark);
+  border-bottom-left-radius: 4px;
+  box-shadow: 0 4px 12px -8px rgba(26, 46, 53, 0.5);
+}
+.mini-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mini-chips span {
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--teal-light);
+  background: #fff;
+  color: var(--teal);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.spot-ai {
+  background: linear-gradient(150deg, #e9eef6, #f6f2ea);
+}
+.mini-ex {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.mini-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 85%;
+  padding: 7px 11px;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  background: #eef3f7;
+  border: 1px solid #b9ccda;
+  color: #1f3d52;
+  font-size: 12px;
+  font-weight: 600;
+}
+.mini-label .ic {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.spot-ai .mini-line {
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--dark);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.spot-ai sup {
+  display: inline-grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  margin-left: 3px;
+  border-radius: 50%;
+  background: var(--limited);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 700;
+  vertical-align: 2px;
+}
+.mini-src {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.mini-src span {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--limited);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+}
+.spot-listen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  background: linear-gradient(150deg, #fbe9df, #f6f2ea);
+}
+.spot-listen .play {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--contradicts);
+  box-shadow: 0 10px 24px -12px rgba(196, 87, 31, 0.8);
+}
+.spot-listen .play svg {
+  width: 28px;
+  height: 28px;
+  fill: #fff;
+  margin-left: 4px;
+}
+.spot-listen .wave {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 70px;
+}
+.spot-listen .wave i {
+  display: block;
+  width: 6px;
+  border-radius: 3px;
+  background: #ee9268;
+  animation: wave 1.2s ease-in-out infinite;
+}
+.spot-listen .wave i:nth-child(3n + 1) { height: 30%; animation-delay: -0.2s; }
+.spot-listen .wave i:nth-child(3n + 2) { height: 80%; animation-delay: -0.6s; }
+.spot-listen .wave i:nth-child(3n) { height: 55%; animation-delay: -0.9s; }
+@keyframes wave {
+  0%, 100% { transform: scaleY(0.6); }
+  50% { transform: scaleY(1); }
+}
+.listen-label {
+  position: absolute;
+  bottom: 14px;
+  left: 18px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--contradicts-text);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.spot-langs {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  gap: 8px;
+  background: linear-gradient(150deg, #efe9de, #e7f2ef);
+}
+.lang-chip {
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid var(--border);
+  color: var(--dark);
+  font-size: 15px;
+  font-weight: 600;
+  box-shadow: 0 4px 12px -8px rgba(26, 46, 53, 0.5);
+}
+.lang-chip:nth-child(3n + 1) { border-color: var(--teal-light); }
+.lang-chip:nth-child(3n + 2) { border-color: #b9ccda; }
+.lang-chip:nth-child(3n) { border-color: #f0c2a8; }
+.small-head {
+  margin-bottom: 28px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .spot-listen .wave i {
+    animation: none;
+  }
+}

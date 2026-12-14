@@ -2239,3 +2239,144 @@ html:has(body.intro) {
   color: #5b6b68;
   font-size: 1rem;
 }
+
+/* See the app: hero with three phones fanned out */
+.shots-hero {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 48px;
+  align-items: center;
+  margin-bottom: 96px;
+}
+@media (min-width: 900px) {
+  .shots-hero {
+    grid-template-columns: 1fr 1.05fr;
+    gap: 32px;
+  }
+}
+.shots-copy {
+  text-align: center;
+}
+@media (min-width: 900px) {
+  .shots-copy {
+    text-align: left;
+  }
+}
+.intro .shots-copy h1.sec-title {
+  font-size: clamp(34px, 5.4vw, 56px);
+  line-height: 1.08;
+  margin: 6px 0 16px;
+}
+.shots-copy .lead {
+  margin: 0 auto 22px;
+  max-width: 30em;
+}
+.shots-pills {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 28px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+}
+.shots-pills li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(143, 201, 188, 0.14);
+  border: 1px solid rgba(143, 201, 188, 0.28);
+  color: var(--teal-light);
+  font-size: 14px;
+  font-weight: 600;
+}
+.shots-pills .ic {
+  width: 17px;
+  height: 17px;
+}
+.shots-copy .buttons {
+  justify-content: center;
+}
+@media (min-width: 900px) {
+  .shots-copy .lead {
+    margin-left: 0;
+  }
+  .shots-pills,
+  .shots-copy .buttons {
+    justify-content: flex-start;
+  }
+}
+.shots-fan {
+  position: relative;
+  height: 520px;
+  max-width: 520px;
+  width: 100%;
+  margin: 0 auto;
+}
+.shots-fan .phone {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 230px;
+}
+.fan-mid {
+  z-index: 2;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 2px #2b3f46, 0 40px 80px -20px rgba(0, 0, 0, 0.7);
+}
+.fan-side {
+  z-index: 1;
+  opacity: 0.92;
+}
+.fan-left {
+  transform: translate(-112%, -46%) rotate(-9deg);
+}
+.fan-right {
+  transform: translate(12%, -46%) rotate(9deg);
+}
+.fan-glow {
+  position: absolute;
+  inset: 8% 4%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 45%, rgba(143, 201, 188, 0.35), rgba(143, 201, 188, 0) 65%),
+    radial-gradient(circle at 75% 75%, rgba(226, 140, 90, 0.22), rgba(226, 140, 90, 0) 55%);
+  filter: blur(6px);
+}
+.shot-chip {
+  z-index: 3;
+}
+.chip-a {
+  top: 14%;
+  left: 2%;
+}
+.chip-b {
+  bottom: 12%;
+  right: 0;
+}
+.shot-chip .meter.contradicts {
+  margin: 0;
+  color: var(--contradicts-text);
+}
+@media (max-width: 560px) {
+  .shots-fan {
+    height: 420px;
+  }
+  .shots-fan .phone {
+    width: 180px;
+  }
+  .fan-left {
+    transform: translate(-100%, -46%) rotate(-8deg);
+  }
+  .fan-right {
+    transform: translate(0%, -46%) rotate(8deg);
+  }
+  .chip-a {
+    left: 0;
+  }
+}
+.tour-head {
+  text-align: center;
+  margin-bottom: 56px;
+}

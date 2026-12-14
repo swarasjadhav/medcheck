@@ -2380,3 +2380,29 @@ html:has(body.intro) {
   text-align: center;
   margin-bottom: 56px;
 }
+
+/* Our story: "at a glance" card */
+.glance-list {
+  list-style: none;
+  padding: 0;
+  margin: 18px 0 22px;
+  display: grid;
+  gap: 16px;
+}
+.glance-list li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  line-height: 1.35;
+}
+.glance-list li span:last-child {
+  color: var(--muted, #5b6b68);
+  font-size: 15px;
+}
+.glance-list b {
+  color: var(--dark);
+  font-size: 16px;
+}
+.glance-list .badge-ic {
+  flex: none;
+}

@@ -9,17 +9,11 @@
 // repeated, or not safe to use in a web address.
 
 import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
 import { TOPICS as BUILT_IN } from "../src/topics-data.js";
 import { EVIDENCE_LEVELS } from "../src/evidence-levels.js";
 
-// The address the site is published at. Vercel sets VERCEL_PROJECT_PRODUCTION_URL
-// during builds; set SITE_URL yourself to override it (for example, a custom domain).
-const SITE_URL = (
-  process.env.SITE_URL ||
-  (process.env.VERCEL_PROJECT_PRODUCTION_URL
-    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-    : "https://medcheck-steel.vercel.app")
-).replace(/\/+$/, "");
+import { SITE_URL } from "./site-url.mjs";
 
 const DIST = new URL("../dist/", import.meta.url);
 const SEO_BLOCK = /<!-- seo:start[^>]*-->[\s\S]*?<!-- seo:end -->/;
@@ -31,7 +25,33 @@ const escapeHtml = (text) =>
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 
-function seoTags({ title, description, path }) {
+// The picture link previews show (1200 by 630), from the website's folder.
+const SHARE_IMAGE = `${SITE_URL}/site/img/share.png`;
+
+// What Google reads about MedCheck as an app (schema.org). Only facts that are true today.
+export function appStructuredData() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    name: "MedCheck",
+    alternateName: "MedCheck health myth checker",
+    url: `${SITE_URL}/`,
+    description:
+      "A free health fact check app. Search a health claim or myth and see how strong the evidence is, in plain words, with the studies linked and every rating approved by a person.",
+    applicationCategory: "EducationalApplication",
+    applicationSubCategory: "Health information",
+    operatingSystem: "Any web browser",
+    browserRequirements: "Requires JavaScript",
+    isAccessibleForFree: true,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+    image: SHARE_IMAGE,
+    screenshot: `${SITE_URL}/site/img/screens/factcheck.jpg`,
+    award: "First place in our district, Congressional App Challenge",
+    inLanguage: "en",
+  };
+}
+
+function seoTags({ title, description, path, structuredData }) {
   const url = `${SITE_URL}${path}`;
   const t = escapeHtml(title);
   const d = escapeHtml(description);
@@ -45,10 +65,20 @@ function seoTags({ title, description, path }) {
     `<meta property="og:title" content="${t}" />`,
     `<meta property="og:description" content="${d}" />`,
     `<meta property="og:url" content="${url}" />`,
-    `<meta property="og:image" content="${SITE_URL}/icon-512.png" />`,
-    `<meta name="twitter:card" content="summary" />`,
+    `<meta property="og:image" content="${SHARE_IMAGE}" />`,
+    `<meta property="og:image:width" content="1200" />`,
+    `<meta property="og:image:height" content="630" />`,
+    `<meta property="og:image:alt" content="MedCheck: check the evidence behind health claims" />`,
+    `<meta name="twitter:card" content="summary_large_image" />`,
     `<meta name="twitter:title" content="${t}" />`,
     `<meta name="twitter:description" content="${d}" />`,
+    `<meta name="twitter:image" content="${SHARE_IMAGE}" />`,
+    ...(process.env.GOOGLE_SITE_VERIFICATION && path === "/"
+      ? [`<meta name="google-site-verification" content="${escapeHtml(process.env.GOOGLE_SITE_VERIFICATION)}" />`]
+      : []),
+    ...(structuredData
+      ? [`<script type="application/ld+json">${JSON.stringify(structuredData).replace(/</g, "\\u003c")}</script>`]
+      : []),
     "<!-- seo:end -->",
   ].join("\n    ");
 }
@@ -88,6 +118,33 @@ function checkClaims() {
   }
 }
 
+// Public app screens that get their own search title. The sitemap lists these too.
+export const APP_PAGES = [
+  {
+    path: "/check",
+    title: "Fact Check a health claim · MedCheck",
+    description:
+      "Type a health claim you heard, or check a screenshot of a post, and see how strong the evidence is, with the sources linked.",
+  },
+  {
+    path: "/ask",
+    title: "Ask MedCheck a health question",
+    description:
+      "Ask a health question and get an answer built from published research and trusted health sites, with AI summaries labeled and sources linked.",
+  },
+  {
+    path: "/quiz",
+    title: "Health myth quiz · MedCheck",
+    description: "Test yourself on common health myths and see the evidence behind each answer.",
+  },
+  {
+    path: "/how-we-rate",
+    title: "How MedCheck rates evidence",
+    description:
+      "What each of MedCheck's four evidence levels means, from strong evidence to evidence that contradicts a claim.",
+  },
+];
+
 async function main() {
   await loadPublishedClaims();
   checkClaims();
@@ -101,12 +158,23 @@ async function main() {
   const home = template.replace(
     SEO_BLOCK,
     seoTags({
-      title: "MedCheck: what the evidence says about health claims",
-      description: "Check whether a health claim is backed by evidence. Every rating links to the real studies behind it.",
+      title: "MedCheck: free health fact checker for myths and claims",
+      description:
+        "Check a health claim or myth and see what the evidence says, in plain words. Every rating links to the real studies behind it and is approved by a person.",
       path: "/",
+      structuredData: appStructuredData(),
     })
   );
   await writeFile(new URL("index.html", DIST), home);
+
+  // The app's other public screens get their own page too, so search results and
+  // shared links show the right title. Saved, Account and the team screens are left out.
+  for (const page of APP_PAGES) {
+    const html = template.replace(SEO_BLOCK, seoTags(page));
+    const dir = new URL(`${page.path.slice(1)}/`, DIST);
+    await mkdir(dir, { recursive: true });
+    await writeFile(new URL("index.html", dir), html);
+  }
 
   // One page per claim.
   for (const topic of TOPICS) {
@@ -127,7 +195,7 @@ async function main() {
   console.log(`Wrote link-preview pages for ${TOPICS.length} claims (site: ${SITE_URL})`);
 }
 
-main().catch((err) => {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main().catch((err) => {
   console.error(err.message);
   process.exit(1);
 });

@@ -2406,3 +2406,14 @@ html:has(body.intro) {
 .glance-list .badge-ic {
   flex: none;
 }
+
+/* Award links to the official announcement */
+.award-link {
+  color: var(--teal);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.award-link:hover {
+  color: var(--dark);
+}

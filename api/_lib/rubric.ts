@@ -2,6 +2,8 @@
 // These weights and cutoffs are a STARTING POINT for the team to agree on.
 // Once agreed, publish them on the "How we rate" page so anyone can check a rating.
 
+import { LINK_CLAIM } from "../../src/lib/rating-check.js";
+
 export type Design =
   | "systematic_review_meta_analysis" | "guideline" | "rct" | "cohort" | "case_control"
   | "cross_sectional" | "case_report" | "animal_or_lab" | "narrative_review" | "other"
@@ -70,7 +72,7 @@ export function noteLine(s: StudyNote): string {
 
 /** A claim that only says two things are linked ("linked to", "associated with"), not that one causes
  *  the other. Studies that only found a link can support it. Every other claim is about cause. */
-export const isLinkClaim = (claim: string) => /\b(linked|associated|related|tied|connected|correlated)\s+(to|with)\b/i.test(claim);
+export const isLinkClaim = (claim: string) => LINK_CLAIM.test(claim);
 
 /** What code fixes in a note before rating: a benefit found only in a narrower group of people than
  *  the claim is about doesn't show the claim for everyone, so it counts as mixed (an effect only in

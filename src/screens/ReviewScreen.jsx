@@ -7,6 +7,7 @@ import { isNativeApp, SITE_URL } from "../config.js";
 import { EVIDENCE_LEVELS } from "../evidence-levels.js";
 import { hoursCsv } from "../lib/volunteer-form.js";
 import { EVAL_CASES, MIN_PASSED, TEAM_CASES, scoreEval } from "../lib/accuracy-score.js";
+import { summaryContradictsRating } from "../lib/rating-check.js";
 import { clearProgress, loadLastRun, loadProgress, needsRetest, resultsText, retestAccuracy, runAccuracy, saveLastRun, saveProgress } from "../lib/accuracy-run.js";
 import { COLORS, SANS, SERIF, ScreenTitle, primaryButton, secondaryButton } from "../ui.jsx";
 
@@ -31,6 +32,8 @@ function Message({ children, tone = "info" }) {
   );
 }
 
+const MIN_REASON = 20;
+
 function DraftCard({ draft, me, onChanged }) {
   const c = draft.content || {};
   const level = EVIDENCE_LEVELS[c.verdict];
@@ -38,7 +41,12 @@ function DraftCard({ draft, me, onChanged }) {
   const approvals = reviews.filter((r) => r.decision === "approve").length;
   const mine = reviews.find((r) => r.reviewer_id === me);
   const check = draft.ai_checks?.[0];
+  // A failed double-check, or a one-line summary that doesn't fit the rating, needs a written reason
+  // before anyone approves or publishes it, so a warning can't be clicked past.
+  const offRating = draft.origin === "ai" ? summaryContradictsRating(c.short, c.verdict, { claim: c.claim }) : null;
+  const needsReason = Boolean((check && !check.passed) || offRating);
   const [note, setNote] = useState("");
+  const reasonOk = !needsReason || note.trim().length >= MIN_REASON;
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
 
@@ -66,6 +74,14 @@ function DraftCard({ draft, me, onChanged }) {
     }, decision === "approve" ? "Approved." : "Sent back with your note.");
   const publish = () =>
     act(async () => {
+      if (needsReason) {
+        // The reason is kept with your approval, so the team can see why it went out despite the warning.
+        const row = { decision: "approve", note: note.trim() };
+        const { error: e } = mine
+          ? await supabase.from("draft_reviews").update(row).eq("draft_id", draft.id).eq("reviewer_id", me)
+          : await supabase.from("draft_reviews").insert({ draft_id: draft.id, ...row });
+        if (e) throw e;
+      }
       const { error } = await supabase.rpc("publish_draft", { p_draft: draft.id });
       if (error) throw error;
     }, "Published.");
@@ -121,18 +137,26 @@ function DraftCard({ draft, me, onChanged }) {
           AI double-check: {check.passed ? "passed" : `didn't pass. ${(check.reasons || []).join(" ")}`}
         </p>
       )}
+      {offRating && (
+        <p style={{ ...small, color: COLORS.rust, fontWeight: 600 }}>Rating and summary don't match: {offRating}</p>
+      )}
       {check?.checker?.started_by && (
         <p style={small}>Where it came from: {check.checker.started_by}.</p>
       )}
-      {mine && <p style={small}>You {mine.decision === "approve" ? "approved this" : "asked for changes"}.</p>}
+      {mine && <p style={small}>You {mine.decision === "approve" ? "approved this" : "asked for changes"}{mine.note ? `: "${mine.note}"` : "."}</p>}
+      {needsReason && (
+        <p style={{ ...small, color: COLORS.rust }}>
+          Because of the warning above, write why this draft is right before you approve or publish it. Otherwise, ask for changes or reject it.
+        </p>
+      )}
       <label style={{ display: "block", ...small, marginTop: 8 }}>
-        Note (optional)
+        {needsReason ? `Your reason (at least ${MIN_REASON} characters)` : "Note (optional)"}
         <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} style={{ display: "block", width: "100%", padding: 6, borderRadius: 8, border: `1px solid ${COLORS.border}`, boxSizing: "border-box" }} />
       </label>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
-        <button disabled={busy} onClick={() => review("approve")} style={primaryButton}>Approve</button>
+        <button disabled={busy || !reasonOk} onClick={() => review("approve")} style={primaryButton}>Approve</button>
         <button disabled={busy} onClick={() => review("request_changes")} style={secondaryButton}>Ask for changes</button>
-        <button disabled={busy} onClick={publish} style={secondaryButton}>Publish</button>
+        <button disabled={busy || !reasonOk} onClick={publish} style={secondaryButton}>Publish</button>
         <button disabled={busy} onClick={reject} style={{ ...secondaryButton, color: COLORS.rust }}>Reject</button>
       </div>
       {msg && <Message tone={msg.tone}>{msg.text}</Message>}

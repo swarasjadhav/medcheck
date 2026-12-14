@@ -91,3 +91,11 @@ test("dose claims are refused by plain code, even with a perfect draft", async (
   const r = await verifyDraft("Take 500 mg of vitamin C daily", await goodDraft(), { ask: fakeAsk({ check: agree }), efetch });
   assert.equal(r.pass, false);
 });
+
+test("the double-check fails a Strong draft whose one-line summary hedges", async () => {
+  const d = await goodDraft();
+  const hedged = { ...d, short: "Walking after meals may lower blood sugar in some people." };
+  const r = await verifyDraft(claim, hedged, { ask: fakeAsk({ check: agree }), efetch });
+  assert.equal(r.pass, false);
+  assert.match(r.reasons.join(" "), /rating from the study notes is Strong/);
+});

@@ -19,7 +19,7 @@
 // here on purpose, because a fallback would let a different model sign off on a claim the
 // checker wouldn't. A declined check simply goes to the team's list.
 import { z } from "zod";
-import { abstractText, makeAsk, Refused, wrap, type AskFn, type Draft } from "./agent.js";
+import { abstractText, makeAsk, Refused, summaryContradictsRating, wrap, type AskFn, type Draft } from "./agent.js";
 import { efetch as realEfetch, type PubMedRecord } from "./pubmed.js";
 import { combineNotes, isLinkClaim, opposite, rate, type Rating } from "./rubric.js";
 import { adviceKind, gate } from "./safety.js";
@@ -82,6 +82,9 @@ export function judge(c: CheckAnswer, draft: Draft, lineCount: number, claim = "
     const own = rate(readers.first, { linkClaim }).rating;
     if (opposite(own, rating)) reasons.push(`The two readers' notes point opposite ways (${own} and ${rating}).`);
   }
+  // Code also checks the one-line summary fits the rating (a hedged summary can't go out as Strong).
+  const offRating = draft.short && draft.rating ? summaryContradictsRating(draft.short, draft.rating, { claim }) : null;
+  if (offRating) reasons.push(offRating);
   // The one-line summary is checked too, as the last numbered line, against everything cited.
   const total = lineCount + (draft.short ? 1 : 0);
   for (let i = 0; i < total; i++) {

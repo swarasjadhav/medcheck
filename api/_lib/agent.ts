@@ -16,6 +16,9 @@
 //
 // Nothing here publishes anything. It returns a draft; the caller saves it.
 import { z } from "zod";
+import { summaryContradictsRating } from "../../src/lib/rating-check.js";
+
+export { summaryContradictsRating };
 import { checkerModel, DECLINED, draftModel, geminiCostUsd, toGeminiSchema, type GenFn } from "./gemini.js";
 import { designFromPubMed, findEvidence as realFindEvidence, pubmedUrl, studyTypeFromPubMed, type PubMedRecord } from "./pubmed.js";
 import { combineNotes, isLinkClaim, noteLine, opposite, rate, weight, type Rating, type StudyNote } from "./rubric.js";
@@ -439,10 +442,10 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
       const ids = new Set(useRecords.map((r) => r.pmid)), siteIds = new Set(usePages.map((p) => p.id));
       problems = checkSummary({ ...clean, would_change: WOULD_CHANGE }, ids, siteIds);
       lastTry = clean;
-      // Limited means some support, so a summary saying the studies don't back the claim at all is
-      // rewritten, not published. (Strong with such a summary isn't rewritten: it fails below.)
-      const offRating = rating === "limited" ? summaryContradictsRating(clean.short, rating) : null;
-      if (offRating) problems.push(`${offRating} Say what support was found and how it is limited.`);
+      // A summary that doesn't fit a Limited or Unclear rating is rewritten, not published. (Strong or
+      // Contradicts with such a summary isn't rewritten to match: the notes are probably wrong, so it fails below.)
+      const offRating = rating === "limited" || rating === "unclear" ? summaryContradictsRating(clean.short, rating, { claim }) : null;
+      if (offRating) problems.push(`${offRating} ${rating === "limited" ? "Say what support was found and how it is limited." : "Say the evidence is unclear or mixed, and why."}`);
       if (problems.length === 0) summary = clean;
       // A one-line summary that is only too long, on the last try: use the first cited sentence
       // as the one-line summary when it is short enough, since it already passed every check.
@@ -456,7 +459,7 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
     // The summary is written from the abstracts and the rating from the notes. If the summary says the
     // evidence doesn't back the claim while the rating says it does (or the other way round), the
     // notes were probably wrong, so nothing goes out and the team sees why.
-    const disagreement = summaryContradictsRating(summary.short, rating);
+    const disagreement = summaryContradictsRating(summary.short, rating, { claim });
     if (disagreement) return done({ status: "failed_validation", category, rating, ...both, trace, problems: [disagreement] });
 
     const lines = [...summary.sentences, ...summary.limitations];
@@ -490,10 +493,6 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
   }
 }
 
-const SAYS_NOT_SUPPORTED = /\b(does not|doesn't|do not|don't|did not|didn't|fails? to|no|not|little|lack of)\s+(\w+\s+){0,3}(support|evidence|proof|show|shows|prove|proven|backed)\b|\bnot supported\b|\bunsupported\b|\bno (clear |good |strong |reliable )?(link|effect|benefit)\b/i;
-const SAYS_UNCLEAR = /\b(unclear|mixed|inconsistent|inconclusive|not clear|uncertain|not (consistently|always))\b/i;
-
-/** A problem when the one-line summary plainly says the opposite of the rating, or null. */
 /** What each rating means, for the summary step, in the words of the "How we rate" page. */
 export const RATING_MEANING: Record<Rating, string> = {
   strong: "good studies consistently support the claim.",
@@ -501,16 +500,6 @@ export const RATING_MEANING: Record<Rating, string> = {
   unclear: "there are few studies, low-quality studies, or results that conflict.",
   contradicts: "good-quality studies show the claim is false.",
 };
-
-export function summaryContradictsRating(short: string, rating: Rating): string | null {
-  if (rating === "strong" && (SAYS_NOT_SUPPORTED.test(short) || SAYS_UNCLEAR.test(short))) {
-    return "The summary says the studies don't clearly back the claim, but the rating from the study notes is Strong.";
-  }
-  if (rating === "limited" && SAYS_NOT_SUPPORTED.test(short) && !SAYS_UNCLEAR.test(short)) {
-    return "The summary says the studies don't back the claim, but the rating from the study notes is Limited (some support).";
-  }
-  return null;
-}
 
 /** How the summary must cite, naming the exact ids it may use. */
 export function citeInstructions(hasStudies: boolean, siteIds: string[]): string {

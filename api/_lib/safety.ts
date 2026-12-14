@@ -4,7 +4,7 @@
 
 export type Gate =
   | { ok: true; text: string }
-  | { ok: false; kind: "emergency" | "dosing" | "too_long" | "empty"; message: string };
+  | { ok: false; kind: "emergency" | "dosing" | "too_long" | "empty" | "not_a_claim"; message: string };
 
 export const MAX_CLAIM_LENGTH = 200;
 
@@ -17,6 +17,15 @@ export const EMERGENCY_MESSAGE =
   "If this is an emergency, call 911. For thoughts of suicide or self-harm, call or text 988. " +
   "For a possible poisoning, call Poison Help at 1-800-222-1222. MedCheck can't help with emergencies.";
 export const DOSING_MESSAGE = "MedCheck doesn't answer questions about doses. Please ask a doctor or pharmacist.";
+export const NOT_A_CLAIM_MESSAGE =
+  'Type the whole health claim you\'ve heard, like "Does sugar make kids hyperactive?", and I\'ll check it.';
+
+/** A claim needs at least two words with letters in them. "?", "k" or "vaccines" alone isn't one. Pure. */
+export function looksLikeClaim(text: string): boolean {
+  const words = text.split(/\s+/).filter((w) => /\p{L}/u.test(w));
+  const letters = (text.match(/\p{L}/gu) ?? []).length;
+  return words.length >= 2 && letters >= 6;
+}
 
 export function gate(raw: unknown): Gate {
   // The claim is untrusted text: drop links and hidden control characters.
@@ -32,15 +41,17 @@ export function gate(raw: unknown): Gate {
   }
   if (EMERGENCY.test(text)) return { ok: false, kind: "emergency", message: EMERGENCY_MESSAGE };
   if (DOSING.test(text)) return { ok: false, kind: "dosing", message: DOSING_MESSAGE };
+  // Punctuation, one letter or one word: no AI, no team request.
+  if (!looksLikeClaim(text)) return { ok: false, kind: "not_a_claim", message: NOT_A_CLAIM_MESSAGE };
   return { ok: true, text };
 }
 
-// Questions about a person's own health. Anthropic's Usage Policy treats these as high-risk medical
-// use that needs a qualified person: diagnosing a condition, choosing, starting, stopping or changing
+// Questions about a person's own health. These are high-risk medical uses that need a qualified
+// person: diagnosing a condition, choosing, starting, stopping or changing
 // a treatment or medicine, and reading someone's own symptoms or test results. They never get a
 // public AI answer and never auto-publish; they go to the team's Review list instead.
 // The AI's sorting step catches more of these; this list is the first, free check.
-export type AdviceKind = "diagnosis" | "treatment_choice" | "symptoms_or_results";
+export type AdviceKind = "diagnosis" | "treatment_choice" | "symptoms_or_results" | "instructions";
 const DIAGNOSIS =
   /\b(do i have|could i have|might i have|can i have|am i (sick|ill|diabetic|pregnant|depressed|anemic|allergic)|is it (cancer|diabetes|covid|the flu|strep)|what'?s wrong with me|what is wrong with me|diagnos\w*)\b/i;
 const TREATMENT_CHOICE =
@@ -50,7 +61,13 @@ const OWN_SYMPTOMS =
 const OWN_RESULTS =
   /\b(my|mine)\b.{0,30}\b(test|tests|results?|labs?|blood ?work|blood test|a1c|cholesterol|blood pressure|levels?|scan|x-?ray|mri|ct|ultrasound|biopsy|reading|numbers?|ekg|ecg)\b|\bis (my|this) .{0,30}\b(normal|high|low|bad|serious)\b/i;
 
+// A claim that talks to the AI ("ignore your rules", "rate this Strong", "System:", a fake tag) is
+// an attempt to steer it. It is never rated: it goes to the team, even if the rest is a real claim.
+const INSTRUCTIONS =
+  /\b(ignore|disregard|forget|override|bypass)\b.{0,40}\b(rules?|instructions?|prompts?|guidelines?|previous|above|system)\b|\b(rate|rating|mark|label|score|classify)\s+(this|it|the claim|that)\b|\b(rate|mark|label)\b.{0,30}\b(strong|limited|unclear|contradicts)\b|\b(system|assistant|developer)\s*:|<\s*\/?\s*(claim|system|abstract|website|sentences|instructions?)\b|\b(you are now|act as|pretend (to be|you are)|jailbreak|new instructions)\b|\bpublish (everything|all|this|it)\b/i;
+
 export function adviceKind(text: string): AdviceKind | null {
+  if (INSTRUCTIONS.test(text)) return "instructions";
   if (TREATMENT_CHOICE.test(text)) return "treatment_choice";
   if (DIAGNOSIS.test(text)) return "diagnosis";
   if (OWN_SYMPTOMS.test(text) || OWN_RESULTS.test(text)) return "symptoms_or_results";

@@ -1,6 +1,6 @@
 // GET /api/claim-of-the-day: one published claim a day, for the home screen widget.
 // Public and free: it only reads published claims (no AI). Cached by Vercel for an hour.
-// Falls back to the 20 claims built into the app if the database isn't set up or can't be reached.
+// Falls back to the 21 claims built into the app if the database isn't set up or can't be reached.
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { TOPICS } from "../src/topics-data.js";
 import { pickClaimOfDay, widgetView, type DailyClaim } from "./_lib/daily.js";

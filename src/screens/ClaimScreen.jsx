@@ -2,7 +2,11 @@
 import React from "react";
 import { ChevronLeft, ChevronRight, ExternalLink, AlertTriangle, Bot, Volume2, Square } from "lucide-react";
 import ReportButton from "../ReportSheet.jsx";
+import RewriteTools from "../RewriteTools.jsx";
+import { useAiAnswersOn } from "../AiAnswer.jsx";
+import { relatedClaims } from "../lib/related.js";
 import { EVIDENCE_LEVELS } from "../evidence-levels.js";
+import { canSpeak, speak, stopSpeaking } from "../lib/speech.js";
 import {
   COLORS,
   SANS,
@@ -12,6 +16,7 @@ import {
   SaveButton,
   SectionLabel,
   ShareButton,
+  ClaimRow,
   secondaryButton,
 } from "../ui.jsx";
 
@@ -32,32 +37,37 @@ export function reviewLabel(topic) {
 // Reads the claim page aloud with the phone's or browser's own voice (no data leaves the device).
 function ListenButton({ topic }) {
   const [speaking, setSpeaking] = React.useState(false);
-  const canSpeak = typeof window !== "undefined" && "speechSynthesis" in window;
-  React.useEffect(() => () => canSpeak && window.speechSynthesis.cancel(), [canSpeak]);
-  if (!canSpeak) return null;
+  const [error, setError] = React.useState("");
+  React.useEffect(() => () => stopSpeaking(), []);
+  if (!canSpeak()) return null;
   const toggle = () => {
+    setError("");
     if (speaking) {
-      window.speechSynthesis.cancel();
+      stopSpeaking();
       setSpeaking(false);
       return;
     }
     const level = EVIDENCE_LEVELS[topic.verdict];
     const text = [topic.claim, `Rating: ${level ? level.label : topic.verdict}.`, topic.explanation,
       topic.limitations && `Limitations: ${topic.limitations}`].filter(Boolean).join(" ");
-    const u = new SpeechSynthesisUtterance(text);
-    u.onend = () => setSpeaking(false);
-    window.speechSynthesis.speak(u);
     setSpeaking(true);
+    speak(text, {
+      onEnd: () => setSpeaking(false),
+      onError: (message) => { setSpeaking(false); setError(message); },
+    });
   };
   return (
-    <button
-      onClick={toggle}
-      aria-pressed={speaking}
-      style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "none", border: `1px solid ${COLORS.border}`, borderRadius: 999, padding: "6px 14px", minHeight: 44, cursor: "pointer", fontFamily: SANS, fontSize: 13, color: COLORS.dark, marginBottom: 16 }}
-    >
-      {speaking ? <Square size={14} aria-hidden="true" /> : <Volume2 size={14} aria-hidden="true" />}
-      {speaking ? "Stop reading" : "Listen"}
-    </button>
+    <div style={{ marginBottom: 16 }}>
+      <button
+        onClick={toggle}
+        aria-pressed={speaking}
+        style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "none", border: `1px solid ${COLORS.border}`, borderRadius: 999, padding: "6px 14px", minHeight: 44, cursor: "pointer", fontFamily: SANS, fontSize: 13, color: COLORS.dark }}
+      >
+        {speaking ? <Square size={14} aria-hidden="true" /> : <Volume2 size={14} aria-hidden="true" />}
+        {speaking ? "Stop reading" : "Listen"}
+      </button>
+      {error && <p role="alert" style={{ fontFamily: SANS, fontSize: 13, color: COLORS.rust, margin: "6px 0 0" }}>{error}</p>}
+    </div>
   );
 }
 
@@ -91,7 +101,8 @@ function NotFound({ onBack }) {
   );
 }
 
-export default function ClaimScreen({ topic, onBack, saved, onToggleSave, onOpenHowWeRate }) {
+export default function ClaimScreen({ topic, onBack, saved, onToggleSave, onOpenHowWeRate, topics = [], onOpenTopic }) {
+  const aiOn = useAiAnswersOn();
   if (!topic) return <NotFound onBack={onBack} />;
 
   const info = EVIDENCE_LEVELS[topic.verdict];
@@ -148,6 +159,7 @@ export default function ClaimScreen({ topic, onBack, saved, onToggleSave, onOpen
           "{topic.claim}"
         </h1>
         <ListenButton topic={topic} />
+        {aiOn && <RewriteTools key={topic.id} target={{ claim: topic.id }} />}
         {topic.checkedBy === "ai_checker" && (
           <div
             role="note"
@@ -300,8 +312,22 @@ export default function ClaimScreen({ topic, onBack, saved, onToggleSave, onOpen
           </p>
         )}
         <ReportButton claimId={topic.id} />
+        <RelatedClaims topic={topic} topics={topics} onOpenTopic={onOpenTopic} />
         <Disclaimer />
       </div>
     </div>
+  );
+}
+
+// Other reviewed claims that share words with this one. Worked out on the device, no AI, free.
+function RelatedClaims({ topic, topics, onOpenTopic }) {
+  if (!onOpenTopic) return null;
+  const related = relatedClaims(topics, `${topic.claim} ${(topic.aliases || []).join(" ")}`, topic.id, 3);
+  if (!related.length) return null;
+  return (
+    <section aria-labelledby="related-title" style={{ marginTop: 22 }}>
+      <h2 id="related-title" className="section-heading" style={{ marginBottom: 10 }}>Related claims</h2>
+      {related.map((t) => <ClaimRow key={t.id} topic={t} onOpen={onOpenTopic} />)}
+    </section>
   );
 }

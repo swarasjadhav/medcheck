@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Why we made MedCheck</title>
+    <meta
+      name="description"
+      content="Why a group of students built MedCheck, who we are, and how it helps people learn to spot health misinformation."
+    />
+    <meta name="theme-color" content="#1A2E35" />
+    <meta property="og:title" content="Why we made MedCheck" />
+    <meta
+      property="og:description"
+      content="Why a group of students built MedCheck, who we are, and how it helps people learn to spot health misinformation."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="icon-512.png" />
+    <link rel="icon" href="favicon-32.png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script>document.documentElement.classList.add("js");</script>
+  </head>
+  <body class="intro">
+    <!-- Icons used across the site. Each one is drawn for MedCheck. -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true" focusable="false">
+      <defs>
+        <symbol id="i-feed" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="7" rx="2" /><rect x="4" y="14" width="16" height="7" rx="2" /><path d="M7.5 6.5h6M7.5 17.5h4" /></symbol>
+        <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5L21 21" /><path d="M7.8 10.6l1.9 1.9 3.4-3.8" /></symbol>
+        <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4A2.5 2.5 0 0 1 4 13.5z" /><path d="M8.5 8.5h7M8.5 11.5h4.5" /></symbol>
+        <symbol id="i-book" viewBox="0 0 24 24"><path d="M3 5.5C5.5 4 8.5 4 12 6c3.5-2 6.5-2 9-.5v13c-2.5-1.5-5.5-1.5-9 .5-3.5-2-6.5-2-9-.5z" /><path d="M12 6v13" /></symbol>
+        <symbol id="i-meter" viewBox="0 0 24 24"><path d="M5 19v-4M10 19v-7M15 19v-10M20 19V5" /></symbol>
+        <symbol id="i-quiz" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.6 2.6 0 0 1 5 .9c0 1.8-2.5 2.2-2.5 3.8" /><path d="M12 17.2v.1" /></symbol>
+        <symbol id="i-save" viewBox="0 0 24 24"><path d="M6.5 3h11A1.5 1.5 0 0 1 19 4.5V21l-7-4.5L5 21V4.5A1.5 1.5 0 0 1 6.5 3z" /></symbol>
+        <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" /><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" /></symbol>
+        <symbol id="i-camera" viewBox="0 0 24 24"><rect x="3" y="6.5" width="18" height="13" rx="2.5" /><path d="M8.5 6.5L10 4h4l1.5 2.5" /><circle cx="12" cy="13" r="3.5" /></symbol>
+        <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 17.5h6M10 21h4" /><path d="M8.2 14.3A6.5 6.5 0 1 1 15.8 14.3c-.6.5-.8 1.1-.8 1.7v1.5H9V16c0-.6-.2-1.2-.8-1.7z" /></symbol>
+        <symbol id="i-pen" viewBox="0 0 24 24"><path d="M15 4.5l4.5 4.5L9 19.5H4.5V15z" /><path d="M13 6.5l4.5 4.5" /></symbol>
+        <symbol id="i-person" viewBox="0 0 24 24"><circle cx="10" cy="8" r="4" /><path d="M3 20.5c.8-3.5 3.5-5.5 7-5.5 1.5 0 2.8.4 3.9 1" /><path d="M15.5 18.5l2 2 3.8-4.2" /></symbol>
+        <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.5c0 4.5-3.2 8.2-7.5 9.5-4.3-1.3-7.5-5-7.5-9.5V6z" /><path d="M12 8.5v6M9 11.5h6" /></symbol>
+        <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9.5 3h5M10.5 3v5.5L5 18.5A1.7 1.7 0 0 0 6.5 21h11a1.7 1.7 0 0 0 1.5-2.5l-5.5-10V3" /><path d="M7.5 15h9" /></symbol>
+        <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></symbol>
+        <symbol id="i-split" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5" /><circle cx="18" cy="6" r="2.5" /><path d="M6 8.5v4.5h12V8.5" /><path d="M12 13v8" /><path d="M9.5 18.5L12 21l2.5-2.5" /></symbol>
+        <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z" /><path d="M3 12.5l9 5 9-5M3 17l9 5 9-5" /></symbol>
+        <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="M3.5 6.5L12 13l8.5-6.5" /></symbol>
+        <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z" /></symbol>
+        <symbol id="i-question" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4A2.5 2.5 0 0 1 4 13.5z" /><path d="M10 7.8a2 2 0 0 1 3.9.6c0 1.4-1.9 1.6-1.9 2.9" /><path d="M12 13.3v.1" /></symbol>
+        <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 11L12 4l8.5 7" /><path d="M6 9.5V20h12V9.5" /><path d="M10 20v-5.5h4V20" /></symbol>
+        <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" /></symbol>
+        <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5" /><path d="M10.5 18.5h3" /></symbol>
+        <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" /><path d="M18.5 16.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" /></symbol>
+      </defs>
+    </svg>
+
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="wrap header-top">
+        <a class="brand" href="index.html"><img src="icon.svg" alt="" width="32" height="32" />MedCheck</a>
+        <a class="header-cta" data-link="webApp" href="https://medcheck-steel.vercel.app">Open the app<svg class="ic"><use href="#i-arrow" /></svg></a>
+      </div>
+      <div class="wrap tabs-wrap">
+        <nav class="tabs" aria-label="Main">
+          <a class="tab" href="index.html"><svg class="ic"><use href="#i-home" /></svg><span>Home</span></a>
+          <a class="tab" href="why.html" aria-current="page"><svg class="ic"><use href="#i-heart" /></svg><span>Why we made it</span></a>
+          <a class="tab" href="features.html"><svg class="ic"><use href="#i-layers" /></svg><span>What it does</span></a>
+          <a class="tab" href="different.html"><svg class="ic"><use href="#i-split" /></svg><span>How it's different</span></a>
+          <a class="tab" href="screens.html"><svg class="ic"><use href="#i-phone" /></svg><span>Screens</span></a>
+          <a class="tab" href="ai.html"><svg class="ic"><use href="#i-spark" /></svg><span>AI</span></a>
+          <a class="tab" href="contact.html"><svg class="ic"><use href="#i-mail" /></svg><span>Get it & contact</span></a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <section id="why" class="i-section">
+        <div class="wrap split reveal">
+          <div>
+            <p class="kicker">Why we made MedCheck</p>
+            <h1 class="sec-title">Health myths travel fast. The evidence usually doesn't.</h1>
+            <p class="lead">
+              A confident post or a catchy video can reach millions of people before anyone checks it. Most of us never
+              see the studies behind a claim, and even when we try, research papers are long, technical and hard to
+              judge. So it's hard to tell which health claims are backed by good evidence and which aren't.
+            </p>
+            <p>
+              We wanted an easy and engaging way to learn and check health information. So we built MedCheck in a
+              format people already enjoy, a scrolling feed, with simple explanations, an honest rating of the
+              evidence, and the sources attached to every claim so you can check them yourself.
+            </p>
+          </div>
+          <figure class="illus" aria-hidden="true">
+            <svg viewBox="0 0 420 360">
+              <defs>
+                <linearGradient id="gTeal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2D7D6E" /><stop offset="1" stop-color="#1F5E52" /></linearGradient>
+              </defs>
+              <circle cx="210" cy="180" r="160" fill="#F1EDE5" />
+              <g class="bob">
+                <rect x="42" y="58" width="168" height="62" rx="18" fill="#fff" stroke="#E4DFD6" stroke-width="2" />
+                <circle cx="70" cy="89" r="14" fill="#EE9268" />
+                <rect x="92" y="78" width="96" height="9" rx="4.5" fill="#C4571F" opacity=".75" />
+                <rect x="92" y="94" width="66" height="8" rx="4" fill="#E4DFD6" />
+                <text x="190" y="72" font-size="26" fill="#C4571F" font-family="Inter, sans-serif" font-weight="700">!</text>
+              </g>
+              <g class="bob bob-2">
+                <rect x="190" y="132" width="178" height="62" rx="18" fill="#fff" stroke="#E4DFD6" stroke-width="2" />
+                <circle cx="218" cy="163" r="14" fill="#4A6FA5" />
+                <rect x="240" y="152" width="104" height="9" rx="4.5" fill="#8B8378" opacity=".7" />
+                <rect x="240" y="168" width="72" height="8" rx="4" fill="#E4DFD6" />
+                <text x="346" y="146" font-size="26" fill="#4A6FA5" font-family="Inter, sans-serif" font-weight="700">?</text>
+              </g>
+              <path d="M140 210c10 30 30 44 62 50" fill="none" stroke="#8FC9BC" stroke-width="4" stroke-dasharray="2 10" stroke-linecap="round" />
+              <g>
+                <rect x="86" y="236" width="250" height="84" rx="22" fill="url(#gTeal)" />
+                <circle cx="128" cy="278" r="22" fill="#FAF8F4" />
+                <path d="M118 278l7 7 13-15" fill="none" stroke="#2D7D6E" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+                <rect x="164" y="260" width="132" height="10" rx="5" fill="#FAF8F4" />
+                <rect x="164" y="278" width="96" height="8" rx="4" fill="#8FC9BC" />
+                <rect x="164" y="292" width="40" height="8" rx="4" fill="#8FC9BC" />
+                <rect x="210" y="292" width="40" height="8" rx="4" fill="#8FC9BC" opacity=".6" />
+              </g>
+            </svg>
+          </figure>
+        </div>
+
+        <div class="wrap">
+          <div class="goal-grid reveal">
+            <div class="goal">
+              <span class="badge-ic teal"><svg class="ic"><use href="#i-feed" /></svg></span>
+              <h3>Meet people where they scroll</h3>
+              <p>Short cards in a feed, so learning about health feels like browsing, not homework.</p>
+            </div>
+            <div class="goal">
+              <span class="badge-ic blue"><svg class="ic"><use href="#i-layers" /></svg></span>
+              <h3>Make research simple</h3>
+              <p>Plain-language summaries of what studies found, what they didn't, and what's still unknown.</p>
+            </div>
+            <div class="goal">
+              <span class="badge-ic orange"><svg class="ic"><use href="#i-meter" /></svg></span>
+              <h3>Show how sure the science is</h3>
+              <p>Not just "true" or "false", but how strong the evidence is: Strong, Limited, Unclear or Contradicts.</p>
+            </div>
+            <div class="goal">
+              <span class="badge-ic sand"><svg class="ic"><use href="#i-book" /></svg></span>
+              <h3>Always show the source</h3>
+              <p>Every claim links to the studies and trusted health pages it's based on.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section id="learning" class="i-section alt">
+        <div class="wrap">
+          <div class="section-head reveal">
+            <p class="kicker">Good for learning</p>
+            <h2>Learn to spot health misinformation yourself</h2>
+            <p class="lead">
+              MedCheck isn't only about single answers. Every check shows the habits that help you judge any health
+              claim you come across, even ones we haven't checked yet.
+            </p>
+          </div>
+          <div class="learn-grid reveal">
+            <div class="learn">
+              <span class="learn-n">1</span>
+              <h3>Ask where it came from</h3>
+              <p>A claim with no source is a claim to question. MedCheck shows its sources every time, so checking them becomes a habit.</p>
+            </div>
+            <div class="learn">
+              <span class="learn-n">2</span>
+              <h3>"Linked to" isn't "causes"</h3>
+              <p>Two things happening together doesn't mean one causes the other. Our summaries say which one the research shows.</p>
+            </div>
+            <div class="learn">
+              <span class="learn-n">3</span>
+              <h3>One study isn't the whole story</h3>
+              <p>Reviews that combine many studies, and controlled trials, tell you more than a single small study or a headline.</p>
+            </div>
+            <div class="learn">
+              <span class="learn-n">4</span>
+              <h3>Look at how strong, not just yes or no</h3>
+              <p>Some claims are partly true, true for some people, or not studied well yet. The four ratings teach you to see that.</p>
+            </div>
+            <div class="learn">
+              <span class="learn-n">5</span>
+              <h3>Practice a little every day</h3>
+              <p>The quiz and today's myth check turn what you learn into quick practice you can do in a minute.</p>
+            </div>
+            <div class="learn">
+              <span class="learn-n">6</span>
+              <h3>Share the evidence, not the myth</h3>
+              <p>When a friend sends a claim, you can send back a link that shows what the research says.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section id="about" class="i-section">
+        <div class="wrap split reveal">
+          <div>
+            <p class="kicker">Who we are</p>
+            <h2>Made by students who care about health information</h2>
+            <p>
+              MedCheck was started by high school students and won first place in our district in the Congressional
+              App Challenge. We built it because health misinformation spreads fast, and checking it usually means
+              reading studies most people never see.
+            </p>
+            <p>
+              We started by agreeing on the problem, choosing the first claims people search for, deciding which sources
+              to trust, and sketching the screens. The first version had a scrolling feed and plain-language summaries.
+              Quizzes and saving came next, then Fact Check and Ask.
+            </p>
+            <p class="idea"><b>An idea we're exploring:</b> short videos that explain a claim and its evidence. They aren't in the app yet.</p>
+          </div>
+          <div class="partners">
+            <h3>Our partners</h3>
+            <p>We work with two nonprofit partners.</p>
+            <div class="partner-row">
+              <span class="partner"><svg class="ic"><use href="#i-heart" /></svg>MediSec</span>
+              <span class="partner"><svg class="ic"><use href="#i-heart" /></svg>CareForHealth</span>
+            </div>
+            <div class="award">
+              <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="19" r="13" fill="#EE9268" /><circle cx="24" cy="19" r="8" fill="#FAF8F4" /><path d="M16 29l-4 14 8-4 4 6 2-14M32 29l4 14-8-4-4 6" fill="#C4571F" /></svg>
+              <span><b>First place in our district</b><br />Congressional App Challenge</span>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="next-tab">
+        <div class="wrap">
+          <a class="next-card" href="features.html">
+            <span class="badge-ic teal"><svg class="ic"><use href="#i-layers" /></svg></span>
+            <span><span class="next-word">Next</span><span class="next-label">What it does</span></span>
+            <svg class="ic arrow"><use href="#i-arrow" /></svg>
+          </a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <nav aria-label="Footer">
+          <a href="privacy.html">Privacy policy</a>
+          <a href="terms.html">Terms of use</a>
+          <a href="support.html">Help and contact</a>
+          <a href="delete-account.html">Delete your account</a>
+        </nav>
+        <p>MedCheck is for education only and is not medical advice.</p>
+        <p>© 2026 MedCheck</p>
+      </div>
+    </footer>
+    <script src="site-config.js"></script>
+    <script src="intro.js"></script>
+  </body>
+</html>

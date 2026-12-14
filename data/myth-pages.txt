@@ -1,0 +1,12 @@
+# Pages on the trusted sites that list health myths people commonly believe. The AI reads one or
+# two of these per run to find popular claims to check. These pages only suggest WHAT to check:
+# every claim is then researched from scratch on PubMed and the trusted sites like any other.
+# One https link per line, on the allow-list in api/_lib/sites.ts. Lines starting with # are ignored.
+# A page that moves or can't be read is skipped at no cost. Found on Dec 12, 2026.
+https://medlineplus.gov/ency/patientinstructions/000895.htm
+https://www.niddk.nih.gov/health-information/weight-management/myths-nutrition-physical-activity
+https://newsnetwork.mayoclinic.org/discussion/mayo-clinic-q-and-a-10-nutrition-myths-debunked/
+https://wellnessatnih.ors.od.nih.gov/news/Pages/Nutrition-and-Physical-Activity-Myths-Debunked.aspx
+https://medlineplus.gov/ency/quiz/000805_16.htm
+https://medlineplus.gov/ency/quiz/003213_30.htm
+https://www.mayoclinic.org/diseases-conditions/coronavirus/in-depth/coronavirus-myths/art-20485720

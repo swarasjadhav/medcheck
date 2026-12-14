@@ -1,10 +1,12 @@
 // Fact Check: search the claims we've reviewed.
 import React, { useMemo, useState } from "react";
+import SubmitClaim from "../SubmitClaim.jsx";
 import { Search, ExternalLink, Lightbulb } from "lucide-react";
-import { searchTopics } from "../lib/search.js";
+import { sameClaims, searchTopics } from "../lib/search.js";
 import { COLORS, SANS, SERIF, ClaimRow, ScreenTitle, SectionLabel, secondaryButton } from "../ui.jsx";
 import { requestClaim } from "../lib/reports.js";
 import AiAnswer, { useAiAnswersOn } from "../AiAnswer.jsx";
+import ScreenshotCheck from "../ScreenshotCheck.jsx";
 
 // Shown when we haven't reviewed a claim, so people can check it themselves.
 const CHECK_IT_YOURSELF = [
@@ -37,7 +39,7 @@ function AskTheTeam({ query }) {
   );
 }
 
-function NotReviewedCard({ query, closeOnly, aiOn, user, onGoToAccount }) {
+function NotReviewedCard({ query, closeOnly, aiOn, user, onGoToAccount, topics, onOpenTopic, onClaimsAdded }) {
   return (
     <div
       style={{
@@ -53,12 +55,23 @@ function NotReviewedCard({ query, closeOnly, aiOn, user, onGoToAccount }) {
       }}
     >
       <h2 style={{ fontFamily: SERIF, fontSize: 17, fontWeight: 600, color: COLORS.dark, margin: "0 0 6px" }}>
-        {closeOnly ? "We haven't reviewed that exact claim" : "We haven't reviewed this claim yet"}
+        This claim isn't in MedCheck yet
       </h2>
-      <p style={{ margin: "0 0 12px" }}>
-        That doesn't mean it's true or false. We only rate claims we've checked against real sources.
-        {closeOnly && " The closest claims we've reviewed are below."}
-      </p>
+      {aiOn ? (
+        <>
+          <p style={{ margin: "0 0 10px" }}>
+            The AI can search PubMed and trusted health sites (CDC, NIH, WHO, Mayo Clinic, NHS and more) for articles about it,
+            then give you a summary, a verdict and every source.
+          </p>
+          <div style={{ marginBottom: 14 }}>
+            <AiAnswer query={query} user={user} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} onClaimsAdded={onClaimsAdded} />
+          </div>
+        </>
+      ) : (
+        <p style={{ margin: "0 0 12px" }}>
+          That doesn't mean it's true or false. Searching trusted health sites with AI isn't turned on in this version of the app yet.
+        </p>
+      )}
       <div style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 600, color: COLORS.dark, marginBottom: 6 }}>
         <Lightbulb size={15} aria-hidden="true" /> Check it yourself
       </div>
@@ -77,18 +90,21 @@ function NotReviewedCard({ query, closeOnly, aiOn, user, onGoToAccount }) {
         <span className="sr-only">(opens in a new window)</span>
       </a>
       <AskTheTeam query={query} />
-      {aiOn && <AiAnswer query={query} user={user} onGoToAccount={onGoToAccount} />}
     </div>
   );
 }
 
-export default function FactCheckScreen({ topics, onOpenTopic, user = null, onGoToAccount, initialQuery = "" }) {
+export default function FactCheckScreen({ topics, onOpenTopic, user = null, onGoToAccount, initialQuery = "", onClaimsAdded }) {
   const [query, setQuery] = useState(initialQuery);
   const aiOn = useAiAnswersOn();
 
   const { results, closeOnly, searched } = useMemo(() => {
     if (!query.trim()) return { results: topics, closeOnly: false, searched: false };
-    return { ...searchTopics(topics, query), searched: true };
+    const found = searchTopics(topics, query);
+    // A question of two or more words that isn't really the same claim as any we have ("does
+    // orange juice make you orange") gets the AI offer, with the closest claims under it.
+    const notTheSame = found.queryWords.length >= 2 && sameClaims(topics, query).length === 0;
+    return { ...found, closeOnly: found.closeOnly || (found.results.length > 0 && notTheSame), searched: true };
   }, [query, topics]);
 
   const nothingFound = searched && results.length === 0;
@@ -132,19 +148,22 @@ export default function FactCheckScreen({ topics, onOpenTopic, user = null, onGo
             }}
           />
         </div>
+        <div style={{ marginTop: 10 }}>
+          <ScreenshotCheck aiOn={aiOn} user={user} onGoToAccount={onGoToAccount} onPick={setQuery} />
+        </div>
       </div>
 
       <div style={{ padding: "8px 20px 20px" }}>
         <p role="status" aria-live="polite" className="sr-only">
           {searched ? (nothingFound ? "No reviewed claims match." : `${results.length} claims found.`) : ""}
         </p>
-        {(nothingFound || closeOnly) && <NotReviewedCard query={query} closeOnly={closeOnly} aiOn={aiOn} user={user} onGoToAccount={onGoToAccount} />}
-        {searched && results.length > 0 && (
-          <SectionLabel>{closeOnly ? "Closest claims we've reviewed" : "Claims we've reviewed"}</SectionLabel>
-        )}
-        {results.map((t) => (
+        {(nothingFound || closeOnly) && <NotReviewedCard query={query} closeOnly={closeOnly} aiOn={aiOn} user={user} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} onClaimsAdded={onClaimsAdded} />}
+        {searched && results.length > 0 && !closeOnly && <SectionLabel>Claims we've reviewed</SectionLabel>}
+        {/* Loosely similar claims answer a different question, so they're left out. */}
+        {(closeOnly ? [] : results).map((t) => (
           <ClaimRow key={t.id} topic={t} onOpen={onOpenTopic} />
         ))}
+        <SubmitClaim aiOn={aiOn} user={user} onGoToAccount={onGoToAccount} onOpenTopic={onOpenTopic} onClaimsAdded={onClaimsAdded} />
       </div>
     </div>
   );

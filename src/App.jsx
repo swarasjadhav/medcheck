@@ -1,8 +1,10 @@
 // The app shell: header, screens, tab bar, and moving between screens.
 // Each screen lives in src/screens/. Shared UI is in src/ui.jsx.
 import React, { useEffect, useState } from "react";
-import { Home, FileSearch, HelpCircle, Bookmark, User } from "lucide-react";
+import { Home, FileSearch, HelpCircle, Bookmark, User, MessageCircle } from "lucide-react";
 import { cachedClaims, loadClaims } from "./lib/claims.js";
+import { ReadyNotes } from "./WaitingClaims.jsx";
+import { readWaiting } from "./lib/waiting-claims.js";
 import { pathFor, parsePath } from "./routes.js";
 import { parseAppLink } from "./lib/deep-link.js";
 import { isNativeApp } from "./config.js";
@@ -18,10 +20,13 @@ import SavedScreen from "./screens/SavedScreen.jsx";
 import AccountScreen from "./screens/AccountScreen.jsx";
 import HowWeRateScreen from "./screens/HowWeRateScreen.jsx";
 import ReviewScreen from "./screens/ReviewScreen.jsx";
+import ChatScreen from "./screens/ChatScreen.jsx";
+import Welcome, { shouldShowWelcome } from "./Welcome.jsx";
 
 const TABS = [
   { id: "feed", label: "Feed", Icon: Home },
   { id: "check", label: "Fact Check", Icon: FileSearch },
+  { id: "ask", label: "Ask", Icon: MessageCircle },
   { id: "quiz", label: "Quiz", Icon: HelpCircle },
   { id: "saved", label: "Saved", Icon: Bookmark },
 ];
@@ -29,6 +34,7 @@ const TABS = [
 const PAGE_TITLES = {
   feed: "MedCheck: what the evidence says about health claims",
   check: "Check a claim · MedCheck",
+  ask: "Ask MedCheck · MedCheck",
   quiz: "Quiz · MedCheck",
   saved: "Saved claims · MedCheck",
   account: "Account · MedCheck",
@@ -89,6 +95,7 @@ export default function App() {
     };
   }, []);
 
+  const [welcome, setWelcome] = useState(() => shouldShowWelcome(parsePath(window.location.pathname).screen));
   const auth = useAuth();
   const saves = useSavedClaims(auth.user);
 
@@ -106,6 +113,23 @@ export default function App() {
   };
 
   const openTopic = (topic) => go("claim", topic.id);
+  // After the AI adds a claim, reload the list so it shows up in Feed, search and the chat.
+  const reloadClaims = () => loadClaims().then(({ topics }) => setTopics(topics), () => {});
+
+  // "Tell me when it's ready": while claims are waiting for the team, check the claims list again
+  // whenever MedCheck comes back to the screen (at most every 2 minutes) and every 10 minutes.
+  useEffect(() => {
+    let last = Date.now();
+    const check = () => {
+      if (document.visibilityState !== "visible" || !readWaiting().length || Date.now() - last < 120_000) return;
+      last = Date.now();
+      reloadClaims();
+    };
+    const timer = setInterval(check, 600_000);
+    document.addEventListener("visibilitychange", check);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", check); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const goBack = () => {
     // Opened from inside the app: use the browser's history.
@@ -196,10 +220,12 @@ export default function App() {
       </header>
 
       <main id="main" tabIndex={-1} className="app-main">
+        {screen !== "claim" && screen !== "review" && <ReadyNotes topics={TOPICS} onOpenTopic={openTopic} />}
         {screen === "feed" && (
           <FeedScreen topics={TOPICS} onOpenTopic={openTopic} isSaved={saves.isSaved} onToggleSave={saves.toggle} />
         )}
-        {screen === "check" && <FactCheckScreen key={search.n} initialQuery={search.query} topics={TOPICS} onOpenTopic={openTopic} user={auth.user} onGoToAccount={() => go("account")} />}
+        {screen === "check" && <FactCheckScreen key={search.n} initialQuery={search.query} topics={TOPICS} onOpenTopic={openTopic} user={auth.user} onGoToAccount={() => go("account")} onClaimsAdded={reloadClaims} />}
+        {screen === "ask" && <ChatScreen topics={TOPICS} onOpenTopic={openTopic} user={auth.user} onGoToAccount={() => go("account")} onClaimsAdded={reloadClaims} />}
         {screen === "quiz" && <QuizScreen topics={TOPICS} onOpenTopic={openTopic} />}
         {screen === "saved" && (
           <SavedScreen
@@ -213,7 +239,7 @@ export default function App() {
           />
         )}
         {screen === "account" && (
-          <AccountScreen auth={auth} savedCount={saves.savedIds.length} onOpenHowWeRate={() => go("howWeRate")} onOpenVolunteer={() => go("volunteer")} />
+          <AccountScreen auth={auth} savedCount={saves.savedIds.length} onOpenHowWeRate={() => go("howWeRate")} onOpenVolunteer={() => go("volunteer")} onOpenReview={() => go("review")} />
         )}
         {screen === "volunteer" && <VolunteerScreen user={auth.user} onGoToAccount={() => go("account")} />}
         {screen === "howWeRate" && <HowWeRateScreen onBack={goBack} />}
@@ -225,11 +251,14 @@ export default function App() {
             saved={activeTopic ? saves.isSaved(activeTopic.id) : false}
             onToggleSave={saves.toggle}
             onOpenHowWeRate={() => go("howWeRate")}
+            topics={TOPICS}
+            onOpenTopic={openTopic}
           />
         )}
       </main>
 
       <TabBar active={activeTab} onChange={(next) => go(next)} />
+      {welcome && <Welcome onDone={() => setWelcome(false)} onAsk={() => { setWelcome(false); go("ask"); }} />}
     </div>
   );
 }

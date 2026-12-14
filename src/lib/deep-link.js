@@ -24,6 +24,7 @@ export function parseAppLink(link) {
   }
   const query = (url.searchParams.get("q") || "").trim().slice(0, 200);
   if (path === "/check") return { screen: "check", claimId: null, query };
+  if (path === "/ask") return { screen: "ask", claimId: null, query: "" };
   const claim = path.match(/^\/claim\/([^/]+)$/i);
   if (claim && ID.test(claim[1].toLowerCase())) return { screen: "claim", claimId: claim[1].toLowerCase(), query: "" };
   if (path === "" || path === "/") return { screen: "feed", claimId: null, query: "" };

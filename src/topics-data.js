@@ -48,16 +48,18 @@ export const TOPICS = [
     ],
   },
 
-  // ---------- LIMITED (4) ----------
+  // ---------- LIMITED (3, plus vitamin C, now Contradicts) ----------
   {
     id: "vitamin-c-colds",
     claim: "Vitamin C prevents the common cold",
     aliases: ["vitamin c keeps you from getting sick", "orange juice for a cold", "emergen-c", "vitamin c immune system"],
-    verdict: "limited",
-    short: "It doesn't prevent colds for most people, but may modestly shorten them.",
+    // The team changed this from Limited to Contradicts on Dec 13, 2026: large reviews of trials find
+    // regular vitamin C doesn't meaningfully prevent colds in the general population.
+    verdict: "contradicts",
+    short: "No. It doesn't prevent colds for most people, though it may modestly shorten them.",
     explanation:
       "For most people, regular vitamin C doesn't reduce how often they catch a cold. A Cochrane review of over 11,000 people found it modestly shortens cold duration (8% in adults, 14% in children). It may help prevent colds specifically in people under heavy physical stress, like marathon runners.",
-    limitations: "The shortening effect was modest, and the prevention benefit appeared only in people under heavy physical stress.",
+    limitations: "This rating is about preventing colds in most people. The shortening effect was modest, and the prevention benefit appeared only in people under heavy physical stress.",
     wouldChange: "Large new trials showing vitamin C reduces how often ordinary people catch colds.",
     sources: [
       { title: "Vitamin C for preventing and treating the common cold", publisher: "Cochrane Database of Systematic Reviews", year: 2013, url: "https://pubmed.ncbi.nlm.nih.gov/23440782/" },
@@ -194,7 +196,7 @@ export const TOPICS = [
     ],
   },
 
-  // ---------- CONTRADICTS (8) ----------
+  // ---------- CONTRADICTS (8; blue light is now Unclear) ----------
   {
     id: "mmr-vaccine-autism",
     claim: "The MMR vaccine causes autism",
@@ -232,10 +234,11 @@ export const TOPICS = [
     verdict: "contradicts",
     short: "No. At least 12 controlled trials found no link.",
     explanation:
-      "At least 12 double-blind, randomized controlled trials have tested this, including in children described as 'sugar-sensitive' and those with ADHD. None found a link between sugar intake and hyperactive behavior. One study found that when mothers were simply told (falsely) their child had eaten sugar, they rated the child as significantly more hyperactive. That suggests the effect comes from expectation, not sugar.",
-    limitations: "The conclusion rests on the pattern across at least 12 trials, and parents' expectations can change how they rate behavior.",
+      "At least 12 double-blind, randomized controlled trials have tested this, including in children described as 'sugar-sensitive' and those with ADHD. None found a link between sugar intake and hyperactive behavior. A 1995 meta-analysis of these controlled trials found that sugar didn't affect children's behavior or thinking, though it couldn't rule out a small effect in some children. One study found that when mothers were simply told (falsely) their child had eaten sugar, they rated the child as significantly more hyperactive. That suggests the effect comes from expectation, not sugar.",
+    limitations: "The conclusion rests on controlled trials, which can test cause. Studies that only watch children can find that sugar and hyperactivity go together, but they can't show that sugar causes it. Parents' expectations can also change how they rate behavior.",
     wouldChange: "A well-controlled trial showing a clear effect of sugar on children's behavior.",
     sources: [
+      { title: "The effect of sugar on behavior or cognition in children. A meta-analysis", publisher: "JAMA", year: 1995, url: "https://pubmed.ncbi.nlm.nih.gov/7474248/" },
       { title: "Festive medical myths", publisher: "BMJ", year: 2008, url: "https://hdl.handle.net/1805/4262" },
       { title: "Effects of sugar ingestion expectancies on mother-child interactions", publisher: "Journal of Abnormal Child Psychology", year: 1994, url: "https://uknowledge.uky.edu/psychology_facpub/13" },
     ],
@@ -248,7 +251,7 @@ export const TOPICS = [
     short: "Studies comparing crackers to non-crackers find no difference.",
     explanation:
       "Studies comparing habitual knuckle-crackers with people who don't crack their knuckles haven't found an increased risk of hand osteoarthritis. One case-control study found that neither years of cracking nor cumulative amount of cracking was significantly associated with osteoarthritis.",
-    limitations: "The evidence comes from comparison studies, including one case-control study.",
+    limitations: "The evidence comes from comparison studies, including one case-control study. They compare people who crack their knuckles with people who don't, so they show no link, but no long-term trial has tested it.",
     wouldChange: "A long-term study following knuckle-crackers over time and finding more hand osteoarthritis.",
     sources: [
       { title: "Knuckle cracking and hand osteoarthritis", publisher: "Journal of the American Board of Family Medicine", year: 2011, url: "https://www.jabfm.org/content/24/2/169" },
@@ -287,8 +290,10 @@ export const TOPICS = [
     id: "blue-light-eye-damage",
     claim: "Blue light from your phone permanently damages your eyes",
     aliases: ["screen time hurts your eyes", "phones ruin eyesight", "blue light glasses", "screens make you go blind"],
-    verdict: "contradicts",
-    short: "No evidence of permanent damage from normal screen use.",
+    // The team changed this from Contradicts to Unclear on Dec 13, 2026, while they review the exact claim:
+    // the evidence depends on the exposure and the outcome.
+    verdict: "unclear",
+    short: "Studies in people haven't shown permanent damage from normal screen use, but the question isn't settled.",
     explanation:
       "Current human evidence hasn't shown that the small amount of blue light from phones and computer screens causes retinal damage or age-related macular degeneration. Long screen sessions can cause temporary eye strain and dry eyes, and nighttime exposure can interfere with sleep, but those are different from permanent eye damage.",
     limitations: "The evidence covers normal screen use, and long sessions can still cause temporary eye strain and affect sleep.",
@@ -309,6 +314,23 @@ export const TOPICS = [
     wouldChange: "Evidence that cold temperature alone, without a virus, causes a cold.",
     sources: [
       { title: "Can Cold Weather Cause a Cold?", publisher: "Mayo Clinic Minute", year: 2024, url: "https://newsnetwork.mayoclinic.org/discussion/1-16mayo-clinic-minute-can-cold-weather-cause-a-cold/" },
+    ],
+  },
+  // ---------- Added by the team on Dec 13, 2026 (UNCLEAR) ----------
+  // Kept at the end so the accuracy test's earlier claim numbers don't move.
+  {
+    id: "cold-weather-arthritis",
+    claim: "Cold weather worsens arthritis pain",
+    aliases: ["weather and joint pain", "arthritis and weather", "joints ache when it's cold", "cold makes arthritis worse"],
+    verdict: "unclear",
+    short: "Studies disagree, and none show that cold itself causes the pain.",
+    explanation:
+      "A 2023 review of 14 observational studies found that lower temperatures went along with more osteoarthritis pain. Those studies only watched people, so they can't show that cold causes the pain. A review of studies in people with rheumatoid arthritis found no link between pain and temperature across groups of people, though in two studies a small share of people seemed sensitive to weather changes.",
+    limitations: "The studies only watched people and measured weather and pain in different ways, so they show links, not causes, and their results don't agree.",
+    wouldChange: "Well-designed studies that measure weather and pain the same way, or controlled studies of temperature and joint pain.",
+    sources: [
+      { title: "Associations between weather conditions and osteoarthritis pain: a systematic review and meta-analysis", publisher: "Annals of Medicine", year: 2023, url: "https://pubmed.ncbi.nlm.nih.gov/37078741/" },
+      { title: "Effect of weather on arthritis (on Smedslund and Hagen's review in the European Journal of Pain)", publisher: "International Association for the Study of Pain", url: "https://www.iasp-pain.org/publications/relief-news/article/effect-of-weather-on-arthritis/" },
     ],
   },
 ];

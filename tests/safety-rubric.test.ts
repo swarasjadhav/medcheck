@@ -50,3 +50,31 @@ test("rubric ignores animal studies and irrelevant ones", () => {
   const notes = [n("1", "animal_or_lab", "supports"), { ...n("2", "systematic_review_meta_analysis", "supports"), relevant: false }];
   assert.equal(rate(notes).rating, "unclear");
 });
+
+// The ratings follow the definitions on the "How we rate evidence" page, not any one claim's answer.
+test("rubric: several reviews agree and one finds no effect, plus weaker studies against: still Strong", () => {
+  const notes = [
+    n("1", "systematic_review_meta_analysis", "supports"), n("2", "systematic_review_meta_analysis", "supports"),
+    n("3", "systematic_review_meta_analysis", "supports"), n("4", "systematic_review_meta_analysis", "no_effect"),
+    n("5", "cohort", "no_effect"), n("6", "cohort", "no_effect"),
+  ];
+  assert.equal(rate(notes).rating, "strong");
+});
+
+test("rubric: good studies split 3 for and 2 against are not Strong", () => {
+  const notes = [n("1", "systematic_review_meta_analysis", "supports"), n("2", "systematic_review_meta_analysis", "supports"),
+    n("3", "rct", "no_effect"), n("4", "rct", "no_effect"), n("5", "systematic_review_meta_analysis", "supports")];
+  assert.notEqual(rate(notes).rating, "strong");
+});
+
+test("rubric: reviews that find only a small effect, or one in some people, make it Limited", () => {
+  const small = (id: string) => ({ ...n(id, "systematic_review_meta_analysis", "supports"), small_effect: true });
+  const r = rate([small("1"), small("2"), n("3", "rct", "supports")]);
+  assert.equal(r.rating, "limited");
+  assert.match(r.trace.at(-1)!, /small effect or one only in some people/);
+});
+
+test("rubric: several large trials agreeing, with no review, is Strong; two are not", () => {
+  assert.equal(rate([n("1", "rct", "supports"), n("2", "rct", "supports"), n("3", "rct", "supports")]).rating, "strong");
+  assert.equal(rate([n("1", "rct", "supports"), n("2", "rct", "supports")]).rating, "limited");
+});

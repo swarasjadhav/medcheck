@@ -1,9 +1,9 @@
-// Saving an agent draft for the team, and the optional publish-with-no-person path.
-// Used by api/team-draft.ts, api/ai-answer.ts and scripts/draft-claims.ts.
+// Saving an agent draft for the team. An AI draft is never published by code: it waits in the
+// team's review queue until a team member approves it (publish_draft in the database).
+// Used by api/team-draft.ts, api/ai-answer.ts, api/submit-claim.ts, api/cron-draft.ts and scripts/draft-claims.ts.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { draftToContent, type Draft } from "./agent.js";
 import type { CheckResult } from "./verify.js";
-import { adviceKind } from "./safety.js";
 
 export function slugify(text: string): string {
   const s = text.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
@@ -14,14 +14,12 @@ export type SavedDraft = {
   draftId: string;
   claimId: string;
   checkPassed: boolean;
-  published: "no" | "yes_without_person";
-  publishNote?: string;
 };
 
-/** Saves a finished agent draft as a claim_draft waiting for review. Never marks it published itself. */
+/** Saves a finished agent draft as a claim_draft waiting for a team member's review. Never publishes it. */
 export async function saveAgentDraft(
   admin: SupabaseClient, claimText: string, d: Draft, check: CheckResult,
-  opts: { claimId?: string; createdBy?: string | null; autoPublish?: boolean; startedBy?: string } = {},
+  opts: { claimId?: string; createdBy?: string | null; startedBy?: string; extra?: Record<string, unknown>; costUsd?: number } = {},
 ): Promise<SavedDraft> {
   let claimId = opts.claimId ?? slugify(claimText);
   if (!opts.claimId) {
@@ -52,16 +50,12 @@ export async function saveAgentDraft(
     checker: {
       rating: check.checkerRating ?? null, category: check.checkerCategory ?? null, tokens: check.tokens,
       ...(opts.startedBy ? { started_by: opts.startedBy } : {}),
+      ...(opts.extra ?? {}),
     },
-    est_cost_usd: check.cost_usd,
+    // The drafting jobs record the whole claim's cost (draft and check) here, to keep to their own caps.
+    est_cost_usd: opts.costUsd ?? check.cost_usd,
   });
-  const saved: SavedDraft = { draftId: data.id, claimId, checkPassed, published: "no" };
-  // Publishing with no person only happens if the team switched it on in review_settings AND
-  // recorded a passed accuracy test. The database checks every rule itself; this just asks.
-  if (opts.autoPublish !== false && checkPassed && d.category === "general_health_claim" && !adviceKind(claimText)) {
-    const { error: pubErr } = await admin.rpc("auto_publish_ai_draft", { p_draft: data.id });
-    if (pubErr) saved.publishNote = pubErr.message;
-    else saved.published = "yes_without_person";
-  }
-  return saved;
+  // The team decided (Dec 13) that a person approves every AI rating before anyone sees it, so this
+  // never calls auto_publish_ai_draft, whatever the database switch says.
+  return { draftId: data.id, claimId, checkPassed };
 }

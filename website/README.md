@@ -4,11 +4,21 @@ Plain HTML and CSS, no build step. This is the public site for MedCheck: the hom
 
 | Page | Address after deploy |
 | --- | --- |
-| `index.html` | `/` |
+| `index.html` | `/` (Home tab) |
+| `why.html` | `/why` (Why we made it) |
+| `features.html` | `/features` (What it does) |
+| `different.html` | `/different` (How it's different) |
+| `screens.html` | `/screens` (Screens) |
+| `ai.html` | `/ai` (AI) |
+| `contact.html` | `/contact` (Get it & contact) |
 | `privacy.html` | `/privacy` |
 | `terms.html` | `/terms` |
 | `support.html` | `/support` |
 | `delete-account.html` | `/delete-account` |
+
+## Tabs
+
+Each topic is its own page, and the tab bar at the top of every page shows which one you're on. To add or rename a tab, change the `<nav class="tabs">` block on every page the same way, and mark the page's own tab with `aria-current="page"`.
 
 ## Before you publish
 
@@ -30,3 +40,11 @@ python3 -m http.server 8080
 2. Project name: `medcheck-website`. Root Directory: `website`. Framework Preset: Other. Leave the build command empty.
 3. Deploy. `vercel.json` in this folder turns on clean addresses, so `privacy.html` is served at `/privacy`.
 4. In the **app** project on Vercel, set `VITE_WEBSITE_URL` to this site's address and redeploy, so the app's Account screen links here.
+
+## Also served by the app at /site
+
+`npm run build` copies this folder into the app's build as `dist/site`, so the app's own address shows the website at `/site` (for example `https://medcheck-steel.vercel.app/site` once it's merged). That's why every link in these pages is relative (`styles.css`, `privacy.html`), so the pages work both at `/site` and on their own.
+
+## App pictures
+
+`img/screens/` holds pictures of the real web app, taken at phone size (500 by 940). To replace one, take a new screenshot at the same size and keep the file name. The Ask picture on the home page is drawn in HTML, in the `phone-drawn` block of `screens.html`.

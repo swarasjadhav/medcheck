@@ -1,23 +1,32 @@
-// GET /api/cron-draft: the weekly AI drafting job. Vercel Cron calls it (schedule in vercel.json).
-// Off unless AI_CRON_ENABLED=true AND the database switch for publishing without a person is on
-// with a passed accuracy test recorded (the same switch as AI answers). Needs CRON_SECRET, which
-// Vercel sends with every cron call, so nobody else can start it. A draft that passes every check
-// is published as "Summarized by AI" (the database re-checks the rules); the rest are held.
-// What it picks and its limits: api/_lib/autodraft.ts.
-import Anthropic from "@anthropic-ai/sdk";
+// GET /api/cron-draft: the nightly AI job. While data/claim-ideas.txt still has ideas MedCheck
+// hasn't drafted, each night drafts AI_CRON_DAILY_IDEAS (default 25) of them, as "idea list" claims
+// against the idea list's own cap. Once the list is empty, each night it finds up to
+// AI_CRON_DAILY_CLAIMS (default 20) NEW health claims people commonly hear and drafts them for the team.
+// When Google's free requests for the day run out, the run stops and the next night carries on. Vercel Cron calls it
+// several times each night (schedules in vercel.json), because one run can only do 2 or 3 claims
+// before Vercel's 5-minute limit; each run carries on where the last stopped.
+// Where new claims come from, and how repeats and unsafe topics are kept out: api/_lib/autodraft.ts.
+// Off unless AI_CRON_ENABLED=true AND the database AI switch is on with a passed safety test
+// recorded (the same switch as AI answers). Needs CRON_SECRET, which Vercel sends with every cron
+// call, so nobody else can start it. Vercel runs cron jobs on Production only, never on previews.
+// Every draft goes to the team's review queue; none is published until a team member approves it.
+// Its spending has its own daily cap (AI_CRON_DAILY_BUDGET_USD, default $1) and doesn't count toward
+// the app's AI_DAILY_BUDGET_USD, so it never uses up people's searches. Its records are rows in
+// ai_checks with started_by "nightly new claims" (api/_lib/draftjob.ts).
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { draftClaim, makeAsk } from "./_lib/agent.js";
-import { runAutoDraft, envSettings } from "./_lib/autodraft.js";
-import { knownClaims } from "./_lib/dedupe.js";
-import { saveAgentDraft } from "./_lib/drafts.js";
-import { adminClient, dailyBudgetUsd } from "./_lib/server.js";
-import { makeFindSites } from "./_lib/sites.js";
-import { verifyDraft } from "./_lib/verify.js";
+import { makeGen } from "./_lib/gemini.js";
+import { envSettings, filterNewClaims, pickTopics, runNightly, type Existing } from "./_lib/autodraft.js";
+import { FINDING, NIGHTLY_RUN, IDEA_LIST_RUN, makeDraftJob, utcMidnight } from "./_lib/draftjob.js";
+import { brainstormClaims, findPopularClaims, pagesForToday, parsePageList } from "./_lib/popular.js";
+import { adminClient } from "./_lib/server.js";
 
 export const config = { maxDuration: 300 };
-const STARTED_BY = "weekly AI job";
+
+const lines = async (file: string) =>
+  (await readFile(path.join(process.cwd(), "data", file), "utf8").catch(() => ""))
+    .split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const secret = process.env.CRON_SECRET;
@@ -25,49 +34,64 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const settings = envSettings(process.env);
   if (!settings.enabled) return res.status(200).json({ ran: false, reason: "AI_CRON_ENABLED isn't true." });
   const admin = adminClient();
-  if (!admin || !process.env.ANTHROPIC_API_KEY) return res.status(500).json({ error: "The AI isn't set up yet." });
-  // No accuracy test recorded, or publishing without a person switched off: don't spend anything.
+  if (!admin || !process.env.GEMINI_API_KEY) return res.status(500).json({ error: "The AI isn't set up yet." });
+  // No safety test recorded, or the AI switch off: don't spend anything.
   const { data: on } = await admin.rpc("ai_answers_enabled");
-  if (on !== true) return res.status(200).json({ ran: false, reason: "Turn on publishing without a person (after the accuracy test passes) first." });
-  const client = new Anthropic();
+  if (on !== true) return res.status(200).json({ ran: false, reason: "Turn on the AI switch (after the safety test passes) first." });
+  const gen = makeGen();
+  const job = makeDraftJob(admin, gen, NIGHTLY_RUN);
+  const ideaRun = makeDraftJob(admin, gen, IDEA_LIST_RUN);
   const started = Date.now();
 
-  const out = await runAutoDraft({
-    ...settings,
+  const out = await runNightly({
+    ideas: {
+      perNight: settings.dailyIdeas,
+      capUsd: settings.ideaListBudgetUsd,
+      left: async () => {
+        const [all, known] = await Promise.all([lines("claim-ideas.txt"), ideaRun.known()]);
+        return pickTopics([], all, known, all.length);
+      },
+      doneToday: async () => (await ideaRun.totals(utcMidnight())).done.length,
+      spentUsd: async () => (await ideaRun.totals()).spent_usd,
+      draft: (claim) => ideaRun.draftOne(claim),
+    },
+    dailyClaims: settings.dailyClaims,
+    dailyBudgetUsd: settings.dailyBudgetUsd,
     timeLeftMs: () => 280_000 - (Date.now() - started),
-    alreadyRanThisWeek: async () => {
-      const since = new Date(Date.now() - 6 * 86_400_000).toISOString();
-      const { data } = await admin.from("ai_checks").select("id").gte("created_at", since)
-        .contains("checker", { started_by: STARTED_BY }).limit(1);
-      return Boolean(data?.length);
+    today: async () => {
+      const t = await job.totals(utcMidnight());
+      return { tried: t.tried, spent_usd: t.spent_usd };
     },
-    requests: async () => {
-      const { data } = await admin.from("claim_requests").select("claim_text").eq("status", "new")
-        .order("created_at", { ascending: true }).limit(200);
-      return (data ?? []).map((r) => r.claim_text as string);
-    },
-    ideas: async () => {
-      const text = await readFile(path.join(process.cwd(), "data", "claim-ideas.txt"), "utf8").catch(() => "");
-      return text.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
-    },
-    known: () => knownClaims(admin),
-    takeQuota: async () => {
-      const { data, error } = await admin.rpc("take_ai_quota", { p_user: null, p_user_limit: 0, p_budget_usd: dailyBudgetUsd() });
-      return !error && data === true;
-    },
-    draft: async (claim) => {
-      const d = await draftClaim(claim, { ask: makeAsk(client), findSites: makeFindSites(client) });
-      let cost = d.cost_usd;
-      if (d.status !== "ai_draft") {
-        await admin.rpc("add_ai_spend", { p_cost_usd: cost });
-        return { cost_usd: cost, outcome: d.status };
+    findNew: async (want) => {
+      // Everything MedCheck has or tried, so nothing is suggested twice.
+      const [known, ideas, ideaRows, myRows, { data: claims }, { data: drafts }] = await Promise.all([
+        job.known(), lines("claim-ideas.txt"), ideaRun.totals(), job.totals(),
+        admin.from("claims").select("claim, aliases").limit(10000),
+        admin.from("claim_drafts").select("content").neq("status", "rejected").limit(10000),
+      ]);
+      const existing: Existing[] = [
+        ...(claims ?? []).map((c) => ({ claim: String(c.claim ?? ""), aliases: (c.aliases as string[] | null) ?? [] })),
+        ...(drafts ?? []).map((d) => ({ claim: String((d.content as { claim?: string })?.claim ?? "") })),
+        ...ideas.map((claim) => ({ claim })),
+        ...ideaRows.done.map((claim) => ({ claim })),
+        ...myRows.done.map((claim) => ({ claim })),
+      ].filter((e) => e.claim);
+      let cost = 0;
+      // 1. The trusted sites' myth-and-fact pages (two a run, rotating).
+      const pages = pagesForToday(parsePageList((await lines("myth-pages.txt")).join("\n")), 2);
+      const fromPages = await findPopularClaims(gen, pages).catch(() => ({ claims: [] as string[], cost_usd: 0 }));
+      cost += fromPages.cost_usd;
+      let claims_ = filterNewClaims(fromPages.claims, known, existing, want);
+      // 2. Gemini's list of common health beliefs, told what MedCheck already has.
+      if (claims_.length < want) {
+        const more = await brainstormClaims(gen, existing.map((e) => e.claim));
+        cost += more.cost_usd;
+        claims_ = filterNewClaims([...claims_, ...more.claims], known, existing, want);
       }
-      const check = await verifyDraft(claim, d, { client });
-      cost += check.cost_usd;
-      await admin.rpc("add_ai_spend", { p_cost_usd: cost });
-      const saved = await saveAgentDraft(admin, claim, d, check, { autoPublish: true, startedBy: STARTED_BY });
-      return { cost_usd: cost, outcome: saved.published === "yes_without_person" ? "published as Summarized by AI" : check.pass ? "held: passed the AI check, not published" : "held: failed the AI check" };
+      if (cost) await job.log("(finding new claims)", FINDING, cost);
+      return { claims: claims_, cost_usd: cost };
     },
+    draft: (claim) => job.draftOne(claim),
   });
   return res.status(200).json(out);
 }

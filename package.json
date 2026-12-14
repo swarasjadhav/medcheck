@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node scripts/prerender-claims.mjs",
+    "build": "vite build && node scripts/prerender-claims.mjs && node scripts/copy-site.mjs",
     "preview": "vite preview",
     "test": "node --import tsx --test tests/*.test.ts",
     "typecheck": "tsc -p tsconfig.json",
@@ -15,11 +15,11 @@
     "app:ios": "npx cap open ios"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.20.0",
     "@capacitor/android": "^8.6.3",
     "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.6.3",
     "@capacitor/ios": "^8.6.3",
+    "@google/genai": "^3.9.0",
     "@supabase/supabase-js": "^2.110.0",
     "fast-xml-parser": "^5.12.1",
     "lucide-react": "^0.383.0",

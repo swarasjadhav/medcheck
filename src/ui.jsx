@@ -1,7 +1,7 @@
 // Small pieces of UI shared by several screens.
 import React, { useEffect, useRef, useState } from "react";
 import { Bookmark, BookmarkCheck, Share2 } from "lucide-react";
-import { EVIDENCE_LEVELS } from "./evidence-levels.js";
+import { EVIDENCE_LEVELS, LEVEL_THEMES } from "./evidence-levels.js";
 import { claimUrl } from "./routes.js";
 
 export const COLORS = {
@@ -39,6 +39,20 @@ export function Logo({ size = 22 }) {
 }
 
 // The four-bar evidence meter. Screen readers hear "Evidence: Limited evidence, 3 of 4".
+/** The plain verdict ("True", "False"...) for a rating, with one line on what it means. */
+export function Verdict({ level }) {
+  const info = EVIDENCE_LEVELS[level];
+  if (!info) return null;
+  return (
+    <p style={{ margin: "0 0 8px", display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: 8 }}>
+      <span style={{ fontFamily: SANS, fontWeight: 700, fontSize: 15, color: info.text, background: LEVEL_THEMES[level].tint, border: `1px solid ${info.color}`, borderRadius: 999, padding: "3px 12px" }}>
+        Verdict: {info.verdict}
+      </span>
+      <span style={{ fontFamily: SANS, fontSize: 13, color: COLORS.muted }}>{info.verdictNote}</span>
+    </p>
+  );
+}
+
 export function EvidenceMeter({ level, size = "md", onDark = false }) {
   const info = EVIDENCE_LEVELS[level];
   const height = size === "sm" ? 14 : 20;
@@ -57,7 +71,7 @@ export function EvidenceMeter({ level, size = "md", onDark = false }) {
               height: height - i * (size === "sm" ? 2 : 3),
               alignSelf: "flex-end",
               borderRadius: 2,
-              background: i < info.value ? info.color : onDark ? "rgba(250,248,244,0.25)" : COLORS.border,
+              background: i < info.value ? (onDark ? LEVEL_THEMES[level].barOnDark : info.color) : onDark ? "rgba(250,248,244,0.25)" : COLORS.border,
             }}
           />
         ))}
@@ -109,8 +123,10 @@ export function ScreenTitle({ title, subtitle }) {
   );
 }
 
-// A claim in a list (Fact Check results, Saved, quiz review).
+// A claim in a list (Fact Check results, Saved, quiz review). Tinted by its rating.
 export function ClaimRow({ topic, onOpen, trailing }) {
+  const theme = LEVEL_THEMES[topic.verdict] || LEVEL_THEMES.unclear;
+  const info = EVIDENCE_LEVELS[topic.verdict] || EVIDENCE_LEVELS.unclear;
   return (
     <div style={{ display: "flex", alignItems: "stretch", gap: 8, marginBottom: 10 }}>
       <button
@@ -119,11 +135,14 @@ export function ClaimRow({ topic, onOpen, trailing }) {
           flex: 1,
           display: "block",
           textAlign: "left",
-          background: COLORS.white,
-          border: `1px solid ${COLORS.border}`,
-          borderRadius: 12,
+          background: theme.tint,
+          border: `1px solid ${info.color}40`,
+          borderLeft: `5px solid ${info.color}`,
+          borderRadius: 14,
           padding: "14px 16px",
+          minHeight: 44,
           cursor: "pointer",
+          boxShadow: "0 1px 2px rgba(26,46,53,0.06)",
         }}
       >
         <span

@@ -6,8 +6,14 @@
     <title>Privacy policy · MedCheck</title>
     <meta name="description" content="What information MedCheck collects, why, and how to delete it." />
     <meta name="theme-color" content="#1A2E35" />
-    <link rel="icon" href="/favicon-32.png" sizes="32x32" />
-    <link rel="stylesheet" href="/styles.css" />
+    <link rel="icon" href="favicon-32.png" sizes="32x32" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap"
+    />
+    <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
     <!--
@@ -17,10 +23,10 @@
     <a class="skip-link" href="#main">Skip to content</a>
     <header class="site-header">
       <div class="wrap">
-        <a class="brand" href="/"><img src="/icon.svg" alt="" />MedCheck</a>
+        <a class="brand" href="index.html"><img src="icon.svg" alt="" />MedCheck</a>
         <nav class="site-nav" aria-label="Main">
-          <a href="/">Home</a>
-          <a href="/support">Help</a>
+          <a href="index.html">Home</a>
+          <a href="support.html">Help</a>
         </nav>
       </div>
     </header>
@@ -59,16 +65,33 @@
         </ul>
         <p>We use this only to sign you in, sync your saved claims, and send emails about your account, like a link to confirm your email or reset your password. We don't send marketing emails.</p>
 
-        <h2>If you ask the AI about a claim</h2>
+        <h2>If you use the AI features</h2>
         <p>
-          When this feature is turned on and a search matches no claim our team has reviewed, you can ask an AI to
-          look for studies. We ask for your permission first. If you agree, the words you typed are sent to
-          <strong>Anthropic</strong>, the company that makes the Claude AI. Short search words based on your question
-          are sent to PubMed and MedlinePlus (both run by the U.S. National Library of Medicine), and Anthropic searches a
-          short list of trusted health websites (such as the CDC, WHO, NHS and Mayo Clinic) for it. Your name and email
-          are not sent. We keep the question and the AI's answer so we don't ask the AI the same question twice. If the
-          answer passes our checks, your question (without your name or email) may be published in MedCheck as a claim
-          labeled "Summarized by AI". You can withdraw your permission by emailing us.
+          When these features are turned on, you can ask an AI to check trusted sources for a claim (on the search
+          screen or in the Ask chat), or to read a screenshot. We ask for your permission first. If you agree, the words
+          you typed, or the screenshot you picked, are sent to <strong>Google</strong>, which runs the Gemini AI. Short
+          search words based on your question are sent to PubMed and MedlinePlus (both run by the U.S. National Library
+          of Medicine), and our server reads pages from a short list of trusted health websites (such as the CDC, WHO,
+          NHS and Mayo Clinic). Your name and email are not sent. Please crop names and faces out of screenshots first.
+          We don't keep screenshots. We keep the question and the AI's answer so we don't ask the AI the same question
+          twice. If the answer passes our checks, your question (without your name or email) may be published in
+          MedCheck as a claim labeled "Summarized by AI".
+        </p>
+        <p>
+          If you add a claim you saw online, the claim, your summary and the link are sent to Google's Gemini AI to
+          check them, and our server opens the link (only links on our list of trusted health websites). Your name and
+          email are not sent. We keep what you sent with your account so our team can review it. If it passes every
+          check, the claim is published in MedCheck labeled "Summarized by AI", with your link as one of its sources and
+          a summary written from the sources, not your words.
+        </p>
+        <p>
+          While MedCheck uses Google's free Gemini service, Google may keep what is sent and use it to improve its
+          products, and people at Google may read it. Don't send anything private. You can withdraw your permission by
+          emailing us.
+        </p>
+        <p>
+          "Simpler words" and "Read in another language" send only text that MedCheck already shows to Google, not
+          anything about you.
         </p>
 
         <h2>If you volunteer</h2>
@@ -86,7 +109,7 @@
           <li><strong>Vercel</strong> hosts the app and this website.</li>
           <li><strong>Our email delivery provider</strong> sends account emails.</li>
           <li><strong>Google Fonts</strong> provides the app's fonts.</li>
-          <li><strong>Anthropic</strong> runs the AI, only if you ask the AI about a claim (see above).</li>
+          <li><strong>Google</strong> runs the Gemini AI, only when you use an AI feature (see above).</li>
         </ul>
         <p>
           When your device connects to these services, they receive standard technical information such as your
@@ -113,7 +136,7 @@
         <p>
           You can delete your account at any time in the app: open <strong>Account</strong>, then tap
           <strong>Delete my account</strong>. This permanently deletes your email address and saved claims from our
-          database right away. You can also follow the steps on our <a href="/delete-account">delete your account</a>
+          database right away. You can also follow the steps on our <a href="delete-account.html">delete your account</a>
           page, or email us.
         </p>
         <p>
@@ -145,10 +168,10 @@
     <footer class="site-footer">
       <div class="wrap">
         <nav aria-label="Footer">
-          <a href="/privacy">Privacy policy</a>
-          <a href="/terms">Terms of use</a>
-          <a href="/support">Help and contact</a>
-          <a href="/delete-account">Delete your account</a>
+          <a href="privacy.html">Privacy policy</a>
+          <a href="terms.html">Terms of use</a>
+          <a href="support.html">Help and contact</a>
+          <a href="delete-account.html">Delete your account</a>
         </nav>
         <p>MedCheck is for education only and is not medical advice.</p>
       </div>

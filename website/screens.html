@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>See MedCheck on a phone</title>
+    <meta
+      name="description"
+      content="A look inside the MedCheck app: the feed, a claim, Fact Check, Ask, the quiz and ratings."
+    />
+    <meta name="theme-color" content="#1A2E35" />
+    <meta property="og:title" content="See MedCheck on a phone" />
+    <meta
+      property="og:description"
+      content="A look inside the MedCheck app: the feed, a claim, Fact Check, Ask, the quiz and ratings."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="icon-512.png" />
+    <link rel="icon" href="favicon-32.png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script>document.documentElement.classList.add("js");</script>
+  </head>
+  <body class="intro">
+    <!-- Icons used across the site. Each one is drawn for MedCheck. -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true" focusable="false">
+      <defs>
+        <symbol id="i-feed" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="7" rx="2" /><rect x="4" y="14" width="16" height="7" rx="2" /><path d="M7.5 6.5h6M7.5 17.5h4" /></symbol>
+        <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5L21 21" /><path d="M7.8 10.6l1.9 1.9 3.4-3.8" /></symbol>
+        <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4A2.5 2.5 0 0 1 4 13.5z" /><path d="M8.5 8.5h7M8.5 11.5h4.5" /></symbol>
+        <symbol id="i-book" viewBox="0 0 24 24"><path d="M3 5.5C5.5 4 8.5 4 12 6c3.5-2 6.5-2 9-.5v13c-2.5-1.5-5.5-1.5-9 .5-3.5-2-6.5-2-9-.5z" /><path d="M12 6v13" /></symbol>
+        <symbol id="i-meter" viewBox="0 0 24 24"><path d="M5 19v-4M10 19v-7M15 19v-10M20 19V5" /></symbol>
+        <symbol id="i-quiz" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.6 2.6 0 0 1 5 .9c0 1.8-2.5 2.2-2.5 3.8" /><path d="M12 17.2v.1" /></symbol>
+        <symbol id="i-save" viewBox="0 0 24 24"><path d="M6.5 3h11A1.5 1.5 0 0 1 19 4.5V21l-7-4.5L5 21V4.5A1.5 1.5 0 0 1 6.5 3z" /></symbol>
+        <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" /><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" /></symbol>
+        <symbol id="i-camera" viewBox="0 0 24 24"><rect x="3" y="6.5" width="18" height="13" rx="2.5" /><path d="M8.5 6.5L10 4h4l1.5 2.5" /><circle cx="12" cy="13" r="3.5" /></symbol>
+        <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 17.5h6M10 21h4" /><path d="M8.2 14.3A6.5 6.5 0 1 1 15.8 14.3c-.6.5-.8 1.1-.8 1.7v1.5H9V16c0-.6-.2-1.2-.8-1.7z" /></symbol>
+        <symbol id="i-pen" viewBox="0 0 24 24"><path d="M15 4.5l4.5 4.5L9 19.5H4.5V15z" /><path d="M13 6.5l4.5 4.5" /></symbol>
+        <symbol id="i-person" viewBox="0 0 24 24"><circle cx="10" cy="8" r="4" /><path d="M3 20.5c.8-3.5 3.5-5.5 7-5.5 1.5 0 2.8.4 3.9 1" /><path d="M15.5 18.5l2 2 3.8-4.2" /></symbol>
+        <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.5c0 4.5-3.2 8.2-7.5 9.5-4.3-1.3-7.5-5-7.5-9.5V6z" /><path d="M12 8.5v6M9 11.5h6" /></symbol>
+        <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9.5 3h5M10.5 3v5.5L5 18.5A1.7 1.7 0 0 0 6.5 21h11a1.7 1.7 0 0 0 1.5-2.5l-5.5-10V3" /><path d="M7.5 15h9" /></symbol>
+        <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></symbol>
+        <symbol id="i-split" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5" /><circle cx="18" cy="6" r="2.5" /><path d="M6 8.5v4.5h12V8.5" /><path d="M12 13v8" /><path d="M9.5 18.5L12 21l2.5-2.5" /></symbol>
+        <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z" /><path d="M3 12.5l9 5 9-5M3 17l9 5 9-5" /></symbol>
+        <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="M3.5 6.5L12 13l8.5-6.5" /></symbol>
+        <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z" /></symbol>
+        <symbol id="i-question" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4A2.5 2.5 0 0 1 4 13.5z" /><path d="M10 7.8a2 2 0 0 1 3.9.6c0 1.4-1.9 1.6-1.9 2.9" /><path d="M12 13.3v.1" /></symbol>
+        <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 11L12 4l8.5 7" /><path d="M6 9.5V20h12V9.5" /><path d="M10 20v-5.5h4V20" /></symbol>
+        <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" /></symbol>
+        <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5" /><path d="M10.5 18.5h3" /></symbol>
+        <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" /><path d="M18.5 16.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" /></symbol>
+      </defs>
+    </svg>
+
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="wrap header-top">
+        <a class="brand" href="index.html"><img src="icon.svg" alt="" width="32" height="32" />MedCheck</a>
+        <a class="header-cta" data-link="webApp" href="https://medcheck-steel.vercel.app">Open the app<svg class="ic"><use href="#i-arrow" /></svg></a>
+      </div>
+      <div class="wrap tabs-wrap">
+        <nav class="tabs" aria-label="Main">
+          <a class="tab" href="index.html"><svg class="ic"><use href="#i-home" /></svg><span>Home</span></a>
+          <a class="tab" href="why.html"><svg class="ic"><use href="#i-heart" /></svg><span>Why we made it</span></a>
+          <a class="tab" href="features.html"><svg class="ic"><use href="#i-layers" /></svg><span>What it does</span></a>
+          <a class="tab" href="different.html"><svg class="ic"><use href="#i-split" /></svg><span>How it's different</span></a>
+          <a class="tab" href="screens.html" aria-current="page"><svg class="ic"><use href="#i-phone" /></svg><span>Screens</span></a>
+          <a class="tab" href="ai.html"><svg class="ic"><use href="#i-spark" /></svg><span>AI</span></a>
+          <a class="tab" href="contact.html"><svg class="ic"><use href="#i-mail" /></svg><span>Get it & contact</span></a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <section id="screens" class="i-section dark">
+        <div class="wrap">
+          <div class="section-head reveal">
+            <p class="kicker">A look inside</p>
+            <h1 class="sec-title">See MedCheck on a phone</h1>
+            <p class="lead">These are pictures of the real app, taken from the web app.</p>
+          </div>
+
+          <div class="tour">
+            <div class="tour-row reveal">
+              <div class="phone"><span class="phone-notch" aria-hidden="true"></span><img src="img/screens/feed.jpg" width="500" height="940" loading="lazy" alt="The Feed screen, showing the claim Exercise helps treat depression, with the answer Yes, multiple trials show real benefit, rated Strong evidence." /></div>
+              <div class="tour-copy">
+                <span class="tour-tag"><svg class="ic"><use href="#i-feed" /></svg>Feed</span>
+                <h3>Scroll through checked claims</h3>
+                <p>The feed shows one claim at a time, with a short answer and its rating. Swipe for the next one, or tap "See the evidence" to read the full check.</p>
+              </div>
+            </div>
+
+            <div class="tour-row flip reveal">
+              <div class="phone"><span class="phone-notch" aria-hidden="true"></span><img src="img/screens/claim.jpg" width="500" height="940" loading="lazy" alt="A claim page for Exercise helps treat depression, with its Strong rating, a summary, the limits of the studies, and a source from the BMJ." /></div>
+              <div class="tour-copy">
+                <span class="tour-tag"><svg class="ic"><use href="#i-book" /></svg>A claim and its sources</span>
+                <h3>The rating, the reasons and the research</h3>
+                <p>Each claim explains what was studied, what the limits are, and links to the sources, like the review in the BMJ shown here.</p>
+              </div>
+            </div>
+
+            <div class="tour-row reveal">
+              <div class="phone"><span class="phone-notch" aria-hidden="true"></span><img src="img/screens/check.jpg" width="500" height="940" loading="lazy" alt="The Fact Check screen with the search does sugar make kids hyper, matched to the claim Sugar causes hyperactivity, rated Contradicts claim." /></div>
+              <div class="tour-copy">
+                <span class="tour-tag"><svg class="ic"><use href="#i-search" /></svg>Fact Check</span>
+                <h3>Search a claim the way you'd say it</h3>
+                <p>Here, "does sugar make kids hyper" finds the claim "Sugar causes hyperactivity", which the research contradicts.</p>
+              </div>
+            </div>
+
+            <div class="tour-row flip reveal">
+              <div class="phone phone-drawn" role="img" aria-label="A drawing of the Ask screen. Someone asks whether chewing gum stays in your stomach for seven years, and MedCheck answers that it hasn't reviewed this claim yet, so there's no rating, followed by links to MedlinePlus and PubMed.">
+                <span class="phone-notch" aria-hidden="true"></span>
+                <div class="chat" aria-hidden="true">
+                  <div class="chat-top"><img src="icon.svg" alt="" width="22" height="22" /> Ask MedCheck</div>
+                  <div class="bubble me">Does swallowed gum stay in your stomach for 7 years?</div>
+                  <div class="bubble bot">
+                    <p>MedCheck hasn't reviewed this claim yet, so there's no rating. Here's what trusted health sources have on it:</p>
+                    <span class="chat-link"><b>MedlinePlus</b> Health topic page</span>
+                    <span class="chat-link"><b>PubMed</b> Study</span>
+                    <span class="chat-link"><b>PubMed</b> Study</span>
+                  </div>
+                  <div class="bubble bot small">I'm also drafting a full check for our team to review and rate.</div>
+                  <div class="chat-input">Ask a health question</div>
+                </div>
+              </div>
+              <div class="tour-copy">
+                <span class="tour-tag"><svg class="ic"><use href="#i-chat" /></svg>Ask</span>
+                <h3>Ask a question, get trusted links right away</h3>
+                <p>
+                  If our team has already checked the claim, Ask shows that check. If not, it shows links from MedlinePlus
+                  and PubMed in a few seconds, with no rating, and a full check goes to our team to review.
+                </p>
+                <p class="fine">This one is a drawing of the screen, since Ask is the newest part of the app.</p>
+              </div>
+            </div>
+
+            <div class="tour-row reveal">
+              <div class="phone"><span class="phone-notch" aria-hidden="true"></span><img src="img/screens/quiz.jpg" width="500" height="940" loading="lazy" alt="The Quiz screen asking how strong the evidence is that multivitamins prevent heart disease and cancer in healthy adults, answered Limited evidence, which is correct." /></div>
+              <div class="tour-copy">
+                <span class="tour-tag"><svg class="ic"><use href="#i-quiz" /></svg>Quiz</span>
+                <h3>Learn by testing yourself</h3>
+                <p>Guess how strong the evidence is behind a common claim, then see if you were right and why.</p>
+              </div>
+            </div>
+
+            <div class="tour-row flip reveal">
+              <div class="phone"><span class="phone-notch" aria-hidden="true"></span><img src="img/screens/rate.jpg" width="500" height="940" loading="lazy" alt="The How we rate evidence screen, explaining the four ratings." /></div>
+              <div class="tour-copy">
+                <span class="tour-tag"><svg class="ic"><use href="#i-meter" /></svg>How we rate evidence</span>
+                <h3>No hidden rules</h3>
+                <p>The app explains exactly what each rating means, so you can judge the evidence the same way we do.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="next-tab">
+        <div class="wrap">
+          <a class="next-card" href="ai.html">
+            <span class="badge-ic teal"><svg class="ic"><use href="#i-spark" /></svg></span>
+            <span><span class="next-word">Next</span><span class="next-label">AI</span></span>
+            <svg class="ic arrow"><use href="#i-arrow" /></svg>
+          </a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <nav aria-label="Footer">
+          <a href="privacy.html">Privacy policy</a>
+          <a href="terms.html">Terms of use</a>
+          <a href="support.html">Help and contact</a>
+          <a href="delete-account.html">Delete your account</a>
+        </nav>
+        <p>MedCheck is for education only and is not medical advice.</p>
+        <p>© 2026 MedCheck</p>
+      </div>
+    </footer>
+    <script src="site-config.js"></script>
+    <script src="intro.js"></script>
+  </body>
+</html>

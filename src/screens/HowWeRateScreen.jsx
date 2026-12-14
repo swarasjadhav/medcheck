@@ -15,9 +15,9 @@ const REVIEW_STEPS = [
 
 // Shown only while AI summaries are switched on, so the page never describes something that isn't happening.
 const AI_STEPS = [
-  "Claims labeled \"Summarized by AI\" are written by an AI that only summarizes its sources: PubMed studies and pages from trusted health organizations such as MedlinePlus, the CDC, the NHS and Mayo Clinic.",
+  "Claims labeled \"Drafted with AI help, checked by the MedCheck team\" were first written by an AI that only summarizes its sources: PubMed studies and pages from trusted health organizations such as MedlinePlus, the CDC, the NHS and Mayo Clinic.",
   "Our rating rules, not the AI, pick the rating from what those sources found.",
-  "A second AI checks every sentence against the sources before the claim is shown. No person reviews it first.",
+  "A second AI checks every sentence against the sources. Then a person on our team reviews the rating and the summary, and nothing the AI wrote is shown until they approve it.",
   "The AI never writes about diagnoses, treatment choices, medicines, doses, a person's own symptoms or test results, or emergencies. Those go to our team. A claim is taken down after two reports.",
 ];
 

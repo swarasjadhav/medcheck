@@ -59,7 +59,12 @@ async function eutils(path: string, params: Record<string, string>): Promise<Res
 export const FILTERS = {
   reviews: '(systematic[sb] OR "Meta-Analysis"[pt] OR "Practice Guideline"[pt] OR "Guideline"[pt])',
   trials: '"Randomized Controlled Trial"[pt]',
+  // Older controlled trials (often double-blind crossover trials) are sometimes filed as controlled or
+  // clinical trials rather than randomized ones.
+  controlled: '("Randomized Controlled Trial"[pt] OR "Controlled Clinical Trial"[pt] OR "Clinical Trial"[pt])',
   observational: '("Cohort Studies"[mh] OR "Case-Control Studies"[mh])',
+  // No study-type filter: used only when the typed searches find few studies.
+  any: "hasabstract",
   // Records with an abstract, in English, about people (keeps new, not-yet-indexed records).
   base: "hasabstract AND english[la] NOT (animals[mh] NOT humans[mh])",
 } as const;
@@ -78,21 +83,47 @@ export function cleanPhrases(list: unknown): string[] {
   return out;
 }
 
-export function buildTerm(topic: string[], outcome: string[], filter: string): string {
+const STOP_WORDS = new Set(["the", "and", "for", "with", "from", "your", "you", "are", "can", "does", "that", "this", "into", "than", "more", "less"]);
+
+/** tiab: title and abstract. tw: also PubMed's subject headings (MeSH), where older studies are often
+ *  filed under a term like "Attention Deficit Disorder with Hyperactivity" without using the
+ *  claim's own words in the abstract. */
+export type SearchField = "tiab" | "tw";
+
+export function buildTerm(topic: string[], outcome: string[], filter: string, field: SearchField = "tiab"): string {
   const a = cleanPhrases(topic);
   const b = cleanPhrases(outcome);
   if (a.length === 0 || b.length === 0) throw new Error("No usable search words");
-  const group = (list: string[]) => "(" + list.map((p) => `"${p}"[tiab]`).join(" OR ") + ")";
+  // A phrase's words must all be in the title or abstract, in any order. As one exact phrase,
+  // "sugar intake" would miss a paper that says "intake of sugar".
+  const words = (p: string) => p.split(" ").filter((w) => w.length > 2 && !STOP_WORDS.has(w));
+  const one = (p: string) => {
+    const w = words(p);
+    return w.length > 1 ? "(" + w.map((x) => `"${x}"[${field}]`).join(" AND ") + ")" : `"${w[0] ?? p}"[${field}]`;
+  };
+  const group = (list: string[]) => "(" + list.map(one).join(" OR ") + ")";
   return `${group(a)} AND ${group(b)} AND ${filter} AND ${FILTERS.base}`;
 }
 
 export async function esearch(term: string, retmax = 8): Promise<{ count: number; pmids: string[] }> {
-  const res = await eutils("esearch.fcgi", {
-    db: "pubmed", term, retmax: String(retmax), retmode: "json", sort: "relevance",
-  });
-  const body = (await res.json()) as { esearchresult?: { count?: string; idlist?: string[] } };
-  const pmids = (body.esearchresult?.idlist ?? []).filter((id) => /^\d{1,9}$/.test(id));
-  return { count: Number(body.esearchresult?.count ?? 0), pmids };
+  // NCBI sometimes answers 200 with an error inside ("API rate limit exceeded", or
+  // esearchresult.ERROR "Search Backend failed") and an empty list. That isn't "no studies":
+  // wait and ask again, and if it keeps happening, say PubMed failed.
+  let problem = "";
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt) await sleep(2000 * 2 ** (attempt - 1));
+    const res = await eutils("esearch.fcgi", {
+      db: "pubmed", term, retmax: String(retmax), retmode: "json", sort: "relevance",
+    });
+    const body = (await res.json().catch(() => ({ error: "unreadable answer" }))) as {
+      error?: string; esearchresult?: { count?: string; idlist?: string[]; ERROR?: string };
+    };
+    problem = body.error || body.esearchresult?.ERROR || (body.esearchresult ? "" : "no search result in the answer");
+    if (problem) continue;
+    const pmids = (body.esearchresult?.idlist ?? []).filter((id) => /^\d{1,9}$/.test(id));
+    return { count: Number(body.esearchresult?.count ?? 0), pmids };
+  }
+  throw new Error(`PubMed search had an error: ${String(problem).slice(0, 80)}`);
 }
 
 export type PubMedRecord = {
@@ -158,13 +189,24 @@ export async function efetch(pmids: string[]): Promise<PubMedRecord[]> {
 }
 
 /** Best evidence first: reviews and guidelines, then trials, then observational studies. */
-export async function findEvidence(topic: string[], outcome: string[], max = 15): Promise<PubMedRecord[]> {
-  const reviews = await esearch(buildTerm(topic, outcome, FILTERS.reviews), 8);
-  const trials = await esearch(buildTerm(topic, outcome, FILTERS.trials), 8);
+export async function findEvidence(topic: string[], outcome: string[], max = 15, opts: { subjectHeadings?: boolean } = {}): Promise<PubMedRecord[]> {
+  const field: SearchField = opts.subjectHeadings ? "tw" : "tiab";
+  const reviews = await esearch(buildTerm(topic, outcome, FILTERS.reviews, field), 8);
+  const trials = await esearch(buildTerm(topic, outcome, opts.subjectHeadings ? FILTERS.controlled : FILTERS.trials, field), 8);
+  if (opts.subjectHeadings) {
+    // A search for trials only: the observational studies were already found.
+    return efetch([...new Set([...reviews.pmids, ...trials.pmids])].slice(0, max));
+  }
   let ids = [...new Set([...reviews.pmids, ...trials.pmids])];
   if (ids.length < 6) {
-    const obs = await esearch(buildTerm(topic, outcome, FILTERS.observational), 6);
+    const obs = await esearch(buildTerm(topic, outcome, FILTERS.observational, field), 6);
     ids = [...new Set([...ids, ...obs.pmids])];
+  }
+  // Some claims have few studies, and those aren't always tagged with a study type yet.
+  // Then also take the best matches of any kind, so a thin topic isn't left with one study.
+  if (ids.length < 6) {
+    const any = await esearch(buildTerm(topic, outcome, FILTERS.any, field), 6);
+    ids = [...new Set([...ids, ...any.pmids])];
   }
   return efetch(ids.slice(0, max));
 }
@@ -179,5 +221,15 @@ export function studyTypeFromPubMed(types: string[]): string | null {
   if (t.some((x) => x.includes("guideline"))) return "Guideline";
   if (t.includes("randomized controlled trial")) return "Randomized trial";
   if (t.includes("review")) return "Review";
+  return null;
+}
+
+/** The study design PubMed itself records, when it records one of the designs the rubric weighs.
+ *  Code uses it in place of the AI's guess, so both readers rate the same design. */
+export function designFromPubMed(types: string[]): "systematic_review_meta_analysis" | "guideline" | "rct" | null {
+  const t = types.map((x) => x.toLowerCase());
+  if (t.includes("meta-analysis") || t.includes("systematic review")) return "systematic_review_meta_analysis";
+  if (t.includes("practice guideline") || t.includes("guideline")) return "guideline";
+  if (t.includes("randomized controlled trial")) return "rct";
   return null;
 }

@@ -1,30 +1,35 @@
 // "Ask the AI": for a search that matches no claim the team has reviewed.
-// Shown only when AI answers are switched on (see docs/ai-double-check.md). Every answer is
-// labeled "Summarized by AI", checked by a second AI and not by a person, shows its sources (PubMed studies
-// and pages from trusted health websites), and can
-// be reported. Nothing is sent to the AI until the person agrees (Apple guideline 5.1.2(i)).
+// Shown only when AI answers are switched on (see docs/ai-double-check.md). The AI drafts a rating
+// from PubMed studies and trusted health websites, a second AI checks it, and then it waits for a
+// team member. Nothing the AI wrote is shown until a person approves it; then it appears in the
+// claims list labeled "Drafted with AI help, checked by the MedCheck team". Nothing is sent to the AI until the person agrees
+// (Apple guideline 5.1.2(i)).
 import React, { useEffect, useState } from "react";
-import { Bot, ExternalLink } from "lucide-react";
-import { callApi } from "./lib/api.js";
+import { Bot } from "lucide-react";
+import { callApi, getApi } from "./lib/api.js";
 import { supabase } from "./lib/supabase.js";
-import ReportButton from "./ReportSheet.jsx";
-import { COLORS, SANS, SERIF, EvidenceMeter, primaryButton, secondaryButton } from "./ui.jsx";
+import { relatedClaims } from "./lib/related.js";
+import { COLORS, SERIF, ClaimRow, SectionLabel, primaryButton, secondaryButton } from "./ui.jsx";
+import { NotifyButton } from "./WaitingClaims.jsx";
 
 export const CONSENT_TEXT =
-  "To answer, MedCheck sends the words you typed to Anthropic's Claude, an AI service. " +
-  "It doesn't send your name or email. The AI searches PubMed, the U.S. National Library of Medicine's " +
-  "database of studies, and trusted health websites such as MedlinePlus, the CDC, the NHS and Mayo Clinic " +
-  "(Anthropic runs that web search). The AI only summarizes those sources, and a second AI checks every " +
-  "sentence against them. If it passes, your question (never your name) may be added to MedCheck as a claim " +
-  "labeled \"Summarized by AI\". No person reviews it first. AI can be wrong, so this isn't medical advice.";
+  "To answer, MedCheck sends what you type, or a screenshot you choose, to Google's Gemini, an AI service. " +
+  "It doesn't send your name or email, but a screenshot can show names or faces, so crop those out first. " +
+  "The AI looks for answers only in PubMed, the U.S. National Library of Medicine's database of studies, and " +
+  "trusted health websites such as MedlinePlus, the CDC, the NHS and Mayo Clinic. It only summarizes those " +
+  "sources, and a second AI checks every sentence against them. Then a person on the MedCheck team reviews it. " +
+  "If they approve it, your question (never your name) is added to MedCheck as a claim labeled \"Drafted with AI help, checked by the MedCheck team\". " +
+  "Google may keep what is sent and, on its free service, use it to improve its products, so don't type or " +
+  "share anything personal. AI can be wrong, so this isn't medical advice.";
 
 /** Asks the database whether AI answers are on. Off if anything goes wrong. */
 export function useAiAnswersOn() {
   const [on, setOn] = useState(false);
   useEffect(() => {
     let live = true;
-    if (!supabase) return undefined;
-    supabase.rpc("ai_answers_enabled").then(({ data }) => live && setOn(data === true), () => {});
+    // Asks the server, which checks both switches: AI_ANSWERS_ENABLED for this deployment, and the
+    // database switch with a passed accuracy test.
+    getApi("ai-consent", {}).then((d) => live && setOn(d.on === true), () => {});
     return () => { live = false; };
   }, []);
   return on;
@@ -36,7 +41,25 @@ const box = {
   borderTop: `1px solid ${COLORS.border}`,
 };
 
-export default function AiAnswer({ query, user, onGoToAccount }) {
+/** The one-time agreement before anything is sent to the AI. */
+export function ConsentBox({ onAgree, onCancel }) {
+  return (
+    <div role="dialog" aria-labelledby="ai-consent-title">
+      <h3 id="ai-consent-title" style={{ fontFamily: SERIF, fontSize: 16, margin: "0 0 6px", color: COLORS.dark }}>
+        Before the AI answers
+      </h3>
+      <p style={{ margin: "0 0 10px" }}>{CONSENT_TEXT}</p>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <button style={primaryButton} onClick={onAgree}>I agree, ask the AI</button>
+        <button style={secondaryButton} onClick={onCancel}>Not now</button>
+      </div>
+    </div>
+  );
+}
+
+export const agreeToAi = () => callApi("ai-consent", { agree: true });
+
+export default function AiAnswer({ query, user, onGoToAccount, topics = [], onOpenTopic }) {
   const [state, setState] = useState({ step: "idle" });
   const claim = query.trim();
   useEffect(() => setState({ step: "idle" }), [claim]);
@@ -55,7 +78,7 @@ export default function AiAnswer({ query, user, onGoToAccount }) {
   const agree = async () => {
     setState({ step: "asking" });
     try {
-      await callApi("ai-consent", { agree: true });
+      await agreeToAi();
       await ask();
     } catch (e) {
       setState({ step: "error", error: e.message });
@@ -65,79 +88,45 @@ export default function AiAnswer({ query, user, onGoToAccount }) {
   if (!user) {
     return (
       <div style={box}>
-        <p style={{ margin: "0 0 8px" }}>Sign in to ask the AI to look for studies on this claim.</p>
+        <p style={{ margin: "0 0 8px" }}>Sign in and the AI will search PubMed and trusted health sites for articles on this claim.</p>
         <button style={secondaryButton} onClick={onGoToAccount}>Sign in</button>
       </div>
     );
   }
   if (state.step === "consent") {
-    return (
-      <div style={box} role="dialog" aria-labelledby="ai-consent-title">
-        <h3 id="ai-consent-title" style={{ fontFamily: SERIF, fontSize: 16, margin: "0 0 6px", color: COLORS.dark }}>
-          Before the AI answers
-        </h3>
-        <p style={{ margin: "0 0 10px" }}>{CONSENT_TEXT}</p>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <button style={primaryButton} onClick={agree}>I agree, ask the AI</button>
-          <button style={secondaryButton} onClick={() => setState({ step: "idle" })}>Not now</button>
-        </div>
-      </div>
-    );
+    return <div style={box}><ConsentBox onAgree={agree} onCancel={() => setState({ step: "idle" })} /></div>;
   }
-  if (state.step === "done") return <div style={box}><AnswerBody out={state.out} /></div>;
+  if (state.step === "done") return <div style={box}><AnswerBody out={state.out} query={claim} topics={topics} onOpenTopic={onOpenTopic} /></div>;
   return (
     <div style={box}>
-      <button style={secondaryButton} onClick={ask} disabled={state.step === "asking"}>
+      <button style={primaryButton} onClick={ask} disabled={state.step === "asking"}>
         <Bot size={15} aria-hidden="true" style={{ marginRight: 6, verticalAlign: "-2px" }} />
-        {state.step === "asking" ? "The AI is reading studies… this can take a minute" : "Ask the AI to look for studies"}
+        {state.step === "asking" ? "Searching PubMed and trusted health sites… this can take a few minutes" : "Search trusted health sites for this claim"}
       </button>
       {state.step === "error" && <p role="alert" style={{ color: COLORS.rust, margin: "6px 0 0" }}>{state.error}</p>}
     </div>
   );
 }
 
-function AnswerBody({ out }) {
-  if (out.status !== "ai_answer") return <p role="status" style={{ margin: 0 }}>{out.message}</p>;
-  const sources = out.sources || [];
-  const cite = (line) => [
-    ...(line.pmids || []).map((p) => sources.findIndex((s) => s.pmid === p) + 1),
-    ...(line.sites || []).map((id) => sources.findIndex((s) => s.site_id === id) + 1),
-  ].filter((n) => n > 0);
+/** What the AI search sends back. No AI rating is shown here: a draft that passed every check waits
+ *  for a team member to approve it, and only then appears in the claims list. */
+export function AnswerBody({ out, query = "", topics = [], onOpenTopic }) {
+  const related = onOpenTopic ? relatedClaims(topics, query, null, 3) : [];
   return (
-    <section aria-label="AI answer" style={{ fontFamily: SANS, color: COLORS.dark }}>
-      <p style={{ display: "inline-flex", alignItems: "center", gap: 6, margin: "0 0 10px", padding: "4px 10px", borderRadius: 999, background: "#F1ECE2", fontSize: 12, fontWeight: 700 }}>
-        <Bot size={13} aria-hidden="true" /> {out.label}
-      </p>
-      {out.rating && <EvidenceMeter level={out.rating} />}
-      {out.short && <p style={{ fontFamily: SERIF, fontSize: 16, margin: "10px 0" }}>{out.short}</p>}
-      <ul style={{ paddingLeft: 20, margin: "0 0 10px" }}>
-        {(out.sentences || []).map((s, i) => (
-          <li key={i}>{s.text} <sup aria-label={`Sources ${cite(s).join(", ")}`}>{cite(s).map((n) => `[${n}]`).join("")}</sup></li>
-        ))}
-      </ul>
-      {out.limitations?.length > 0 && (
-        <>
-          <p style={{ fontWeight: 600, margin: "0 0 4px" }}>Limits of this evidence</p>
-          <ul style={{ paddingLeft: 20, margin: "0 0 10px" }}>
-            {out.limitations.map((s, i) => <li key={i}>{s.text}</li>)}
-          </ul>
-        </>
-      )}
-      {out.would_change && <p style={{ margin: "0 0 10px" }}><strong>What would change this:</strong> {out.would_change}</p>}
-      <p style={{ fontWeight: 600, margin: "0 0 4px" }}>Sources</p>
-      <ol style={{ paddingLeft: 20, margin: "0 0 6px" }}>
-        {sources.map((s) => (
-          <li key={s.url}>
-            <a href={s.url} target="_blank" rel="noreferrer" style={{ color: COLORS.teal }}>
-              {s.title} <ExternalLink size={12} aria-hidden="true" />
-              <span className="sr-only">(opens in a new window)</span>
-            </a>{" "}
-            <span style={{ color: COLORS.muted }}>{[s.journal, s.year].filter(Boolean).join(", ")}</span>
-          </li>
-        ))}
-      </ol>
-      <p style={{ fontSize: 12, color: COLORS.muted, margin: "0 0 10px" }}>{out.credit}. This isn't medical advice.</p>
-      {out.id && <ReportButton aiDraftId={out.id} />}
-    </section>
+    <div>
+      <p role="status" style={{ margin: 0 }}>{out.message}</p>
+      <NotifyButton claimId={out.claim_id} claim={query} />
+      <Related related={related} onOpenTopic={onOpenTopic} />
+    </div>
+  );
+}
+
+function Related({ related, onOpenTopic }) {
+  if (!related.length) return null;
+  return (
+    <div style={{ marginTop: 14 }}>
+      <SectionLabel>Related claims the team reviewed</SectionLabel>
+      {related.map((t) => <ClaimRow key={t.id} topic={t} onOpen={onOpenTopic} />)}
+    </div>
   );
 }

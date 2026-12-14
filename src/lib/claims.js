@@ -1,5 +1,5 @@
 // Loads the claims: from the database first, then the last copy saved on this device,
-// then the 20 claims built into the app. The app works offline and without Supabase.
+// then the 21 claims built into the app. The app works offline and without Supabase.
 import { TOPICS } from "../topics-data.js";
 import { noDashes } from "./no-dashes.js";
 import { supabase } from "./supabase.js";

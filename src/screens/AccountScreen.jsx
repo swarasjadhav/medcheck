@@ -1,10 +1,11 @@
 // Account: sign in, create an account, reset or change a password, sign out, delete the account,
 // plus links about MedCheck. Uses Supabase email + password accounts.
-import React, { useState } from "react";
-import { ChevronRight, LogOut, Trash2, ExternalLink, KeyRound } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { ChevronRight, LogOut, Trash2, ExternalLink, KeyRound, ClipboardCheck } from "lucide-react";
 import { supabase, accountsEnabled } from "../lib/supabase.js";
-import { WEBSITE_URL, publicOrigin } from "../config.js";
+import { WEBSITE_URL, publicOrigin, isNativeApp } from "../config.js";
 import { getTextSize, setTextSize, TEXT_SIZES } from "../lib/text-size.js";
+import { canSpeak, getVoiceChoice, loadVoices, pickVoice, rankVoices, setVoiceChoice, speak, stopSpeaking } from "../lib/speech.js";
 import { COLORS, SANS, SERIF, Disclaimer, ScreenTitle, SectionLabel, primaryButton, secondaryButton } from "../ui.jsx";
 
 const MIN_PASSWORD = 8;
@@ -394,7 +395,24 @@ function ChangePasswordForm({ email, onDone, onCancel }) {
 // Signed in
 // ---------------------------------------------------------------------------
 
-function SignedIn({ user, savedCount, onAccountDeleted }) {
+// True when this account is in the team_members table. The review screen is web only,
+// so the app on phones never shows the link.
+function useIsTeam(user) {
+  const [isTeam, setIsTeam] = useState(false);
+  useEffect(() => {
+    setIsTeam(false);
+    if (!supabase || !user || isNativeApp()) return undefined;
+    let live = true;
+    supabase.from("team_members").select("user_id").eq("user_id", user.id).maybeSingle()
+      .then(({ data }) => { if (live) setIsTeam(Boolean(data)); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [user]);
+  return isTeam;
+}
+
+function SignedIn({ user, savedCount, onAccountDeleted, onOpenReview }) {
+  const isTeam = useIsTeam(user);
   const [confirming, setConfirming] = useState(false);
   const [changing, setChanging] = useState(false);
   const [notice, setNotice] = useState("");
@@ -437,6 +455,11 @@ function SignedIn({ user, savedCount, onAccountDeleted }) {
       <p style={{ fontFamily: SANS, fontSize: 13.5, color: COLORS.muted, margin: "0 0 16px" }}>
         {savedCount === 1 ? "1 saved claim" : `${savedCount} saved claims`} in your account
       </p>
+      {isTeam && onOpenReview && (
+        <button onClick={onOpenReview} style={{ ...primaryButton, width: "100%", marginBottom: 10 }}>
+          <ClipboardCheck size={15} aria-hidden="true" /> Team review: drafts, add claims, accuracy test
+        </button>
+      )}
       <Message kind="error">{error}</Message>
       <Message kind="notice">{notice}</Message>
       {changing ? (
@@ -574,7 +597,43 @@ function TextSizePicker() {
   );
 }
 
-export default function AccountScreen({ auth, savedCount, onOpenHowWeRate, onOpenVolunteer }) {
+// The voice for Listen. Only the voices on this device or browser; all free, nothing leaves the device.
+function VoicePicker() {
+  const [voices, setVoices] = useState([]);
+  const [choice, setChoice] = useState(getVoiceChoice);
+  const [note, setNote] = useState("");
+  useEffect(() => {
+    if (!canSpeak()) return undefined;
+    let live = true;
+    const load = () => loadVoices().then((v) => { if (live) setVoices(rankVoices(v, "en-US").slice(0, 15)); });
+    load();
+    window.speechSynthesis.addEventListener?.("voiceschanged", load);
+    return () => { live = false; window.speechSynthesis.removeEventListener?.("voiceschanged", load); stopSpeaking(); };
+  }, []);
+  if (!canSpeak() || voices.length === 0) return null;
+  const auto = pickVoice(voices, "en-US");
+  const pick = (name) => { setChoice(name); setVoiceChoice(name); setNote(""); };
+  const tryIt = () => {
+    setNote("");
+    speak("This is how MedCheck will read claims to you.", { voiceName: choice, onError: setNote });
+  };
+  return (
+    <div style={{ ...card, marginTop: 16 }}>
+      <label htmlFor="voice-choice" style={{ ...labelStyle, fontSize: 14, fontWeight: 700 }}>Voice for Listen</label>
+      <select id="voice-choice" value={choice} onChange={(e) => pick(e.target.value)} style={{ ...inputStyle, marginBottom: 10 }}>
+        <option value="">Automatic{auto ? ` (${auto.name})` : ""}</option>
+        {voices.map((v) => <option key={v.name} value={v.name}>{v.name}{v.localService ? "" : " (needs internet)"}</option>)}
+      </select>
+      <button onClick={tryIt} style={{ ...secondaryButton, width: "100%" }}>Try this voice</button>
+      <Message kind="error">{note}</Message>
+      <p style={{ fontFamily: SANS, fontSize: 12.5, color: COLORS.muted, margin: "8px 0 0" }}>
+        These are the voices built into this device or browser. On a Mac or iPhone, nicer voices can be added for free in Settings, under Accessibility, then Spoken Content, then Voices.
+      </p>
+    </div>
+  );
+}
+
+export default function AccountScreen({ auth, savedCount, onOpenHowWeRate, onOpenVolunteer, onOpenReview }) {
   const [deleted, setDeleted] = useState(false);
   const [passwordChanged, setPasswordChanged] = useState(false);
   const { user, ready, recovering, finishRecovery } = auth;
@@ -603,7 +662,7 @@ export default function AccountScreen({ auth, savedCount, onOpenHowWeRate, onOpe
     body = (
       <>
         <Message kind="notice">{passwordChanged ? "Your new password is saved." : ""}</Message>
-        <SignedIn user={user} savedCount={savedCount} onAccountDeleted={() => setDeleted(true)} />
+        <SignedIn user={user} savedCount={savedCount} onAccountDeleted={() => setDeleted(true)} onOpenReview={onOpenReview} />
       </>
     );
   } else {
@@ -623,6 +682,7 @@ export default function AccountScreen({ auth, savedCount, onOpenHowWeRate, onOpe
       />
       {body}
       <TextSizePicker />
+      <VoicePicker />
       <AboutLinks onOpenHowWeRate={onOpenHowWeRate} onOpenVolunteer={onOpenVolunteer} />
     </div>
   );

@@ -2,9 +2,16 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "trailingSlash": false,
+  "redirects": [
+    {
+      "source": "/site",
+      "destination": "/site/index.html",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     {
-      "source": "/((?!api/).*)",
+      "source": "/((?!api/|site/).*)",
       "destination": "/index.html"
     }
   ],
@@ -21,13 +28,55 @@
   ],
   "functions": {
     "api/cron-draft.ts": {
-      "includeFiles": "data/claim-ideas.txt"
+      "includeFiles": "data/**"
+    },
+    "api/team-tools.ts": {
+      "includeFiles": "data/**"
+    },
+    "api/team-draft.ts": {
+      "includeFiles": "data/**"
     }
   },
   "crons": [
     {
-      "path": "/api/cron-draft",
-      "schedule": "0 14 * * 1"
+      "path": "/api/cron-draft?run=1",
+      "schedule": "0 4 * * *"
+    },
+    {
+      "path": "/api/cron-draft?run=2",
+      "schedule": "0 5 * * *"
+    },
+    {
+      "path": "/api/cron-draft?run=3",
+      "schedule": "0 6 * * *"
+    },
+    {
+      "path": "/api/cron-draft?run=4",
+      "schedule": "0 7 * * *"
+    },
+    {
+      "path": "/api/cron-draft?run=5",
+      "schedule": "0 8 * * *"
+    },
+    {
+      "path": "/api/cron-draft?run=6",
+      "schedule": "0 9 * * *"
+    },
+    {
+      "path": "/api/cron-draft?run=7",
+      "schedule": "0 10 * * *"
+    },
+    {
+      "path": "/api/cron-draft?run=8",
+      "schedule": "0 11 * * *"
+    },
+    {
+      "path": "/api/cron-draft?run=9",
+      "schedule": "0 12 * * *"
+    },
+    {
+      "path": "/api/cron-draft?run=10",
+      "schedule": "0 13 * * *"
     }
   ]
 }

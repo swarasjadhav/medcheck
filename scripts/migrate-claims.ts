@@ -1,4 +1,4 @@
-// Copies the 20 claims built into the app (src/topics-data.js) into Supabase, once.
+// Copies the 21 claims built into the app (src/topics-data.js) into Supabase, once.
 // They were written and checked by the team, so they're marked checked_by = 'team'.
 // Safe to run again: it updates the same rows.
 //   SUPABASE_URL=... SUPABASE_SECRET_KEY=... npx tsx scripts/migrate-claims.ts

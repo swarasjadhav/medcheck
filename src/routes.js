@@ -2,6 +2,7 @@
 //
 //   /                  Feed
 //   /check             Fact Check
+//   /ask               Ask MedCheck (the chat)
 //   /quiz              Quiz
 //   /saved             Saved claims
 //   /account           Sign in, account, about
@@ -15,6 +16,7 @@ import { publicOrigin } from "./config.js";
 const SCREEN_PATHS = {
   feed: "/",
   check: "/check",
+  ask: "/ask",
   quiz: "/quiz",
   saved: "/saved",
   account: "/account",

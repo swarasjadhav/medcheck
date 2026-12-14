@@ -3,16 +3,16 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>How MedCheck uses AI</title>
+    <title>How MedCheck checks facts</title>
     <meta
       name="description"
-      content="How MedCheck uses AI: AI drafts, a second AI checks, and a person on our team approves every rating."
+      content="Every fact in MedCheck comes from published research and trusted health sites like PubMed, NIH, the CDC and the NHS. The AI never makes things up, and a person approves every rating."
     />
     <meta name="theme-color" content="#1A2E35" />
-    <meta property="og:title" content="How MedCheck uses AI" />
+    <meta property="og:title" content="How MedCheck checks facts" />
     <meta
       property="og:description"
-      content="How MedCheck uses AI: AI drafts, a second AI checks, and a person on our team approves every rating."
+      content="Every fact in MedCheck comes from published research and trusted health sites like PubMed, NIH, the CDC and the NHS. The AI never makes things up, and a person approves every rating."
     />
     <meta property="og:type" content="website" />
     <meta property="og:image" content="icon-512.png" />
@@ -67,47 +67,48 @@
       </div>
       <div class="wrap tabs-wrap">
         <nav class="tabs" aria-label="Main">
-          <a class="tab" href="index.html"><svg class="ic"><use href="#i-home" /></svg><span>Home</span></a>
-          <a class="tab" href="why.html"><svg class="ic"><use href="#i-heart" /></svg><span>Why we made it</span></a>
-          <a class="tab" href="features.html"><svg class="ic"><use href="#i-layers" /></svg><span>What it does</span></a>
-          <a class="tab" href="different.html"><svg class="ic"><use href="#i-split" /></svg><span>How it's different</span></a>
-          <a class="tab" href="screens.html"><svg class="ic"><use href="#i-phone" /></svg><span>Screens</span></a>
-          <a class="tab" href="ai.html" aria-current="page"><svg class="ic"><use href="#i-spark" /></svg><span>AI</span></a>
-          <a class="tab" href="contact.html"><svg class="ic"><use href="#i-mail" /></svg><span>Get it & contact</span></a>
+          <a class="tab" href="index.html">Home</a>
+          <a class="tab" href="why.html">Our story</a>
+          <a class="tab" href="features.html">Features</a>
+          <a class="tab" href="different.html">Why it's different</a>
+          <a class="tab" href="screens.html">See the app</a>
+          <a class="tab" href="ai.html" aria-current="page">How we check facts</a>
+          <a class="tab" href="contact.html">Get the app</a>
         </nav>
       </div>
     </header>
 
     <main id="main">
-      <section id="ai" class="i-section">
+      <section id="facts" class="i-section">
         <div class="wrap split reveal">
           <div>
-            <p class="kicker">How we use AI</p>
-            <h1 class="sec-title">AI helps. People decide.</h1>
-            <p class="lead">We're open about where AI helps, and a person on our team stays in charge of every rating.</p>
+            <p class="kicker">How we check facts</p>
+            <h1 class="sec-title">Real research, never made up</h1>
+            <p class="lead">
+              MedCheck's AI doesn't answer from memory or guess. It can only write from published studies and trusted
+              health sites, every sentence points to its source, and a person on our team approves every rating.
+            </p>
             <ul class="check-list">
-              <li><b>AI drafts, the team approves.</b> AI (Gemini, from Google) can draft a check from studies and trusted health pages. A second AI checks the draft against its sources, and a person on our team approves it before anyone sees a rating.</li>
-              <li><b>Always labeled.</b> Explanations written with AI say "Summarized by AI".</li>
-              <li><b>Sources shown.</b> Every check links to the studies and pages it's based on.</li>
-              <li><b>Links first in Ask.</b> When a question hasn't been reviewed yet, Ask shows trusted links with no rating, and nothing new is rated until the team approves it.</li>
-              <li><b>Not medical advice.</b> MedCheck doesn't answer questions about diagnoses, treatments, medicines, doses, your own symptoms or test results, or emergencies.</li>
+              <li><b>Only real sources.</b> The AI can only use studies on PubMed and pages from the trusted health sites listed below. Our code throws out any link from anywhere else.</li>
+              <li><b>The sources' own words.</b> Our code copies exact sentences from each study or page, so the AI reads what the source really says.</li>
+              <li><b>Every sentence cited.</b> Each sentence in a summary has to point to the source it came from.</li>
+              <li><b>Checked twice, then by a person.</b> A second AI re-opens every source and checks each sentence against it. Then someone on our team reviews it, and nothing is shown until they approve it.</li>
             </ul>
-            <p class="fine">For our first claims, AI (Claude, from Anthropic) helped draft plain-language explanations, and our team checked each one against its sources.</p>
           </div>
           <figure class="illus" aria-hidden="true">
             <svg viewBox="0 0 420 360">
               <circle cx="210" cy="180" r="160" fill="#F1EDE5" />
               <g class="bob">
                 <rect x="56" y="70" width="140" height="110" rx="20" fill="#fff" stroke="#E4DFD6" stroke-width="2" />
-                <text x="78" y="102" font-size="13" font-weight="700" fill="#4A6FA5" font-family="Inter, sans-serif">AI DRAFT</text>
+                <text x="78" y="102" font-size="13" font-weight="700" fill="#256B5E" font-family="Inter, sans-serif">PUBMED STUDY</text>
                 <rect x="78" y="116" width="96" height="8" rx="4" fill="#E4DFD6" />
-                <rect x="78" y="132" width="80" height="8" rx="4" fill="#E4DFD6" />
+                <rect x="78" y="132" width="80" height="8" rx="4" fill="#8FC9BC" />
                 <rect x="78" y="148" width="88" height="8" rx="4" fill="#E4DFD6" />
               </g>
               <path d="M200 125h40" stroke="#8FC9BC" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 10" />
               <g class="bob bob-2">
                 <rect x="228" y="70" width="140" height="110" rx="20" fill="#fff" stroke="#E4DFD6" stroke-width="2" />
-                <text x="250" y="102" font-size="13" font-weight="700" fill="#4A6FA5" font-family="Inter, sans-serif">SOURCE CHECK</text>
+                <text x="250" y="102" font-size="13" font-weight="700" fill="#4A6FA5" font-family="Inter, sans-serif">EVERY LINE CITED</text>
                 <circle cx="262" cy="130" r="9" fill="#8FC9BC" /><path d="M257 130l4 4 6-7" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" />
                 <rect x="280" y="126" width="64" height="8" rx="4" fill="#E4DFD6" />
                 <circle cx="262" cy="156" r="9" fill="#8FC9BC" /><path d="M257 156l4 4 6-7" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" />
@@ -124,11 +125,158 @@
           </figure>
         </div>
       </section>
+
+      <section id="sources" class="i-section alt">
+        <div class="wrap">
+          <div class="section-head reveal">
+            <p class="kicker">Where our facts come from</p>
+            <h2>Published research and trusted health sites</h2>
+            <p class="lead">These are the only places MedCheck's AI is allowed to get information from.</p>
+          </div>
+          <div class="source-grid reveal">
+            <div class="source-card">
+              <span class="source-top"><span class="source-mark teal">PubMed</span><span class="source-tag"><svg class="ic"><use href="#i-flask" /></svg>Research</span></span>
+              <span class="source-org">U.S. National Library of Medicine, part of NIH</span>
+              <p>Published medical research studies, with their journal and year.</p>
+            </div>
+            <div class="source-card">
+              <span class="source-top"><span class="source-mark blue">MedlinePlus</span><span class="source-tag"><svg class="ic"><use href="#i-shield" /></svg>Government</span></span>
+              <span class="source-org">U.S. National Library of Medicine, part of NIH</span>
+              <p>Plain-language health topic pages written for the public.</p>
+            </div>
+            <div class="source-card">
+              <span class="source-top"><span class="source-mark orange">NIH</span><span class="source-tag"><svg class="ic"><use href="#i-shield" /></svg>Government</span></span>
+              <span class="source-org">National Institutes of Health</span>
+              <p>The U.S. government's medical research agency.</p>
+            </div>
+            <div class="source-card">
+              <span class="source-top"><span class="source-mark sand">CDC</span><span class="source-tag"><svg class="ic"><use href="#i-shield" /></svg>Government</span></span>
+              <span class="source-org">Centers for Disease Control and Prevention</span>
+              <p>U.S. public health guidance and data.</p>
+            </div>
+            <div class="source-card">
+              <span class="source-top"><span class="source-mark teal">WHO</span><span class="source-tag"><svg class="ic"><use href="#i-shield" /></svg>Global health</span></span>
+              <span class="source-org">World Health Organization</span>
+              <p>Global health guidance from the United Nations' health agency.</p>
+            </div>
+            <div class="source-card">
+              <span class="source-top"><span class="source-mark blue">FDA</span><span class="source-tag"><svg class="ic"><use href="#i-shield" /></svg>Government</span></span>
+              <span class="source-org">U.S. Food and Drug Administration</span>
+              <p>Information on foods, medicines and supplements.</p>
+            </div>
+            <div class="source-card">
+              <span class="source-top"><span class="source-mark orange">NHS</span><span class="source-tag"><svg class="ic"><use href="#i-shield" /></svg>Government</span></span>
+              <span class="source-org">National Health Service, UK</span>
+              <p>The UK health service's pages on conditions and treatments.</p>
+            </div>
+            <div class="source-card">
+              <span class="source-top"><span class="source-mark sand">Mayo Clinic</span><span class="source-tag"><svg class="ic"><use href="#i-person" /></svg>Hospital</span></span>
+              <span class="source-org">Nonprofit academic medical center</span>
+              <p>Health pages reviewed by its doctors.</p>
+            </div>
+            <div class="source-card">
+              <span class="source-top"><span class="source-mark teal">Cleveland Clinic</span><span class="source-tag"><svg class="ic"><use href="#i-person" /></svg>Hospital</span></span>
+              <span class="source-org">Nonprofit academic medical center</span>
+              <p>Health pages reviewed by its doctors.</p>
+            </div>
+            <div class="source-card">
+              <span class="source-top"><span class="source-mark blue">Cochrane</span><span class="source-tag"><svg class="ic"><use href="#i-flask" /></svg>Research reviews</span></span>
+              <span class="source-org">Independent research network</span>
+              <p>Systematic reviews that combine the results of many studies.</p>
+            </div>
+          </div>
+          <p class="fine source-note reveal">
+            Every AI draft searches PubMed and MedlinePlus. The other sites are on the AI's approved list and can be searched too.
+            Claims our team wrote by hand also cite medical journals, such as the BMJ and the Journal of the American Board of Family Medicine.
+          </p>
+        </div>
+      </section>
+
+      <section id="so-far" class="i-section">
+        <div class="wrap split reveal">
+          <div>
+            <p class="kicker">What we've found so far</p>
+            <h2>Many popular claims just haven't been studied well</h2>
+            <p class="lead">
+              MedCheck doesn't force a yes or no. When the research is thin or mixed, the rating says so.
+            </p>
+            <p class="fine">The 34 claims published in the app on December 13, 2026. The numbers change as our team publishes more.</p>
+          </div>
+          <figure class="rating-chart" aria-label="How the 34 published claims are rated: 2 Strong evidence, 5 Limited evidence, 18 Unclear or mixed, 9 Contradicts claim.">
+            <div class="chart-total"><b>34</b> claims checked</div>
+            <div class="chart-bar" aria-hidden="true">
+              <span class="seg strong" style="flex: 2"></span>
+              <span class="seg limited" style="flex: 5"></span>
+              <span class="seg unclear" style="flex: 18"></span>
+              <span class="seg contradicts" style="flex: 9"></span>
+            </div>
+            <ul class="chart-rows" aria-hidden="true">
+              <li><span class="dot strong"></span>Strong evidence<span class="bar-track"><span class="bar strong" style="width: 11%"></span></span><b>2</b></li>
+              <li><span class="dot limited"></span>Limited evidence<span class="bar-track"><span class="bar limited" style="width: 28%"></span></span><b>5</b></li>
+              <li><span class="dot unclear"></span>Unclear / mixed<span class="bar-track"><span class="bar unclear" style="width: 100%"></span></span><b>18</b></li>
+              <li><span class="dot contradicts"></span>Contradicts claim<span class="bar-track"><span class="bar contradicts" style="width: 50%"></span></span><b>9</b></li>
+            </ul>
+          </figure>
+        </div>
+      </section>
+
+      <section id="steps" class="i-section alt">
+        <div class="wrap">
+          <div class="section-head reveal">
+            <p class="kicker">Step by step</p>
+            <h2>How a new claim gets checked</h2>
+          </div>
+          <ol class="steps flow reveal">
+            <li class="step">
+              <span class="step-ic"><svg class="ic"><use href="#i-search" /></svg></span>
+              <span class="step-n">1</span>
+              <h3>Find the research</h3>
+              <p>Search PubMed and the trusted health sites for studies and pages about the claim.</p>
+            </li>
+            <li class="step">
+              <span class="step-ic"><svg class="ic"><use href="#i-book" /></svg></span>
+              <span class="step-n">2</span>
+              <h3>Summarize with citations</h3>
+              <p>The AI (Gemini, from Google) writes a short summary, and every sentence points to its source.</p>
+            </li>
+            <li class="step">
+              <span class="step-ic"><svg class="ic"><use href="#i-meter" /></svg></span>
+              <span class="step-n">3</span>
+              <h3>Rate by the rules</h3>
+              <p>Our rating rules, not the AI, pick the rating from what the studies found.</p>
+            </li>
+            <li class="step">
+              <span class="step-ic"><svg class="ic"><use href="#i-flask" /></svg></span>
+              <span class="step-n">4</span>
+              <h3>Double-check</h3>
+              <p>A second AI re-reads every source and flags any sentence the sources don't back up.</p>
+            </li>
+            <li class="step">
+              <span class="step-ic"><svg class="ic"><use href="#i-person" /></svg></span>
+              <span class="step-n">5</span>
+              <h3>A person approves</h3>
+              <p>Someone on our team reviews the rating, the summary and the sources before anyone sees it.</p>
+            </li>
+          </ol>
+
+          <div class="callout reveal">
+            <span class="badge-ic teal"><svg class="ic"><use href="#i-shield" /></svg></span>
+            <p>
+              <b>Honest about AI.</b> Claims written with AI are labeled "Drafted with AI help, checked by the MedCheck team", and simpler-words and translated versions are labeled as AI too. AI can still make
+              mistakes, which is why a person checks every rating and anyone can tap "Report this content". MedCheck doesn't
+              answer questions about diagnoses, treatments, medicines, doses, your own symptoms or test results, or emergencies.
+            </p>
+          </div>
+          <p class="fine reveal" style="text-align: center; margin-top: 18px">
+            For our first claims, AI (Claude, from Anthropic) helped draft plain-language explanations, and our team checked each one against its sources.
+          </p>
+        </div>
+      </section>
       <section class="next-tab">
         <div class="wrap">
           <a class="next-card" href="contact.html">
             <span class="badge-ic teal"><svg class="ic"><use href="#i-mail" /></svg></span>
-            <span><span class="next-word">Next</span><span class="next-label">Get it & contact</span></span>
+            <span><span class="next-word">Next</span><span class="next-label">Get the app</span></span>
             <svg class="ic arrow"><use href="#i-arrow" /></svg>
           </a>
         </div>

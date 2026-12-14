@@ -16,3 +16,12 @@
   }, { rootMargin: "0px 0px -8% 0px", threshold: 0.08 });
   items.forEach(function (el) { seen.observe(el); });
 })();
+
+// On a phone the tabs scroll sideways, so bring the open tab into view.
+(function () {
+  var tabs = document.querySelector(".tabs");
+  var current = tabs && tabs.querySelector('[aria-current="page"]');
+  if (current && tabs.scrollWidth > tabs.clientWidth) {
+    tabs.scrollLeft = current.offsetLeft - (tabs.clientWidth - current.offsetWidth) / 2;
+  }
+})();

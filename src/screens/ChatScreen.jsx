@@ -16,7 +16,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Bot, Send } from "lucide-react";
 import { callApi } from "../lib/api.js";
 import { sameClaims } from "../lib/search.js";
-import { smallTalk } from "../lib/small-talk.js";
+import { smallTalk, looksLikeClaim, NOT_A_CLAIM_TEXT } from "../lib/small-talk.js";
 import { AnswerBody, ConsentBox, agreeToAi, useAiAnswersOn } from "../AiAnswer.jsx";
 import ScreenshotCheck from "../ScreenshotCheck.jsx";
 import { COLORS, SANS, ClaimRow, ScreenTitle, Verdict, secondaryButton } from "../ui.jsx";
@@ -84,6 +84,11 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, o
     const same = sameClaims(topics, question);
     if (same.length) {
       add({ from: "bot", kind: "reviewed", question, results: same });
+      return;
+    }
+    // "?", one letter or one word isn't a claim: no AI search and no team request.
+    if (!looksLikeClaim(question)) {
+      add({ from: "bot", kind: "text", text: NOT_A_CLAIM_TEXT });
       return;
     }
     // Not one of MedCheck's claims: the AI searches PubMed and the trusted health sites. Loosely

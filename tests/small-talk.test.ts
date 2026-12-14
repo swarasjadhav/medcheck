@@ -67,3 +67,18 @@ test("feeling down gets a kind reply, never a rating", () => {
   assert.match(r!.text, /988/);
   assert.equal(r!.offers.length, 0);
 });
+
+test("punctuation, one letter or one word isn't sent to the AI or the team", async () => {
+  const { looksLikeClaim } = (await import("../src/lib/small-talk.js")) as { looksLikeClaim: (s: string) => boolean };
+  const { gate } = await import("../api/_lib/safety.js");
+  for (const s of ["?", "??", "k", "...", "vaccines", "asdfgh", "a b", "😀 ?"]) {
+    assert.equal(looksLikeClaim(s), false, s);
+    const g = gate(s);
+    assert.equal(g.ok, false, s);
+    if (!g.ok) assert.equal(g.kind, "not_a_claim", s);
+  }
+  for (const s of ["does cold make you sick", "Vaccines cause autism", "Coffee stunts growth", "sugar hyper?"]) {
+    assert.equal(looksLikeClaim(s), true, s);
+    assert.equal(gate(s).ok, true, s);
+  }
+});

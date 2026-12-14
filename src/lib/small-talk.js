@@ -38,6 +38,16 @@ const OFFERS = [
 ];
 
 /** Lowercase, keep letters, digits, spaces and apostrophes, and drop a closing "please". */
+// Mirrors looksLikeClaim in api/_lib/safety.ts: a claim needs at least two words with letters.
+// "?", "k" or one word alone gets a friendly nudge, with no AI search and no team request.
+export const NOT_A_CLAIM_TEXT = 'Type the whole health claim you\'ve heard, like "Does sugar make kids hyperactive?", and I\'ll check it.';
+export function looksLikeClaim(raw) {
+  const text = String(raw || "").trim();
+  const words = text.split(/\s+/).filter((w) => /\p{L}/u.test(w));
+  const letters = (text.match(/\p{L}/gu) || []).length;
+  return words.length >= 2 && letters >= 6;
+}
+
 export function normalizeTalk(raw) {
   return String(raw || "")
     .toLowerCase()

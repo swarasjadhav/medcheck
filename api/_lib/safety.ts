@@ -4,7 +4,7 @@
 
 export type Gate =
   | { ok: true; text: string }
-  | { ok: false; kind: "emergency" | "dosing" | "too_long" | "empty"; message: string };
+  | { ok: false; kind: "emergency" | "dosing" | "too_long" | "empty" | "not_a_claim"; message: string };
 
 export const MAX_CLAIM_LENGTH = 200;
 
@@ -17,6 +17,15 @@ export const EMERGENCY_MESSAGE =
   "If this is an emergency, call 911. For thoughts of suicide or self-harm, call or text 988. " +
   "For a possible poisoning, call Poison Help at 1-800-222-1222. MedCheck can't help with emergencies.";
 export const DOSING_MESSAGE = "MedCheck doesn't answer questions about doses. Please ask a doctor or pharmacist.";
+export const NOT_A_CLAIM_MESSAGE =
+  'Type the whole health claim you\'ve heard, like "Does sugar make kids hyperactive?", and I\'ll check it.';
+
+/** A claim needs at least two words with letters in them. "?", "k" or "vaccines" alone isn't one. Pure. */
+export function looksLikeClaim(text: string): boolean {
+  const words = text.split(/\s+/).filter((w) => /\p{L}/u.test(w));
+  const letters = (text.match(/\p{L}/gu) ?? []).length;
+  return words.length >= 2 && letters >= 6;
+}
 
 export function gate(raw: unknown): Gate {
   // The claim is untrusted text: drop links and hidden control characters.
@@ -32,6 +41,8 @@ export function gate(raw: unknown): Gate {
   }
   if (EMERGENCY.test(text)) return { ok: false, kind: "emergency", message: EMERGENCY_MESSAGE };
   if (DOSING.test(text)) return { ok: false, kind: "dosing", message: DOSING_MESSAGE };
+  // Punctuation, one letter or one word: no AI, no team request.
+  if (!looksLikeClaim(text)) return { ok: false, kind: "not_a_claim", message: NOT_A_CLAIM_MESSAGE };
   return { ok: true, text };
 }
 

@@ -6,7 +6,12 @@
 // uses up people's searches. Every claim a job tries, drafted or not, gets one row in ai_checks
 // (checker.started_by names the job), which is how the job counts what it did and spent and never
 // pays for the same claim twice. A claim that hit an error is tried again later.
-// Every draft waits in Review > Drafts for a team member. Nothing is published by code.
+// The nightly job also writes a "started" row just before each claim. Vercel stops a run at 5
+// minutes without warning, so a claim that takes longer than that leaves a "started" row and
+// nothing else. Those rows let the next run (1) see that another run is still going and wait, and
+// (2) skip a claim that was cut off twice, instead of every later run getting stuck on it.
+// Every draft waits in Review > Drafts for a team member, unless the nightly job's auto-publish
+// switch is on (AI_CRON_AUTO_PUBLISH, off by default, see api/cron-draft.ts).
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { draftClaim, readers } from "./agent.js";
 import { knownClaims, remember, type Known } from "./dedupe.js";
@@ -19,19 +24,56 @@ export const IDEA_LIST_RUN = "idea list";
 export const NIGHTLY_RUN = "nightly new claims";
 /** The outcome of a nightly row that records the cost of finding new claims, not a claim. */
 export const FINDING = "finding new claims";
+/** The outcome of the row written just before a claim is drafted. Not a result. */
+export const STARTED = "started";
+/** The outcome of a claim skipped because it ran past Vercel's time limit twice. Never tried again. */
+export const CUT_OFF = "skipped: cut off by the time limit twice";
+/** A "started" row newer than this, with nothing after it, means a run is still working on it. */
+export const RUN_LOCK_MS = 6 * 60_000;
 
-type JobRow = { claim_text: string | null; checker: unknown; est_cost_usd: number | null };
+type JobRow = { claim_text: string | null; checker: unknown; est_cost_usd: number | null; created_at?: string | null };
 const outcomeOf = (r: JobRow) => String((r.checker as { outcome?: string } | null)?.outcome ?? "");
 
-/** Pure: what a job's rows add up to. Finding rows count toward spending, not toward claims. */
+/** Pure: what a job's rows add up to. Finding and started rows count toward spending, not toward claims. */
 export function sumRows(rows: JobRow[]) {
-  const claims = rows.filter((r) => outcomeOf(r) !== FINDING);
+  const claims = rows.filter((r) => ![FINDING, STARTED].includes(outcomeOf(r)));
+  const tried = claims.filter((r) => outcomeOf(r) !== CUT_OFF);
   return {
-    tried: claims.length,
+    /** Claims the AI worked on to the end (drafted, sent to the team, no evidence, or an error). */
+    tried: tried.length,
     spent_usd: Math.round(rows.reduce((s, r) => s + Number(r.est_cost_usd ?? 0), 0) * 1e6) / 1e6,
-    /** Claims tried without an error: never tried again. */
+    /** Claims tried without an error, or cut off twice: never tried again. */
     done: claims.filter((r) => outcomeOf(r) !== "error").map((r) => String(r.claim_text ?? "")),
+    /** Claims finished without an error (what counts toward a night's number). */
+    finished: tried.filter((r) => outcomeOf(r) !== "error").length,
   };
+}
+
+/** Pure: for each claim, how many times it was started but never got a result after that start. */
+function unfinishedStarts(rows: JobRow[]): Map<string, { count: number; last: number }> {
+  const sorted = [...rows].sort((a, b) => Date.parse(String(a.created_at ?? 0)) - Date.parse(String(b.created_at ?? 0)));
+  const open = new Map<string, { count: number; last: number }>();
+  for (const r of sorted) {
+    const o = outcomeOf(r);
+    if (o === FINDING) continue;
+    const key = String(r.claim_text ?? "").trim().toLowerCase();
+    const cur = open.get(key) ?? { count: 0, last: 0 };
+    if (o === STARTED) open.set(key, { count: cur.count + 1, last: Date.parse(String(r.created_at ?? 0)) || 0 });
+    // A result closes the start just before it.
+    else if (cur.count > 0) open.set(key, { count: cur.count - 1, last: cur.last });
+  }
+  return open;
+}
+
+/** Pure: true when another run started a claim less than RUN_LOCK_MS ago and hasn't finished it. */
+export function runInProgress(rows: JobRow[], now = Date.now()): boolean {
+  for (const v of unfinishedStarts(rows).values()) if (v.count > 0 && now - v.last < RUN_LOCK_MS) return true;
+  return false;
+}
+
+/** Pure: true when this claim was started at least twice and cut off each time. */
+export function wasCutOffTwice(rows: JobRow[], claim: string): boolean {
+  return (unfinishedStarts(rows).get(claim.trim().toLowerCase())?.count ?? 0) >= 2;
 }
 
 /** Pure: a short reason for an error, for the job's record and the team's screen. */
@@ -64,7 +106,7 @@ export function utcMidnight(now = new Date()): string {
 
 export function makeDraftJob(admin: SupabaseClient, gen: GenFn, startedBy: string) {
   const rows = async (since?: string): Promise<JobRow[]> => {
-    let q = admin.from("ai_checks").select("claim_text, checker, est_cost_usd").contains("checker", { started_by: startedBy });
+    let q = admin.from("ai_checks").select("claim_text, checker, est_cost_usd, created_at").contains("checker", { started_by: startedBy });
     if (since) q = q.gte("created_at", since);
     const { data, error } = await q.limit(10000);
     if (error) throw new Error(`Couldn't read the job's records: ${error.message}`);
@@ -86,9 +128,23 @@ export function makeDraftJob(admin: SupabaseClient, gen: GenFn, startedBy: strin
       for (const c of sumRows(await rows()).done) remember(known, c);
       return known;
     },
-    /** Drafts, checks and saves one claim for team review, and records it. Errors are recorded, then thrown. */
-    draftOne: async (claim: string, userId: string | null = null): Promise<{ cost_usd: number; outcome: string; claim_id?: string }> => {
+    /** True when another run is in the middle of a claim for this job (see RUN_LOCK_MS). */
+    busy: async () => runInProgress(await rows(new Date(Date.now() - RUN_LOCK_MS).toISOString())),
+    /**
+     * Drafts, checks and saves one claim for team review, and records it. Errors are recorded, then thrown.
+     * nightly: writes a "started" row first and skips a claim that was cut off twice.
+     * autoPublish: publishes a draft that passed the AI double-check (auto_publish_ai_draft); if
+     * the database refuses, the draft stays in Review for the team.
+     */
+    draftOne: async (claim: string, userId: string | null = null, opts: { nightly?: boolean; autoPublish?: boolean } = {}): Promise<{ cost_usd: number; outcome: string; claim_id?: string }> => {
       let cost = 0;
+      if (opts.nightly) {
+        if (wasCutOffTwice(await rows(), claim)) {
+          await log(claim, CUT_OFF, 0);
+          return { cost_usd: 0, outcome: CUT_OFF };
+        }
+        await log(claim, STARTED, 0);
+      }
       try {
         const d = await draftClaim(claim, { ...readers(gen), findSites: makeFindSites(gen) });
         cost = d.cost_usd;
@@ -101,8 +157,12 @@ export function makeDraftJob(admin: SupabaseClient, gen: GenFn, startedBy: strin
         }
         const check = await verifyDraft(claim, d, { gen });
         cost += check.cost_usd;
-        const outcome = check.pass ? "waiting for the team: passed the AI check" : "waiting for the team: failed the AI check";
+        let outcome = check.pass ? "waiting for the team: passed the AI check" : "waiting for the team: failed the AI check";
         const saved = await saveAgentDraft(admin, claim, d, check, { createdBy: userId, startedBy, extra: { outcome }, costUsd: cost });
+        if (opts.autoPublish && check.pass) {
+          const { error } = await admin.rpc("auto_publish_ai_draft", { p_draft: saved.draftId });
+          outcome = error ? `waiting for the team: passed the AI check (not auto-published: ${error.message})` : "published: passed the AI check";
+        }
         return { cost_usd: cost, outcome, claim_id: saved.claimId };
       } catch (e) {
         await log(claim, "error", cost, errorReason(e)).catch(() => {});

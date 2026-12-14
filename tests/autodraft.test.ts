@@ -6,13 +6,13 @@ import { isKnown, remember, type Known } from "../api/_lib/dedupe.js";
 
 const empty = (): Known => ({ texts: new Set(), slugs: new Set() });
 
-test("the jobs are off unless switched on: 20 new claims and $1 a night, $6 for the idea list", () => {
-  assert.deepEqual(envSettings({}), { enabled: false, dailyClaims: 20, dailyBudgetUsd: 1, dailyIdeas: 25, ideaListBudgetUsd: 6 });
+test("the jobs are off unless switched on: 25 new claims and $1 a night, $6 for the idea list", () => {
+  assert.deepEqual(envSettings({}), { enabled: false, dailyClaims: 25, dailyBudgetUsd: 1, dailyIdeas: 25, ideaListBudgetUsd: 6, autoPublish: false });
   assert.equal(envSettings({ AI_CRON_ENABLED: "yes" }).enabled, false);
   assert.equal(envSettings({ AI_CRON_ENABLED: " TRUE " }).enabled, true);
   assert.equal(envSettings({ AI_CRON_DAILY_BUDGET_USD: "500" }).dailyBudgetUsd, 20);
   assert.equal(envSettings({ AI_CRON_DAILY_CLAIMS: "99" }).dailyClaims, 50);
-  assert.equal(envSettings({ AI_CRON_DAILY_CLAIMS: "-1" }).dailyClaims, 20);
+  assert.equal(envSettings({ AI_CRON_DAILY_CLAIMS: "-1" }).dailyClaims, 25);
   assert.equal(envSettings({ AI_CRON_DAILY_CLAIMS: "5" }).dailyClaims, 5);
   assert.equal(envSettings({ AI_IDEA_LIST_BUDGET_USD: "0" }).ideaListBudgetUsd, 0);
   assert.equal(envSettings({ AI_IDEA_LIST_BUDGET_USD: "1000" }).ideaListBudgetUsd, 50);
@@ -72,7 +72,7 @@ test("the job's records: finding costs count as spending, not as claims; errors 
     { claim_text: "B", checker: { started_by: "x", outcome: "error" }, est_cost_usd: 0.01 },
     { claim_text: "(finding new claims)", checker: { started_by: "x", outcome: FINDING }, est_cost_usd: 0.002 },
   ];
-  assert.deepEqual(sumRows(rows), { tried: 2, spent_usd: 0.042, done: ["A"] });
+  assert.deepEqual(sumRows(rows), { tried: 2, spent_usd: 0.042, done: ["A"], finished: 1 });
 });
 
 const NEW = ["Reading in dim light ruins your eyes", "You lose most of your heat through your head", "Gum stays in your stomach for seven years"];
@@ -212,4 +212,45 @@ test("the idea list's own cap still applies at night", async () => {
   const r = await runNightly(deps({ ideas }).d);
   assert.equal(drafted.length, 0);
   assert.match(r.reason ?? "", /spending cap/);
+});
+
+test("nightly runs: a claim cut off by the time limit leaves a started row, blocks a second run, and is skipped after twice", async () => {
+  const { STARTED, CUT_OFF, runInProgress, wasCutOffTwice } = await import("../api/_lib/draftjob.js");
+  const row = (claim: string, outcome: string, at: string, cost = 0) =>
+    ({ claim_text: claim, checker: { outcome }, est_cost_usd: cost, created_at: at });
+  const now = Date.parse("2026-12-15T09:10:00Z");
+  const rows = [
+    row("Milk makes mucus", STARTED, "2026-12-15T08:00:00Z"),
+    row("Eating late causes weight gain", STARTED, "2026-12-15T08:01:00Z"),
+    row("Eating late causes weight gain", "waiting for the team: passed the AI check", "2026-12-15T08:03:00Z", 0.02),
+    row("Milk makes mucus", STARTED, "2026-12-15T09:00:00Z"),
+  ];
+  // Started twice, never finished: cut off twice.
+  assert.equal(wasCutOffTwice(rows, "milk makes mucus "), true);
+  assert.equal(wasCutOffTwice(rows, "Eating late causes weight gain"), false);
+  // The 09:00 start is older than 6 minutes: no run is still going.
+  assert.equal(runInProgress(rows, now), false);
+  assert.equal(runInProgress(rows, Date.parse("2026-12-15T09:03:00Z")), true);
+  // A finished claim never holds the lock.
+  assert.equal(runInProgress(rows.slice(1, 3), Date.parse("2026-12-15T08:03:30Z")), false);
+  // Started rows and cut-off claims don't count as tried; cut-off claims are never tried again.
+  const t = sumRows([...rows, row("Milk makes mucus", CUT_OFF, "2026-12-15T10:00:00Z"), row("X", "error", "2026-12-15T10:01:00Z")]);
+  assert.equal(t.tried, 2);
+  assert.equal(t.finished, 1);
+  assert.deepEqual(t.done.sort(), ["Eating late causes weight gain", "Milk makes mucus"]);
+  assert.equal(t.spent_usd, 0.02);
+});
+
+test("auto-publish is off unless AI_CRON_AUTO_PUBLISH is true", () => {
+  assert.equal(envSettings({}).autoPublish, false);
+  assert.equal(envSettings({ AI_CRON_AUTO_PUBLISH: "yes" }).autoPublish, false);
+  assert.equal(envSettings({ AI_CRON_AUTO_PUBLISH: "true" }).autoPublish, true);
+});
+
+test("Vercel runs the nightly job once an hour, enough runs for 25 claims, at most one per hour", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const crons = JSON.parse(await readFile("vercel.json", "utf8")).crons as { path: string; schedule: string }[];
+  const hours = crons.filter((c) => c.path.startsWith("/api/cron-draft")).map((c) => c.schedule.split(" ")[1]);
+  assert.ok(hours.length >= 12);
+  assert.equal(new Set(hours).size, hours.length);
 });

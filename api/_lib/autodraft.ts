@@ -7,7 +7,7 @@
 //
 // The nightly job: while the idea list still has ideas, each night drafts AI_CRON_DAILY_IDEAS
 // (default 25) of them, against the idea list's own cap. Once the list is empty, each night it
-// finds up to AI_CRON_DAILY_CLAIMS (default 20) NEW health claims
+// finds up to AI_CRON_DAILY_CLAIMS (default 25) NEW health claims
 // people commonly hear, then drafts them. New claims come from the trusted sites' myth-and-fact pages
 // first, then from Gemini listing common health beliefs. Either way the source only suggests WHAT to
 // check: each claim is researched from scratch on PubMed and the trusted sites like any other.
@@ -18,8 +18,8 @@
 // several times each night; each run carries on from the job's own records. Its own daily cap is
 // AI_CRON_DAILY_BUDGET_USD (default $1). AI_CRON_ENABLED must be "true" (off by default).
 //
-// Neither job counts toward the app's AI_DAILY_BUDGET_USD, and neither publishes anything: every
-// draft waits in Review > Drafts for a team member.
+// Neither job counts toward the app's AI_DAILY_BUDGET_USD. Every draft waits in Review > Drafts for
+// a team member, unless the nightly job's AI_CRON_AUTO_PUBLISH switch is on (see api/cron-draft.ts).
 import { adviceKind, gate } from "./safety.js";
 import { cleanReadClaim } from "./extras.js";
 import { isKnown, remember, type Known } from "./dedupe.js";
@@ -86,10 +86,12 @@ export function envSettings(env: Record<string, string | undefined>) {
   };
   return {
     enabled: (env.AI_CRON_ENABLED ?? "").trim().toLowerCase() === "true",
-    dailyClaims: Math.floor(num(env.AI_CRON_DAILY_CLAIMS, 20, 50)),
+    dailyClaims: Math.floor(num(env.AI_CRON_DAILY_CLAIMS, 25, 50)),
     dailyBudgetUsd: num(env.AI_CRON_DAILY_BUDGET_USD, 1, 20),
     dailyIdeas: Math.floor(num(env.AI_CRON_DAILY_IDEAS, 25, 50)),
     ideaListBudgetUsd: num(env.AI_IDEA_LIST_BUDGET_USD, 6, 50),
+    /** Publish nightly drafts that pass the AI double-check without waiting for the team. Off by default. */
+    autoPublish: (env.AI_CRON_AUTO_PUBLISH ?? "").trim().toLowerCase() === "true",
   };
 }
 

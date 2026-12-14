@@ -81,10 +81,40 @@
     <main id="main">
       <section id="screens" class="i-section dark">
         <div class="wrap">
-          <div class="section-head reveal">
-            <p class="kicker">A look inside</p>
-            <h1 class="sec-title">See the app</h1>
-            <p class="lead">These are real pictures of the MedCheck web app as it is today, plus one drawing where noted.</p>
+          <div class="shots-hero">
+            <div class="shots-copy">
+              <p class="kicker">A look inside</p>
+              <h1 class="sec-title">See MedCheck in action</h1>
+              <p class="lead">Real screens from the app. Ask about a claim, see how strong the evidence is, and check every source yourself.</p>
+              <ul class="shots-pills">
+                <li><svg class="ic"><use href="#i-chat" /></svg>Ask chatbot</li>
+                <li><svg class="ic"><use href="#i-meter" /></svg>Evidence ratings</li>
+                <li><svg class="ic"><use href="#i-link" /></svg>Real sources</li>
+                <li><svg class="ic"><use href="#i-sound" /></svg>Listen</li>
+                <li><svg class="ic"><use href="#i-book" /></svg>9 languages</li>
+              </ul>
+              <div class="buttons">
+                <a class="button primary" href="#tour">Take the tour</a>
+                <a class="button ghost" href="https://medcheck-steel.vercel.app">Try it yourself</a>
+              </div>
+            </div>
+            <div class="shots-fan">
+              <span class="fan-glow" aria-hidden="true"></span>
+              <div class="phone fan-side fan-left"><span class="phone-notch" aria-hidden="true"></span><img src="img/screens/detail.jpg" width="500" height="940" alt="A MedCheck claim page for Cracking your knuckles causes arthritis, rated Contradicts claim." /></div>
+              <div class="phone fan-side fan-right"><span class="phone-notch" aria-hidden="true"></span><img src="img/screens/factcheck.jpg" width="500" height="940" alt="The MedCheck Fact Check screen with a search box and a list of checked claims." /></div>
+              <div class="phone fan-mid"><span class="phone-notch" aria-hidden="true"></span><img src="img/screens/ask.jpg" width="500" height="940" alt="The MedCheck Ask screen, answering whether cracking your knuckles causes arthritis." /></div>
+              <div class="float-card shot-chip chip-a" aria-hidden="true">
+                <span class="meter contradicts"><span class="bars"><span></span><span></span><span></span><span></span></span>Contradicts claim</span>
+              </div>
+              <div class="float-card shot-chip chip-b" aria-hidden="true">
+                <svg class="ic"><use href="#i-link" /></svg><span><b>Sources linked</b><br />on every claim</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="section-head tour-head reveal" id="tour">
+            <p class="kicker">Take the tour</p>
+            <h2>One screen at a time</h2>
           </div>
 
           <div class="tour">

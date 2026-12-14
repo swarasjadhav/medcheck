@@ -30,3 +30,11 @@ python3 -m http.server 8080
 2. Project name: `medcheck-website`. Root Directory: `website`. Framework Preset: Other. Leave the build command empty.
 3. Deploy. `vercel.json` in this folder turns on clean addresses, so `privacy.html` is served at `/privacy`.
 4. In the **app** project on Vercel, set `VITE_WEBSITE_URL` to this site's address and redeploy, so the app's Account screen links here.
+
+## Also served by the app at /site
+
+`npm run build` copies this folder into the app's build as `dist/site`, so the app's own address shows the website at `/site` (for example `https://medcheck-steel.vercel.app/site` once it's merged). That's why every link in these pages is relative (`styles.css`, `privacy.html`), so the pages work both at `/site` and on their own.
+
+## App pictures
+
+`img/screens/` holds pictures of the real web app, taken at phone size (500 by 940). To replace one, take a new screenshot at the same size and keep the file name. The Ask picture on the home page is drawn in HTML, in the `phone-drawn` block of `index.html`.

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node scripts/prerender-claims.mjs",
+    "build": "vite build && node scripts/prerender-claims.mjs && node scripts/copy-site.mjs",
     "preview": "vite preview",
     "test": "node --import tsx --test tests/*.test.ts",
     "typecheck": "tsc -p tsconfig.json",

@@ -353,6 +353,7 @@ function DraftAllIdeas({ onPublished }) {
       <p style={small}>
         Each idea takes a few minutes, so the whole list takes a while. Keep this page open; if you close it or stop, starting again
         carries on with the ideas that are left. It has its own spending cap and doesn't use the app's daily AI budget.
+        {info?.per_night > 0 && ` The nightly AI job also drafts ${info.per_night} of these each night until none are left, so you don't have to press anything.`}
       </p>
     </section>
   );

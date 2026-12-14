@@ -7,7 +7,7 @@ import { isKnown, remember, type Known } from "../api/_lib/dedupe.js";
 const empty = (): Known => ({ texts: new Set(), slugs: new Set() });
 
 test("the jobs are off unless switched on: 20 new claims and $1 a night, $6 for the idea list", () => {
-  assert.deepEqual(envSettings({}), { enabled: false, dailyClaims: 20, dailyBudgetUsd: 1, ideaListBudgetUsd: 6 });
+  assert.deepEqual(envSettings({}), { enabled: false, dailyClaims: 20, dailyBudgetUsd: 1, dailyIdeas: 25, ideaListBudgetUsd: 6 });
   assert.equal(envSettings({ AI_CRON_ENABLED: "yes" }).enabled, false);
   assert.equal(envSettings({ AI_CRON_ENABLED: " TRUE " }).enabled, true);
   assert.equal(envSettings({ AI_CRON_DAILY_BUDGET_USD: "500" }).dailyBudgetUsd, 20);
@@ -148,4 +148,68 @@ test("vercel.json starts the job several times a night, each at most once a day"
   for (const c of runs) assert.match(c.schedule, /^0 \d{1,2} \* \* \*$/);
   assert.equal(new Set(runs.map((c) => c.schedule)).size, runs.length);
   assert.equal(new Set(runs.map((c) => c.path)).size, runs.length);
+});
+
+// The idea list goes first each night, a set number a night, then new claims.
+const ideaDeps = (over: Partial<import("../api/_lib/autodraft.js").IdeaDeps> = {}) => {
+  const drafted: string[] = [];
+  const ideas = {
+    left: async () => ["Idea one", "Idea two", "Idea three"],
+    doneToday: async () => 0,
+    spentUsd: async () => 0.3,
+    capUsd: 6,
+    perNight: 25,
+    draft: async (claim: string) => { drafted.push(claim); return { cost_usd: 0.01, outcome: "waiting for the team: passed the AI check" }; },
+    ...over,
+  };
+  return { ideas, drafted };
+};
+
+test("while the idea list has ideas, the night drafts them and looks for no new claims", async () => {
+  const { ideas, drafted } = ideaDeps();
+  const base = deps({ ideas });
+  const r = await runNightly(base.d);
+  assert.equal(r.mode, "ideas");
+  assert.deepEqual(drafted, ["Idea one", "Idea two", "Idea three"]);
+  assert.equal(base.asked.length, 0);
+  assert.equal(base.drafted.length, 0);
+});
+
+test("a later run drafts only what's left of the night's 25 ideas, then stops", async () => {
+  const many = Array.from({ length: 40 }, (_, i) => `Idea ${i}`);
+  const later = ideaDeps({ left: async () => many, doneToday: async () => 23 });
+  await runNightly(deps({ ideas: later.ideas }).d);
+  assert.deepEqual(later.drafted, ["Idea 0", "Idea 1"]);
+  const full = ideaDeps({ left: async () => many, doneToday: async () => 25 });
+  const r = await runNightly(deps({ ideas: full.ideas }).d);
+  assert.match(r.reason ?? "", /Tonight's 25 ideas/);
+  assert.equal(full.drafted.length, 0);
+});
+
+test("once the idea list is empty, the night finds new claims as before", async () => {
+  const { ideas } = ideaDeps({ left: async () => [] });
+  const base = deps({ ideas });
+  const r = await runNightly(base.d);
+  assert.equal(r.mode, "new claims");
+  assert.deepEqual(base.drafted, NEW);
+});
+
+test("Google's daily limit stops the night cleanly, and the ideas stay for the next night", async () => {
+  const daily = Object.assign(new Error('{"error":{"code":429,"message":"Quota exceeded for metric GenerateRequestsPerDayPerProjectPerModel-FreeTier","status":"RESOURCE_EXHAUSTED"}}'), { status: 429 });
+  let n = 0;
+  const { ideas } = ideaDeps({ draft: async () => { n++; throw daily; } });
+  const r = await runNightly(deps({ ideas }).d);
+  assert.equal(n, 1);
+  assert.match(r.reason ?? "", /free requests for today are used up/);
+  const nightly = deps({ draft: async () => { throw daily; } });
+  const r2 = await runNightly(nightly.d);
+  assert.equal(r2.tried.length, 1);
+  assert.match(r2.reason ?? "", /used up/);
+});
+
+test("the idea list's own cap still applies at night", async () => {
+  const { ideas, drafted } = ideaDeps({ spentUsd: async () => 5.97 });
+  const r = await runNightly(deps({ ideas }).d);
+  assert.equal(drafted.length, 0);
+  assert.match(r.reason ?? "", /spending cap/);
 });

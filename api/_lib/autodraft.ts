@@ -5,7 +5,9 @@
 // data/claim-ideas.txt, a few at a time, until all are tried or its own spending cap
 // (AI_IDEA_LIST_BUDGET_USD, default $6, counted across all days) is reached.
 //
-// The nightly job: each night it finds up to AI_CRON_DAILY_CLAIMS (default 20) NEW health claims
+// The nightly job: while the idea list still has ideas, each night drafts AI_CRON_DAILY_IDEAS
+// (default 25) of them, against the idea list's own cap. Once the list is empty, each night it
+// finds up to AI_CRON_DAILY_CLAIMS (default 20) NEW health claims
 // people commonly hear, then drafts them. New claims come from the trusted sites' myth-and-fact pages
 // first, then from Gemini listing common health beliefs. Either way the source only suggests WHAT to
 // check: each claim is researched from scratch on PubMed and the trusted sites like any other.
@@ -22,6 +24,7 @@ import { adviceKind, gate } from "./safety.js";
 import { cleanReadClaim } from "./extras.js";
 import { isKnown, remember, type Known } from "./dedupe.js";
 import { sameClaims } from "../../src/lib/search.js";
+import { isDailyLimit, isRateLimit } from "./gemini.js";
 
 export type Existing = { claim: string; aliases?: string[] };
 
@@ -36,9 +39,40 @@ export type NightlyDeps = {
   dailyBudgetUsd: number;
   /** Milliseconds left before the server stops the run; no new claim starts after this. */
   timeLeftMs: () => number;
+  /** The idea list, drafted first, a set number each night, until none are left. */
+  ideas?: IdeaDeps;
 };
 
-export type NightlyResult = { ran: boolean; reason?: string; found?: number; tried: { claim: string; outcome: string }[]; spent_usd: number };
+export type IdeaDeps = {
+  /** Ideas on data/claim-ideas.txt not yet in MedCheck or drafted, in order. */
+  left: () => Promise<string[]>;
+  /** Ideas drafted today (UTC day) without an error, by this job or the Review page's "Draft all". */
+  doneToday: () => Promise<number>;
+  /** Everything the idea list has cost so far, all days together, and its cap. */
+  spentUsd: () => Promise<number>;
+  capUsd: number;
+  /** How many ideas a night (AI_CRON_DAILY_IDEAS, default 25). 0 skips the idea list. */
+  perNight: number;
+  /** Drafts, checks and saves one idea for team review, and records it as an idea-list claim. */
+  draft: (claim: string) => Promise<{ cost_usd: number; outcome: string }>;
+};
+
+export type NightlyResult = {
+  ran: boolean;
+  reason?: string;
+  /** "ideas" while the idea list still has ideas, then "new claims". */
+  mode?: "ideas" | "new claims";
+  found?: number;
+  tried: { claim: string; outcome: string }[];
+  spent_usd: number;
+};
+
+/** Why a run stops early on one of Google's limits, or null to go on with the next claim. */
+export function limitStop(e: unknown): string | null {
+  if (isDailyLimit(e)) return "Stopped: Google's free requests for today are used up. The next night carries on.";
+  if (isRateLimit(e)) return "Stopped: Google's per-minute limit was reached. The next run carries on.";
+  return null;
+}
 
 // The most one claim has cost in testing is an estimate; leave room for it before starting another.
 export const ROOM_PER_CLAIM_USD = 0.05;
@@ -54,6 +88,7 @@ export function envSettings(env: Record<string, string | undefined>) {
     enabled: (env.AI_CRON_ENABLED ?? "").trim().toLowerCase() === "true",
     dailyClaims: Math.floor(num(env.AI_CRON_DAILY_CLAIMS, 20, 50)),
     dailyBudgetUsd: num(env.AI_CRON_DAILY_BUDGET_USD, 1, 20),
+    dailyIdeas: Math.floor(num(env.AI_CRON_DAILY_IDEAS, 25, 50)),
     ideaListBudgetUsd: num(env.AI_IDEA_LIST_BUDGET_USD, 6, 50),
   };
 }
@@ -97,8 +132,37 @@ export function filterNewClaims(candidates: string[], known: Known, existing: Ex
   return out;
 }
 
+/** The idea list's part of the night: up to `perNight` ideas a day, against the idea list's own cap. */
+async function runIdeas(ideas: IdeaDeps, left: string[], timeLeftMs: () => number): Promise<NightlyResult> {
+  const result: NightlyResult = { ran: false, mode: "ideas", tried: [], spent_usd: 0, found: left.length };
+  const done = await ideas.doneToday();
+  if (done >= ideas.perNight) return { ...result, reason: `Tonight's ${ideas.perNight} ideas from the idea list are done. ${left.length} are left.` };
+  let spent = await ideas.spentUsd();
+  for (const claim of left.slice(0, ideas.perNight - done)) {
+    if (spent + ROOM_PER_CLAIM_USD > ideas.capUsd) { result.reason = `Stopped at the idea list's spending cap ($${ideas.capUsd}).`; break; }
+    if (timeLeftMs() < ROOM_PER_CLAIM_MS) { result.reason = "Stopped before the time limit; the next run carries on."; break; }
+    try {
+      const r = await ideas.draft(claim);
+      spent += r.cost_usd;
+      result.ran = true;
+      result.spent_usd = Math.round((result.spent_usd + r.cost_usd) * 1e6) / 1e6;
+      result.tried.push({ claim, outcome: r.outcome });
+    } catch (e) {
+      result.tried.push({ claim, outcome: `error: ${e instanceof Error ? e.message : "unknown"}` });
+      const stop = limitStop(e);
+      if (stop) { result.reason = stop; break; }
+    }
+  }
+  return result;
+}
+
 export async function runNightly(deps: NightlyDeps): Promise<NightlyResult> {
-  const result: NightlyResult = { ran: false, tried: [], spent_usd: 0 };
+  // The idea list comes first, a set number each night; new claims start once it's empty.
+  if (deps.ideas && deps.ideas.perNight > 0) {
+    const left = await deps.ideas.left();
+    if (left.length) return runIdeas(deps.ideas, left, deps.timeLeftMs);
+  }
+  const result: NightlyResult = { ran: false, mode: "new claims", tried: [], spent_usd: 0 };
   if (deps.dailyClaims <= 0 || deps.dailyBudgetUsd <= 0) return { ...result, reason: "The daily number of claims or the daily budget is 0." };
   const done = await deps.today();
   if (done.tried >= deps.dailyClaims) return { ...result, reason: `Today's ${deps.dailyClaims} new claims are done.` };
@@ -120,6 +184,8 @@ export async function runNightly(deps: NightlyDeps): Promise<NightlyResult> {
       result.tried.push({ claim, outcome: r.outcome });
     } catch (e) {
       result.tried.push({ claim, outcome: `error: ${e instanceof Error ? e.message : "unknown"}` });
+      const stop = limitStop(e);
+      if (stop) { result.reason = stop; break; }
     }
   }
   return result;

@@ -80,7 +80,12 @@ async function ideas(admin: SupabaseClient, res: VercelResponse) {
   const job = makeDraftJob(admin, makeGen(), IDEA_LIST_RUN);
   const [all, known, totals] = await Promise.all([lines("claim-ideas.txt"), job.known(), job.totals()]);
   const left = pickTopics([], all, known, all.length);
-  return res.status(200).json({ left, total: all.length, spent_usd: totals.spent_usd, cap_usd: envSettings(process.env).ideaListBudgetUsd });
+  const settings = envSettings(process.env);
+  return res.status(200).json({
+    left, total: all.length, spent_usd: totals.spent_usd, cap_usd: settings.ideaListBudgetUsd,
+    // The nightly job drafts this many a night while ideas are left (when AI_CRON_ENABLED is true).
+    per_night: settings.enabled ? settings.dailyIdeas : 0,
+  });
 }
 
 async function accuracy(admin: SupabaseClient, req: VercelRequest, res: VercelResponse) {

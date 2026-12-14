@@ -1,5 +1,8 @@
-// GET /api/cron-draft: the nightly AI job. Each night it finds up to AI_CRON_DAILY_CLAIMS (default
-// 20) NEW health claims people commonly hear and drafts them for the team. Vercel Cron calls it
+// GET /api/cron-draft: the nightly AI job. While data/claim-ideas.txt still has ideas MedCheck
+// hasn't drafted, each night drafts AI_CRON_DAILY_IDEAS (default 25) of them, as "idea list" claims
+// against the idea list's own cap. Once the list is empty, each night it finds up to
+// AI_CRON_DAILY_CLAIMS (default 20) NEW health claims people commonly hear and drafts them for the team.
+// When Google's free requests for the day run out, the run stops and the next night carries on. Vercel Cron calls it
 // several times each night (schedules in vercel.json), because one run can only do 2 or 3 claims
 // before Vercel's 5-minute limit; each run carries on where the last stopped.
 // Where new claims come from, and how repeats and unsafe topics are kept out: api/_lib/autodraft.ts.
@@ -14,7 +17,7 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { makeGen } from "./_lib/gemini.js";
-import { envSettings, filterNewClaims, runNightly, type Existing } from "./_lib/autodraft.js";
+import { envSettings, filterNewClaims, pickTopics, runNightly, type Existing } from "./_lib/autodraft.js";
 import { FINDING, NIGHTLY_RUN, IDEA_LIST_RUN, makeDraftJob, utcMidnight } from "./_lib/draftjob.js";
 import { brainstormClaims, findPopularClaims, pagesForToday, parsePageList } from "./_lib/popular.js";
 import { adminClient } from "./_lib/server.js";
@@ -41,6 +44,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const started = Date.now();
 
   const out = await runNightly({
+    ideas: {
+      perNight: settings.dailyIdeas,
+      capUsd: settings.ideaListBudgetUsd,
+      left: async () => {
+        const [all, known] = await Promise.all([lines("claim-ideas.txt"), ideaRun.known()]);
+        return pickTopics([], all, known, all.length);
+      },
+      doneToday: async () => (await ideaRun.totals(utcMidnight())).done.length,
+      spentUsd: async () => (await ideaRun.totals()).spent_usd,
+      draft: (claim) => ideaRun.draftOne(claim),
+    },
     dailyClaims: settings.dailyClaims,
     dailyBudgetUsd: settings.dailyBudgetUsd,
     timeLeftMs: () => 280_000 - (Date.now() - started),

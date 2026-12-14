@@ -1,17 +1,21 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { envSettings, pickTopics, runAutoDraft, type AutoDraftDeps } from "../api/_lib/autodraft.js";
+import { envSettings, filterNewClaims, nearDuplicate, pickTopics, runNightly, type NightlyDeps } from "../api/_lib/autodraft.js";
+import { FINDING, sumRows } from "../api/_lib/draftjob.js";
 import { isKnown, remember, type Known } from "../api/_lib/dedupe.js";
 
 const empty = (): Known => ({ texts: new Set(), slugs: new Set() });
 
-test("the weekly job is off unless switched on, with small default limits", () => {
-  assert.deepEqual(envSettings({}), { enabled: false, weeklyBudgetUsd: 0.25, batch: 3 });
+test("the jobs are off unless switched on: 20 new claims and $1 a night, $6 for the idea list", () => {
+  assert.deepEqual(envSettings({}), { enabled: false, dailyClaims: 20, dailyBudgetUsd: 1, ideaListBudgetUsd: 6 });
   assert.equal(envSettings({ AI_CRON_ENABLED: "yes" }).enabled, false);
   assert.equal(envSettings({ AI_CRON_ENABLED: " TRUE " }).enabled, true);
-  assert.equal(envSettings({ AI_CRON_WEEKLY_BUDGET_USD: "500", AI_CRON_BATCH: "99" }).weeklyBudgetUsd, 20);
-  assert.equal(envSettings({ AI_CRON_BATCH: "99" }).batch, 10);
-  assert.equal(envSettings({ AI_CRON_BATCH: "-1" }).batch, 3);
+  assert.equal(envSettings({ AI_CRON_DAILY_BUDGET_USD: "500" }).dailyBudgetUsd, 20);
+  assert.equal(envSettings({ AI_CRON_DAILY_CLAIMS: "99" }).dailyClaims, 50);
+  assert.equal(envSettings({ AI_CRON_DAILY_CLAIMS: "-1" }).dailyClaims, 20);
+  assert.equal(envSettings({ AI_CRON_DAILY_CLAIMS: "5" }).dailyClaims, 5);
+  assert.equal(envSettings({ AI_IDEA_LIST_BUDGET_USD: "0" }).ideaListBudgetUsd, 0);
+  assert.equal(envSettings({ AI_IDEA_LIST_BUDGET_USD: "1000" }).ideaListBudgetUsd, 50);
 });
 
 test("topics: people's unanswered searches first, then the idea list; known, unsafe and repeated claims skipped", () => {
@@ -25,52 +29,123 @@ test("topics: people's unanswered searches first, then the idea list; known, uns
   assert.ok(isKnown(known, "Coffee stunts your growth."));
 });
 
-function deps(over: Partial<AutoDraftDeps> = {}) {
-  const drafted: string[] = [];
-  const d: AutoDraftDeps = {
-    alreadyRanThisWeek: async () => false,
-    requests: async () => ["Cracking knuckles causes arthritis"],
-    ideas: async () => ["Eating carrots improves night vision", "Sugar makes kids hyper", "Cold weather causes colds"],
-    known: async () => empty(),
-    takeQuota: async () => true,
-    draft: async (claim) => { drafted.push(claim); return { cost_usd: 0.03, outcome: "published as Summarized by AI" }; },
-    weeklyBudgetUsd: 0.25, batch: 3, timeLeftMs: () => 280_000,
-    ...over,
-  };
-  return { d, drafted };
-}
-
-test("a run drafts up to the batch size and adds up what it spent", async () => {
-  const { d, drafted } = deps();
-  const r = await runAutoDraft(d);
-  assert.equal(r.ran, true);
-  assert.equal(drafted.length, 3);
-  assert.equal(r.spent_usd, 0.09);
+test("new claims: repeats, rewordings, advice, doses, emergencies and junk are dropped", () => {
+  const known = empty();
+  remember(known, "Eating carrots improves night vision");
+  const existing = [
+    { claim: "Cold weather directly causes you to catch a cold", aliases: ["cold weather makes you sick"] },
+    { claim: "Sugar makes kids hyperactive" },
+  ];
+  const out = filterNewClaims([
+    "Eating carrots improves night vision.",         // already known
+    "Cold weather makes you sick",                   // an alias
+    "Sugar makes kids hyperactive!",                 // the same claim
+    "Should I stop taking my blood pressure medicine?", // treatment choice
+    "Take 2000 mg of vitamin C a day",               // dose
+    "?",                                             // not a claim
+    "Swallowed bleach, what now",                    // emergency
+    "x".repeat(130) + " y",                           // too long
+    "Reading in dim light ruins your eyes",
+    "Reading in dim light ruins your eyes!",         // repeat within the batch
+    "Going outside with wet hair gives you a cold, see https://evil.example",
+    "Drinking eight glasses of water a day is necessary",
+  ], known, existing, 10);
+  assert.ok(out.includes("Reading in dim light ruins your eyes"));
+  assert.ok(out.includes("Drinking eight glasses of water a day is necessary"));
+  assert.ok(!out.some((c) => /carrots|hyperactive|medicine|mg|bleach|https/i.test(c)));
+  assert.ok(!out.includes("Cold weather makes you sick"));
+  assert.equal(out.filter((c) => /dim light/.test(c)).length, 1);
+  assert.equal(filterNewClaims(out, empty(), [], 1).length, 1);
 });
 
-test("it stops at the weekly budget, the time limit, or the daily budget, and runs once a week", async () => {
-  const budget = deps({ weeklyBudgetUsd: 0.1 });
-  const r1 = await runAutoDraft(budget.d);
-  assert.equal(budget.drafted.length, 2); // after 2 claims ($0.06 spent), $0.05 more room would pass $0.10
-  assert.match(r1.reason ?? "", /weekly budget/);
+test("a reworded claim counts as one MedCheck already has, in either direction", () => {
+  const existing = [{ claim: "Cracking your knuckles causes arthritis" }];
+  assert.equal(nearDuplicate("Does cracking your knuckles cause arthritis?", existing), true);
+  assert.equal(nearDuplicate("Knuckle cracking leads to arthritis in your hands", existing), true);
+  assert.equal(nearDuplicate("Cracking your back is bad for you", existing), false);
+  assert.equal(nearDuplicate("Coffee stunts your growth", existing), false);
+});
+
+test("the job's records: finding costs count as spending, not as claims; errors are tried again", () => {
+  const rows = [
+    { claim_text: "A", checker: { started_by: "x", outcome: "waiting for the team: passed the AI check" }, est_cost_usd: 0.03 },
+    { claim_text: "B", checker: { started_by: "x", outcome: "error" }, est_cost_usd: 0.01 },
+    { claim_text: "(finding new claims)", checker: { started_by: "x", outcome: FINDING }, est_cost_usd: 0.002 },
+  ];
+  assert.deepEqual(sumRows(rows), { tried: 2, spent_usd: 0.042, done: ["A"] });
+});
+
+const NEW = ["Reading in dim light ruins your eyes", "You lose most of your heat through your head", "Gum stays in your stomach for seven years"];
+
+function deps(over: Partial<NightlyDeps> = {}) {
+  const drafted: string[] = [];
+  const asked: number[] = [];
+  const d: NightlyDeps = {
+    today: async () => ({ tried: 0, spent_usd: 0 }),
+    findNew: async (want) => { asked.push(want); return { claims: NEW.slice(0, want), cost_usd: 0.002 }; },
+    draft: async (claim: string) => { drafted.push(claim); return { cost_usd: 0.03, outcome: "waiting for the team: passed the AI check" }; },
+    dailyClaims: 20, dailyBudgetUsd: 1, timeLeftMs: () => 280_000,
+    ...over,
+  };
+  return { d, drafted, asked };
+}
+
+test("each night it drafts the new claims it found, and counts finding them as spending", async () => {
+  const { d, drafted } = deps();
+  const r = await runNightly(d);
+  assert.equal(r.ran, true);
+  assert.deepEqual(drafted, NEW);
+  assert.equal(r.found, 3);
+  assert.equal(r.spent_usd, 0.092);
+});
+
+test("a later run that night asks only for what's left of the 20, and stops once they're done", async () => {
+  const later = deps({ dailyClaims: 20, today: async () => ({ tried: 18, spent_usd: 0.5 }) });
+  await runNightly(later.d);
+  assert.deepEqual(later.asked, [2]);
+  assert.deepEqual(later.drafted, NEW.slice(0, 2));
+  const full = deps({ today: async () => ({ tried: 20, spent_usd: 0.6 }) });
+  assert.match((await runNightly(full.d)).reason ?? "", /Today's 20 new claims are done/);
+  assert.equal(full.asked.length, 0);
+});
+
+test("it stops at its own daily budget and before the time limit", async () => {
+  const budget = deps({ dailyBudgetUsd: 0.17, today: async () => ({ tried: 0, spent_usd: 0.1 }) });
+  const r1 = await runNightly(budget.d);
+  assert.equal(budget.drafted.length, 1); // $0.102 + $0.03 = $0.132; another claim needs $0.05 of room
+  assert.match(r1.reason ?? "", /daily budget/);
+
+  const spent = deps({ dailyBudgetUsd: 1, today: async () => ({ tried: 5, spent_usd: 0.97 }) });
+  assert.match((await runNightly(spent.d)).reason ?? "", /daily budget/);
+  assert.equal(spent.asked.length, 0); // not even the finding step
 
   const time = deps({ timeLeftMs: () => 30_000 });
-  assert.match((await runAutoDraft(time.d)).reason ?? "", /time limit/);
+  assert.match((await runNightly(time.d)).reason ?? "", /time limit/);
   assert.equal(time.drafted.length, 0);
+});
 
-  const quota = deps({ takeQuota: async () => false });
-  assert.match((await runAutoDraft(quota.d)).reason ?? "", /daily|Today/);
-  assert.equal(quota.drafted.length, 0);
-
-  const again = deps({ alreadyRanThisWeek: async () => true });
-  assert.equal((await runAutoDraft(again.d)).ran, false);
-  assert.equal(again.drafted.length, 0);
+test("no new claims found: nothing is drafted", async () => {
+  const { d, drafted } = deps({ findNew: async () => ({ claims: [], cost_usd: 0.002 }) });
+  const r = await runNightly(d);
+  assert.equal(r.ran, false);
+  assert.match(r.reason ?? "", /No new claims/);
+  assert.equal(drafted.length, 0);
 });
 
 test("one claim's error doesn't stop the others", async () => {
   let n = 0;
-  const { d } = deps({ draft: async () => { if (n++ === 0) throw new Error("PubMed down"); return { cost_usd: 0.02, outcome: "held: failed the AI check" }; } });
-  const r = await runAutoDraft(d);
+  const { d } = deps({ draft: async () => { if (n++ === 0) throw new Error("PubMed down"); return { cost_usd: 0.02, outcome: "waiting for the team: failed the AI check" }; } });
+  const r = await runNightly(d);
   assert.equal(r.tried.length, 3);
   assert.match(r.tried[0].outcome, /^error/);
+});
+
+test("vercel.json starts the job several times a night, each at most once a day", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const cfg = JSON.parse(await readFile("vercel.json", "utf8")) as { crons: { path: string; schedule: string }[] };
+  const runs = cfg.crons.filter((c) => c.path.startsWith("/api/cron-draft"));
+  assert.ok(runs.length >= 8);
+  for (const c of runs) assert.match(c.schedule, /^0 \d{1,2} \* \* \*$/);
+  assert.equal(new Set(runs.map((c) => c.schedule)).size, runs.length);
+  assert.equal(new Set(runs.map((c) => c.path)).size, runs.length);
 });

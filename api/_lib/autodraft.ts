@@ -1,53 +1,60 @@
-// The weekly AI drafting job (api/cron-draft.ts). Pure logic here so tests can drive it.
+// The logic of the two drafting jobs, kept pure so tests can drive it. Their database side is in
+// api/_lib/draftjob.ts.
 //
-// Each run drafts a small batch of new claims and saves each one, with the second AI's check, to
-// the team's review queue. Nothing is shown until a team member approves it.
-// Medicine and dose claims are never drafted.
+// The idea list (one time): Review > Add claims > "Draft every idea" drafts every idea in
+// data/claim-ideas.txt, a few at a time, until all are tried or its own spending cap
+// (AI_IDEA_LIST_BUDGET_USD, default $6, counted across all days) is reached.
 //
-// Where topics come from, in order:
-//   1. Questions people asked that MedCheck had no claim for (claim_requests, oldest first).
-//   2. Popular beliefs listed on the trusted sites' myth-and-fact pages (api/_lib/popular.ts).
-//   3. The idea list in data/claim-ideas.txt, top to bottom.
-// Claims MedCheck already has, as a claim or a draft, are skipped before any money is spent.
+// The nightly job: each night it finds up to AI_CRON_DAILY_CLAIMS (default 20) NEW health claims
+// people commonly hear, then drafts them. New claims come from the trusted sites' myth-and-fact pages
+// first, then from Gemini listing common health beliefs. Either way the source only suggests WHAT to
+// check: each claim is researched from scratch on PubMed and the trusted sites like any other.
+// A new claim is dropped when it is: already a claim, alias, draft, idea or an earlier job's claim,
+// or a near rewording of one; about a dose, a diagnosis, a treatment choice or a person's own
+// symptoms; an emergency; not a real claim; or longer than 120 characters.
+// Vercel stops a run after 5 minutes, which fits only 2 or 3 claims, so vercel.json starts the job
+// several times each night; each run carries on from the job's own records. Its own daily cap is
+// AI_CRON_DAILY_BUDGET_USD (default $1). AI_CRON_ENABLED must be "true" (off by default).
 //
-// Limits: AI_CRON_ENABLED must be "true" (off by default) and the accuracy test recorded, at most one run a week, at most
-// AI_CRON_BATCH claims (default 3), it stops before AI_CRON_WEEKLY_BUDGET_USD (default $0.25) is
-// spent, and every claim also counts against the app's daily AI budget.
-import { gate } from "./safety.js";
+// Neither job counts toward the app's AI_DAILY_BUDGET_USD, and neither publishes anything: every
+// draft waits in Review > Drafts for a team member.
+import { adviceKind, gate } from "./safety.js";
+import { cleanReadClaim } from "./extras.js";
 import { isKnown, remember, type Known } from "./dedupe.js";
+import { sameClaims } from "../../src/lib/search.js";
 
-export type AutoDraftDeps = {
-  alreadyRanThisWeek: () => Promise<boolean>;
-  requests: () => Promise<string[]>;
-  /** Popular claims from the trusted sites' myth pages, with what finding them cost. */
-  popular?: () => Promise<{ claims: string[]; cost_usd: number }>;
-  ideas: () => Promise<string[]>;
-  known: () => Promise<Known>;
-  /** The app's daily AI budget. False once today's budget is used up. */
-  takeQuota: () => Promise<boolean>;
-  /** Drafts, checks and saves one claim for team review. Returns what it cost and what happened. */
+export type Existing = { claim: string; aliases?: string[] };
+
+export type NightlyDeps = {
+  /** What the job already did today (UTC day): claims tried and everything it cost. */
+  today: () => Promise<{ tried: number; spent_usd: number }>;
+  /** Finds up to `want` new claims, already filtered (filterNewClaims), with what finding them cost. */
+  findNew: (want: number) => Promise<{ claims: string[]; cost_usd: number }>;
+  /** Drafts, checks and saves one claim for team review, and records it. */
   draft: (claim: string) => Promise<{ cost_usd: number; outcome: string }>;
-  weeklyBudgetUsd: number;
-  batch: number;
+  dailyClaims: number;
+  dailyBudgetUsd: number;
   /** Milliseconds left before the server stops the run; no new claim starts after this. */
   timeLeftMs: () => number;
 };
 
-export type AutoDraftResult = { ran: boolean; reason?: string; tried: { claim: string; outcome: string }[]; spent_usd: number };
+export type NightlyResult = { ran: boolean; reason?: string; found?: number; tried: { claim: string; outcome: string }[]; spent_usd: number };
 
 // The most one claim has cost in testing is an estimate; leave room for it before starting another.
 export const ROOM_PER_CLAIM_USD = 0.05;
 export const ROOM_PER_CLAIM_MS = 90_000;
+export const MAX_NEW_CLAIM_LENGTH = 120;
 
 export function envSettings(env: Record<string, string | undefined>) {
   const num = (v: string | undefined, d: number, max: number) => {
-    const n = Number(v);
+    const n = v === undefined || v.trim() === "" ? NaN : Number(v);
     return Number.isFinite(n) && n >= 0 ? Math.min(n, max) : d;
   };
   return {
     enabled: (env.AI_CRON_ENABLED ?? "").trim().toLowerCase() === "true",
-    weeklyBudgetUsd: num(env.AI_CRON_WEEKLY_BUDGET_USD, 0.25, 20),
-    batch: Math.floor(num(env.AI_CRON_BATCH, 3, 10)),
+    dailyClaims: Math.floor(num(env.AI_CRON_DAILY_CLAIMS, 20, 50)),
+    dailyBudgetUsd: num(env.AI_CRON_DAILY_BUDGET_USD, 1, 20),
+    ideaListBudgetUsd: num(env.AI_IDEA_LIST_BUDGET_USD, 6, 50),
   };
 }
 
@@ -65,27 +72,50 @@ export function pickTopics(requests: string[], ideas: string[], known: Known, ma
   return out;
 }
 
-export async function runAutoDraft(deps: AutoDraftDeps): Promise<AutoDraftResult> {
-  const result: AutoDraftResult = { ran: false, tried: [], spent_usd: 0 };
-  if (deps.batch <= 0 || deps.weeklyBudgetUsd <= 0) return { ...result, reason: "The batch size or weekly budget is 0." };
-  if (await deps.alreadyRanThisWeek()) return { ...result, reason: "Already ran this week." };
-  const [requests, ideas, known] = await Promise.all([deps.requests(), deps.ideas(), deps.known()]);
-  // Only look for popular claims when people's questions don't fill the batch.
-  let popular: string[] = [];
-  if (deps.popular && pickTopics(requests, [], known, deps.batch).length < deps.batch) {
-    const found = await deps.popular().catch(() => ({ claims: [] as string[], cost_usd: 0 }));
-    popular = found.claims;
-    result.spent_usd = found.cost_usd;
+/** True when `text` is the same claim as one MedCheck has, in either direction, even reworded. Pure. */
+export function nearDuplicate(text: string, existing: Existing[]): boolean {
+  if (sameClaims(existing, text, 1).length) return true;
+  const mine = [{ claim: text }];
+  return existing.some((e) => [e.claim, ...(e.aliases ?? [])].some((p) => sameClaims(mine, p, 1).length > 0));
+}
+
+/** Keeps only new, safe, real claims, in order, at most `max`. Pure. */
+export function filterNewClaims(candidates: string[], known: Known, existing: Existing[], max: number): string[] {
+  const out: string[] = [];
+  const seen: Known = { texts: new Set(known.texts), slugs: new Set(known.slugs) };
+  const all = [...existing];
+  for (const raw of candidates) {
+    if (out.length >= max) break;
+    const text = cleanReadClaim(String(raw ?? ""));
+    if (!text || text.length > MAX_NEW_CLAIM_LENGTH) continue;
+    if (adviceKind(text) || !gate(text).ok) continue;
+    if (isKnown(seen, text) || nearDuplicate(text, all)) continue;
+    remember(seen, text);
+    all.push({ claim: text });
+    out.push(text);
   }
-  const topics = pickTopics(requests, ideas, known, deps.batch, popular);
-  if (!topics.length) return { ...result, reason: "No new topics: every request and idea is already a claim or draft." };
+  return out;
+}
+
+export async function runNightly(deps: NightlyDeps): Promise<NightlyResult> {
+  const result: NightlyResult = { ran: false, tried: [], spent_usd: 0 };
+  if (deps.dailyClaims <= 0 || deps.dailyBudgetUsd <= 0) return { ...result, reason: "The daily number of claims or the daily budget is 0." };
+  const done = await deps.today();
+  if (done.tried >= deps.dailyClaims) return { ...result, reason: `Today's ${deps.dailyClaims} new claims are done.` };
+  let spent = done.spent_usd;
+  if (spent + ROOM_PER_CLAIM_USD > deps.dailyBudgetUsd) return { ...result, reason: "Stopped at the job's daily budget." };
+  const found = await deps.findNew(deps.dailyClaims - done.tried);
+  spent += found.cost_usd;
+  result.spent_usd = Math.round(found.cost_usd * 1e6) / 1e6;
+  result.found = found.claims.length;
+  if (!found.claims.length) return { ...result, reason: "No new claims were found this time." };
   result.ran = true;
-  for (const claim of topics) {
-    if (result.spent_usd + ROOM_PER_CLAIM_USD > deps.weeklyBudgetUsd) { result.reason = "Stopped at the weekly budget."; break; }
-    if (deps.timeLeftMs() < ROOM_PER_CLAIM_MS) { result.reason = "Stopped before the time limit."; break; }
-    if (!(await deps.takeQuota())) { result.reason = "Today's AI budget is used up."; break; }
+  for (const claim of found.claims) {
+    if (spent + ROOM_PER_CLAIM_USD > deps.dailyBudgetUsd) { result.reason = "Stopped at the job's daily budget."; break; }
+    if (deps.timeLeftMs() < ROOM_PER_CLAIM_MS) { result.reason = "Stopped before the time limit; the next run carries on."; break; }
     try {
       const r = await deps.draft(claim);
+      spent += r.cost_usd;
       result.spent_usd = Math.round((result.spent_usd + r.cost_usd) * 1e6) / 1e6;
       result.tried.push({ claim, outcome: r.outcome });
     } catch (e) {

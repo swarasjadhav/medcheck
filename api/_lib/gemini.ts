@@ -1,5 +1,5 @@
 // Google's Gemini API, the AI behind every MedCheck AI feature: the drafter, the checker, search
-// answers, the chat, the weekly job and the accuracy test. The key comes from GEMINI_API_KEY (a
+// answers, the chat, the drafting jobs and the accuracy test. The key comes from GEMINI_API_KEY (a
 // Vercel environment variable), never from the repo.
 //
 // Models (change with GEMINI_MODEL and GEMINI_CHECKER_MODEL, then re-run the accuracy test):

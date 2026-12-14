@@ -6,7 +6,7 @@
 // No AI rating is shown to the person who asked. A draft that passed every check waits in the team's
 // review queue and appears in the claims list, labeled "Drafted with AI help, checked by the MedCheck
 // team", only after a team member approves it. Everything else goes to the team's Requests list.
-// Diagnosis, treatment choice, medicine, and own-symptom or test-result questions go to Requests, where the weekly job may pick general ones up.
+// Diagnosis, treatment choice, medicine, and own-symptom or test-result questions go to Requests, for the team.
 import type { Draft } from "./agent.js";
 import { gate, normalizeClaim } from "./safety.js";
 import type { CheckResult } from "./verify.js";

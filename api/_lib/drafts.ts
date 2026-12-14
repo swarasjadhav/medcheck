@@ -19,7 +19,7 @@ export type SavedDraft = {
 /** Saves a finished agent draft as a claim_draft waiting for a team member's review. Never publishes it. */
 export async function saveAgentDraft(
   admin: SupabaseClient, claimText: string, d: Draft, check: CheckResult,
-  opts: { claimId?: string; createdBy?: string | null; startedBy?: string } = {},
+  opts: { claimId?: string; createdBy?: string | null; startedBy?: string; extra?: Record<string, unknown>; costUsd?: number } = {},
 ): Promise<SavedDraft> {
   let claimId = opts.claimId ?? slugify(claimText);
   if (!opts.claimId) {
@@ -50,8 +50,10 @@ export async function saveAgentDraft(
     checker: {
       rating: check.checkerRating ?? null, category: check.checkerCategory ?? null, tokens: check.tokens,
       ...(opts.startedBy ? { started_by: opts.startedBy } : {}),
+      ...(opts.extra ?? {}),
     },
-    est_cost_usd: check.cost_usd,
+    // The drafting jobs record the whole claim's cost (draft and check) here, to keep to their own caps.
+    est_cost_usd: opts.costUsd ?? check.cost_usd,
   });
   // The team decided (Dec 13) that a person approves every AI rating before anyone sees it, so this
   // never calls auto_publish_ai_draft, whatever the database switch says.

@@ -48,9 +48,10 @@ The app keeps the built-in 20 as a backup, so it still works offline or if Supab
 | `AI_DAILY_BUDGET_USD` | Your choice. Default 0.5 (at most about $15 a month). |
 | `AI_ANSWERS_ENABLED` | Leave `false` until the accuracy test passes. Turns on every AI feature (answers, chat, screenshots, simpler words, translation). |
 | `AI_DAILY_LIMIT_PER_USER` | AI answers and screenshot checks per person per day. Start with 3. |
-| `AI_CRON_ENABLED` | Leave `false` until the accuracy test passes. See "The weekly AI job" below. |
-| `AI_CRON_WEEKLY_BUDGET_USD` | Default 0.25 a week. |
-| `AI_CRON_BATCH` | Claims per weekly run. Default 3. |
+| `AI_CRON_ENABLED` | Leave `false` until the accuracy test passes. See "The nightly AI job" below. |
+| `AI_CRON_DAILY_CLAIMS` | New claims the nightly job finds and drafts a night. Default 20. |
+| `AI_CRON_DAILY_BUDGET_USD` | The nightly job's own daily cap. Default 1. It doesn't count toward `AI_DAILY_BUDGET_USD`. |
+| `AI_IDEA_LIST_BUDGET_USD` | The spending cap for "Draft every idea" in Review, for the whole run. Default 6. It doesn't count toward `AI_DAILY_BUDGET_USD`. |
 | `CRON_SECRET` | A long random password you make up, for example from `openssl rand -hex 32`. |
 
 Add them in Vercel → Project → Settings → Environment Variables, and in your terminal when you run scripts.
@@ -73,7 +74,7 @@ With `GEMINI_SITE_SEARCH=on`, Gemini searches Google for pages on CDC, NIH, WHO,
 
 ```bash
 npm install
-npm test          # 191 tests: safety gate, rubric, PubMed, trusted websites, Gemini, drafter, checker, AI answers, screenshots, simpler words, translation, myth quiz, weekly job, volunteer forms, widget, no em dashes
+npm test          # 209 tests: safety gate, rubric, PubMed, trusted websites, Gemini, drafter, checker, AI answers, screenshots, simpler words, translation, myth quiz, nightly job and idea list, volunteer forms, widget, no em dashes
 npm run typecheck
 npm run build
 ```
@@ -123,16 +124,28 @@ What happens, in order: sign-in check, blocked-account check, a one-time consent
 
 Sources are PubMed studies and pages from the trusted health websites listed in docs/ai-double-check.md.
 
-## The weekly AI job
+## Draft every idea (one time)
 
-Every Monday at 14:00 UTC (8 AM in Chicago in winter), Vercel runs `/api/cron-draft`. It picks topics in this order: searches people made that had no claim (Requests, oldest first), then popular health myths the AI finds on one page from `data/myth-pages.txt` (the pages take turns, one a week), then `data/claim-ideas.txt`. The myth pages are trusted-site pages that list common beliefs; the AI only lists the beliefs, and each one is then researched from scratch like any other claim. A page that can't be opened is skipped at no cost. Add or remove pages in that file (https pages on the trusted list only). It skips anything MedCheck already has, before spending anything. Each claim goes through the same steps as above and waits in Drafts for a team member's approval.
+Review → Add claims → "Draft all ideas" researches every idea in `data/claim-ideas.txt` (136 of them), three at a time, with the same steps as above. Every draft waits in Drafts for a team member's approval, marked "Where it came from: idea list". Medical-advice questions go to Requests instead. Ideas MedCheck already has, and ideas the run already tried, are skipped for free, so if you close the page or press Stop, starting again carries on with what's left. An idea that hit an error is tried again next time.
+
+It has its own spending cap, `AI_IDEA_LIST_BUDGET_USD` (default $6, for the whole run), separate from the app's `AI_DAILY_BUDGET_USD`, so it never uses up people's searches. About 2 to 3 cents a claim, so all 136 come to roughly $3 to $4. Each claim takes a few minutes, so keep the page open. To pause it, press Stop; to block it, set `AI_IDEA_LIST_BUDGET_USD=0` and redeploy. Every claim it tries is recorded in `ai_checks` (started_by "idea list").
+
+## The nightly AI job
+
+Every night Vercel runs `/api/cron-draft` ten times, once an hour from 04:00 to 13:00 UTC (10 PM to 7 AM in Chicago in winter). One run can only do 2 or 3 claims before Vercel's 5-minute limit, so each run carries on where the last one stopped. Together they find up to `AI_CRON_DAILY_CLAIMS` (default 20) NEW health claims a night and draft them. Each one goes through the same steps as above and waits in Drafts for a team member's approval, marked "Where it came from: nightly new claims". Medical-advice questions go to Requests instead.
+
+Where new claims come from: first the myth-and-fact pages on the trusted sites (`data/myth-pages.txt`), where Gemini lists the beliefs the page says people hold; then Gemini lists common health beliefs people hear, and is given the claims MedCheck already has so it suggests new ones. Either way it only suggests what to check: each claim is researched from scratch on PubMed and the trusted sites.
+
+How repeats and junk are kept out, before any money is spent on a claim: a new claim is dropped when it's already a claim, an alias, a draft, an idea on the list or a claim a job already tried, or a close rewording of one (word matching, so a reworded claim with different words can still get through; the team can reject it in Review). It's also dropped when it's about a dose, a diagnosis, a treatment choice, a person's own symptoms or an emergency, when it isn't a real claim, or when it's longer than 120 characters.
 
 It runs only when all of these are true:
-1. `AI_CRON_ENABLED=true` and `CRON_SECRET` are set in Vercel.
+1. `AI_CRON_ENABLED=true` and `CRON_SECRET` are set in Vercel for Production. Vercel runs cron jobs on Production only, never on previews.
 2. The AI switch is on with a passed safety test recorded (docs/ai-double-check.md).
-3. This week's run hasn't happened yet, and it stays under `AI_CRON_WEEKLY_BUDGET_USD` (default $0.25) and the app's daily budget.
+3. Tonight's claims aren't done yet, and it stays under its own `AI_CRON_DAILY_BUDGET_USD` (default $1). That cap is separate from the app's `AI_DAILY_BUDGET_USD`, so the job never uses up people's searches.
 
-To switch it off, set `AI_CRON_ENABLED=false` in Vercel. Vercel's free Hobby plan allows cron jobs that run once a day or less, so a weekly job fits. Vercel → Project → Cron Jobs shows each run and lets you run it once by hand.
+Every claim it tries, and the small cost of finding them, is recorded in the `ai_checks` table (started_by "nightly new claims"), so it never pays for the same claim twice. A claim that hit an error is tried again another night. About 2 to 3 cents a claim, so 20 a night is roughly 40 to 60 cents.
+
+To pause it at once: Vercel → Project → Settings → Cron Jobs → Disable. To stop it for good, set `AI_CRON_ENABLED=false` and redeploy (a changed variable only applies to a new deployment). Vercel → Project → Cron Jobs shows each run and lets you run it once by hand.
 
 ## Volunteers (for example HOSA)
 

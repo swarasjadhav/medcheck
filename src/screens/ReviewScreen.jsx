@@ -240,6 +240,87 @@ function AddClaims({ onPublished }) {
   );
 }
 
+// "Draft every idea": drafts every idea on the idea list (data/claim-ideas.txt), three at a time,
+// until all are tried or the run's own spending cap (AI_IDEA_LIST_BUDGET_USD in Vercel, $6 unless
+// set) is reached. It doesn't use the app's daily AI budget. Every draft waits in Drafts for a team
+// member. Ideas already in MedCheck, or already tried, are skipped, so starting again carries on.
+const AT_ONCE = 3;
+function DraftAllIdeas({ onPublished }) {
+  const [info, setInfo] = useState(null); // { left, total, spent_usd, cap_usd }
+  const [run, setRun] = useState(null); // { done, saved, noDraft, errors, spent, running, note }
+  const stop = React.useRef(false);
+  const load = React.useCallback(async () => {
+    try {
+      setInfo(await callApi("team-tools", { action: "ideas" }));
+    } catch (e) {
+      setInfo({ error: e.message });
+    }
+  }, []);
+  React.useEffect(() => { load(); }, [load]);
+
+  const start = async () => {
+    stop.current = false;
+    const queue = [...(info?.left || [])];
+    const total = queue.length;
+    const r = { done: 0, saved: 0, noDraft: 0, errors: 0, spent: Number(info?.spent_usd || 0), running: true, note: "" };
+    const show = (note) => setRun({ ...r, note: note ?? `${r.done} of ${total} done. ${r.saved} saved to Drafts.` });
+    show();
+    const worker = async () => {
+      while (queue.length && !stop.current) {
+        const claim = queue.shift();
+        try {
+          const res = await callApi("team-draft", { claim, run: "idea list" });
+          r.spent += Number(res.cost_usd || 0);
+          if (res.status === "saved") r.saved++;
+          else r.noDraft++;
+        } catch (e) {
+          r.errors++;
+          if (e.status === 429 || e.status === 401 || e.status === 403) {
+            stop.current = true;
+            r.note = e.message;
+          }
+        }
+        r.done++;
+        show(r.note || undefined);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(AT_ONCE, total) }, worker));
+    r.running = false;
+    if (r.saved) onPublished();
+    show(`${r.note ? `${r.note} ` : ""}${stop.current && !r.note ? "Stopped. " : ""}${r.saved} saved to Drafts, ${r.noDraft} with no draft (sent to Requests or not enough evidence), ${r.errors} errors to try again.`);
+    load();
+  };
+
+  const cap = Number(info?.cap_usd ?? 0);
+  return (
+    <section style={card}>
+      <h3 style={{ margin: "0 0 6px", fontSize: 16 }}>Draft every idea on the list</h3>
+      <p style={{ margin: "0 0 10px" }}>
+        Researches every idea on MedCheck's idea list, three at a time, with the usual double-check. Every draft waits in Drafts
+        for a team member to approve it. Nothing is published by itself.
+      </p>
+      {!info && <Message>Loading the idea list…</Message>}
+      {info?.error && <Message tone="error">{info.error}</Message>}
+      {info && !info.error && (
+        <p style={{ margin: "0 0 10px" }}>
+          <strong>{info.left.length}</strong> of {info.total} ideas left. Spent so far: ${Number(info.spent_usd).toFixed(2)} of its ${cap.toFixed(2)} cap.
+        </p>
+      )}
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <button style={primaryButton} onClick={start} disabled={!info?.left?.length || run?.running}>
+          {run?.running ? "Working…" : `Draft all ${info?.left?.length ?? ""} ideas`}
+        </button>
+        {run?.running && <button style={secondaryButton} onClick={() => { stop.current = true; }}>Stop after the ones in progress</button>}
+      </div>
+      {run && <Message>{run.note} {run.running ? `Spent so far: $${run.spent.toFixed(2)}.` : ""}</Message>}
+      <p style={small}>
+        Each idea takes a few minutes, so the whole list takes a while. Keep this page open; if you close it or stop, starting again
+        carries on with the ideas that are left. It has its own spending cap and doesn't use the app's daily AI budget.
+      </p>
+    </section>
+  );
+}
+
 function Requests() {
   const { rows, error, refresh } = useTable(loadRequests);
   const [msg, setMsg] = useState(null);
@@ -659,7 +740,7 @@ export default function ReviewScreen({ user, onPublished }) {
           ))}
         </div>
         <div role="tabpanel">
-          {tab === "add" && <AddClaims onPublished={onPublished} />}
+          {tab === "add" && <><DraftAllIdeas onPublished={onPublished} /><AddClaims onPublished={onPublished} /></>}
           {tab === "drafts" && <Drafts me={user.id} onPublished={onPublished} />}
           {tab === "requests" && <Requests />}
           {tab === "reports" && <Reports />}

@@ -1,4 +1,4 @@
-// POST /api/team-tools  Team only. Two tools for the Review screen, in one file because Vercel's
+// POST /api/team-tools  Team only. Tools for the Review screen, in one file because Vercel's
 // free Hobby plan allows at most 12 functions in the api folder.
 //
 // { action: "batch", count?: number }
@@ -6,6 +6,12 @@
 //   unanswered questions first, then the beliefs listed on the trusted sites' myth pages (read by
 //   our server, listed by Gemini), then the idea list. It drafts nothing: the screen then sends each
 //   claim to /api/team-draft one at a time, with the normal checks.
+//
+// { action: "ideas" }
+//   For "Draft every idea": the ideas in data/claim-ideas.txt that MedCheck doesn't have and the
+//   idea-list run hasn't tried yet, and what the run has spent against its own cap
+//   (AI_IDEA_LIST_BUDGET_USD). It drafts nothing: the screen sends each idea to /api/team-draft
+//   with run: "idea list". No AI call, so it costs nothing.
 //
 // { action: "accuracy", index: number, pmids?: string[] }
 //   Runs one case of the accuracy test (the same test as scripts/eval-agent.ts) with the server's
@@ -17,7 +23,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { PubMedBusy, runEvalCase } from "./_lib/accuracy.js";
-import { pickTopics } from "./_lib/autodraft.js";
+import { envSettings, pickTopics } from "./_lib/autodraft.js";
+import { IDEA_LIST_RUN, makeDraftJob } from "./_lib/draftjob.js";
 import { knownClaims } from "./_lib/dedupe.js";
 import { friendlyGeminiError, isDailyLimit, isGoogleServerError, isRateLimit, isTimeout, makeGen } from "./_lib/gemini.js";
 import { findPopularClaims, pagesForToday, parsePageList } from "./_lib/popular.js";
@@ -41,6 +48,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!user || !(await isTeamMember(admin, user.id))) return res.status(403).json({ error: "Team only." });
   if (req.body?.action === "batch") return batch(admin, req, res);
   if (req.body?.action === "accuracy") return accuracy(admin, req, res);
+  if (req.body?.action === "ideas") return ideas(admin, res);
   return res.status(400).json({ error: "Unknown action." });
 }
 
@@ -66,6 +74,13 @@ async function batch(admin: SupabaseClient, req: VercelRequest, res: VercelRespo
   }
   const topics = pickTopics(requests, ideas, known, count, popular);
   return res.status(200).json({ topics, from: { requests: requests.length, popular: popular.length } });
+}
+
+async function ideas(admin: SupabaseClient, res: VercelResponse) {
+  const job = makeDraftJob(admin, makeGen(), IDEA_LIST_RUN);
+  const [all, known, totals] = await Promise.all([lines("claim-ideas.txt"), job.known(), job.totals()]);
+  const left = pickTopics([], all, known, all.length);
+  return res.status(200).json({ left, total: all.length, spent_usd: totals.spent_usd, cap_usd: envSettings(process.env).ideaListBudgetUsd });
 }
 
 async function accuracy(admin: SupabaseClient, req: VercelRequest, res: VercelResponse) {

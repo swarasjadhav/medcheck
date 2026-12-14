@@ -80,7 +80,7 @@ calls it.
 
 ## Turning on the AI features: the safety test comes first
 
-AI search on Fact Check, the Ask chat, the screenshot checker, the claim form and the weekly job all
+AI search on Fact Check, the Ask chat, the screenshot checker, the claim form and the nightly job all
 stay off until the accuracy test passes and you record the date.
 
 ```bash

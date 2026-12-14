@@ -1,18 +1,28 @@
-// POST /api/team-draft  { claim: string, claim_id?: string, auto_publish?: boolean }
+// POST /api/team-draft  { claim: string, claim_id?: string, auto_publish?: boolean, run?: "idea list" }
 // Team only. Runs the AI evidence agent on a claim and saves the result as a draft for review.
 // A second AI (the checker) double-checks it. The draft waits in the review screen and is
 // published only by a team member's Approve tap. Nothing is ever published automatically.
 // auto_publish: true only marks a run from the "Add claims" button in the job's log (older name).
+// run: "idea list" is one claim of "Draft every idea" (Review > Add claims). Only ideas on
+// data/claim-ideas.txt are taken, and it spends against its own cap (AI_IDEA_LIST_BUDGET_USD,
+// default $6, all days together) instead of the app's daily AI budget, so it never uses up
+// people's searches. Its records: api/_lib/draftjob.ts.
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { draftClaim, readers } from "./_lib/agent.js";
 import { makeGen } from "./_lib/gemini.js";
 import { makeFindSites } from "./_lib/sites.js";
 import { saveAgentDraft } from "./_lib/drafts.js";
 import { verifyDraft } from "./_lib/verify.js";
-import { gate } from "./_lib/safety.js";
+import { gate, normalizeClaim } from "./_lib/safety.js";
+import { envSettings, ROOM_PER_CLAIM_USD } from "./_lib/autodraft.js";
+import { IDEA_LIST_RUN, makeDraftJob } from "./_lib/draftjob.js";
+import { isKnown } from "./_lib/dedupe.js";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { adminClient, dailyBudgetUsd, isTeamMember, startPost, userFromRequest } from "./_lib/server.js";
 
-export const config = { maxDuration: 120 };
+// One claim (draft and check) can take a few minutes.
+export const config = { maxDuration: 300 };
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!startPost(req, res)) return;
@@ -25,6 +35,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!g.ok) return res.status(400).json({ error: g.message, kind: g.kind });
   const claimId = typeof req.body?.claim_id === "string" && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(req.body.claim_id)
     ? req.body.claim_id : undefined;
+
+  if (req.body?.run === IDEA_LIST_RUN) return ideaListClaim(admin, user.id, g.text, res);
 
   // Team runs count against the app's daily budget, not a person's limit.
   const { data: allowed, error: qErr } = await admin.rpc("take_ai_quota", {
@@ -47,4 +59,25 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const batch = req.body?.auto_publish === true;
   const saved = await saveAgentDraft(admin, g.text, draft, check, { claimId, createdBy: user.id, ...(batch ? { startedBy: "team batch" } : {}) });
   return res.status(200).json({ status: "saved", ...saved, rating: draft.rating, check: { pass: check.pass, reasons: check.reasons } });
+}
+
+async function ideaListClaim(admin: NonNullable<ReturnType<typeof adminClient>>, userId: string, claim: string, res: VercelResponse) {
+  const ideas = (await readFile(path.join(process.cwd(), "data", "claim-ideas.txt"), "utf8").catch(() => ""))
+    .split("\n").map((l) => normalizeClaim(l.trim())).filter(Boolean);
+  if (!ideas.includes(normalizeClaim(claim))) return res.status(400).json({ error: "That isn't on the idea list." });
+  const job = makeDraftJob(admin, makeGen(), IDEA_LIST_RUN);
+  const cap = envSettings(process.env).ideaListBudgetUsd;
+  const [totals, known] = await Promise.all([job.totals(), job.known()]);
+  if (totals.spent_usd + ROOM_PER_CLAIM_USD > cap) {
+    return res.status(429).json({ error: `The idea list's spending cap ($${cap}) is reached. Raise AI_IDEA_LIST_BUDGET_USD in Vercel and redeploy to go on.`, spent_usd: totals.spent_usd });
+  }
+  // Already a claim or draft, or tried by an earlier run: nothing to pay for.
+  if (isKnown(known, claim)) return res.status(200).json({ status: "skipped", outcome: "already in MedCheck", cost_usd: 0 });
+  let r;
+  try {
+    r = await job.draftOne(claim, userId);
+  } catch {
+    return res.status(502).json({ error: "The AI couldn't finish this one. It will be tried again next time." });
+  }
+  return res.status(200).json({ status: r.claim_id ? "saved" : "no_draft", outcome: r.outcome, cost_usd: r.cost_usd, claim_id: r.claim_id });
 }

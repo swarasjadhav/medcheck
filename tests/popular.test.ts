@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { findPopularClaims, pagesForToday, parsePageList } from "../api/_lib/popular.js";
-import { pickTopics, runAutoDraft } from "../api/_lib/autodraft.js";
+import { pickTopics } from "../api/_lib/autodraft.js";
 import type { GenFn } from "../api/_lib/gemini.js";
 
 const page = `<html><body><main><h1>Diet myths</h1><p>${"Some people believe that eating late at night makes you gain weight. ".repeat(6)}</p></main></body></html>`;
@@ -31,19 +31,4 @@ test("people's questions come first, then popular claims, then ideas", () => {
   const known = { texts: new Set<string>(), slugs: new Set<string>() };
   assert.deepEqual(pickTopics(["Does coffee stunt growth"], ["Idea claim one here"], known, 3, ["Popular claim from a page"]),
     ["Does coffee stunt growth", "Popular claim from a page", "Idea claim one here"]);
-});
-
-test("the weekly job looks for popular claims only when questions don't fill the batch", async () => {
-  let looked = 0;
-  const base = {
-    alreadyRanThisWeek: async () => false, ideas: async () => [], known: async () => ({ texts: new Set<string>(), slugs: new Set<string>() }),
-    takeQuota: async () => true, draft: async () => ({ cost_usd: 0.01, outcome: "ok" }), weeklyBudgetUsd: 1, batch: 2, timeLeftMs: () => 1e9,
-    popular: async () => { looked++; return { claims: ["Popular claim from a page"], cost_usd: 0.0005 }; },
-  };
-  const a = await runAutoDraft({ ...base, requests: async () => ["Question one about sleep", "Question two about water"] });
-  assert.equal(looked, 0);
-  assert.equal(a.tried.length, 2);
-  const b = await runAutoDraft({ ...base, requests: async () => ["Question one about sleep"] });
-  assert.equal(looked, 1);
-  assert.deepEqual(b.tried.map((t) => t.claim), ["Question one about sleep", "Popular claim from a page"]);
 });

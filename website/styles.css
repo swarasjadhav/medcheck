@@ -2231,3 +2231,11 @@ html:has(body.intro) {
     animation: none;
   }
 }
+
+/* One quiet line for the basic features under the standout grid */
+.intro .also-line {
+  margin: 28px auto 0;
+  text-align: center;
+  color: #5b6b68;
+  font-size: 1rem;
+}

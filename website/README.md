@@ -48,3 +48,20 @@ python3 -m http.server 8080
 ## App pictures
 
 `img/screens/` holds pictures of the real web app, taken at phone size (500 by 940). To replace one, take a new screenshot at the same size and keep the file name. The Ask picture on the home page is drawn in HTML, in the `phone-drawn` block of `screens.html`.
+
+## Search engines and your own domain
+
+`npm run build` makes everything Google needs. Nothing here has to be edited by hand.
+
+| What | Where it comes from |
+| --- | --- |
+| `/sitemap.xml` | `scripts/seo-site.mjs`: the website pages, the app's public screens (Fact Check, Ask, Quiz, How we rate) and one page per published claim |
+| `/robots.txt` | `scripts/seo-site.mjs`: lets search engines in, keeps out Account, Saved, the team screens and `/api/`, and points to the sitemap |
+| Each website page's title, description, share picture and canonical address | the `<!-- seo:start -->` block at the top of each page |
+| The app's titles and share tags | `scripts/prerender-claims.mjs` |
+| MedCheck's app details for Google (schema.org) | the home page of the website and of the app |
+| Share picture (1200 by 630) | `img/share.png` |
+
+**Moving to your own domain.** Add the domain to the app's project in Vercel. Vercel then builds with it, so the sitemap, robots.txt, every canonical address, the share links and the "Open the app" buttons switch on the next deploy. To be sure, also set `SITE_URL` (for example `https://medcheck.org`) under Settings, Environment Variables, and redeploy. The one place the address is read is `scripts/site-url.mjs`.
+
+**Google Search Console.** Add the site as a property. If Google offers the HTML tag way to verify, copy only the code inside `content="..."`, set it as `GOOGLE_SITE_VERIFICATION` in Vercel, and redeploy. With your own domain, the DNS way is simpler and needs no change here. Then submit `https://<your address>/sitemap.xml` under Sitemaps.

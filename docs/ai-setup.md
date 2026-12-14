@@ -166,8 +166,8 @@ Every claim it tries, and the small cost of finding them, is recorded in the `ai
 
 ### Publishing without the team
 
-Off by default. The team decided on Dec 13 that a person approves every AI rating, and the database's `auto_publish_ai_draft` is locked for the server. To publish nightly claims without waiting for the team, both must change:
-1. In Supabase SQL: `grant execute on function public.auto_publish_ai_draft(uuid) to service_role;`
+Off by default. Swara chose on Dec 14 to turn it on for the nightly job (it replaces the Dec 13 rule for these claims only). The team had decided on Dec 13 that a person approves every AI rating, and the database's `auto_publish_ai_draft` is locked for the server. To publish nightly claims without waiting for the team, both must change:
+1. In Supabase, run `supabase/migrations/0010_nightly_auto_publish.sql` (one `grant` line).
 2. In Vercel for Production: `AI_CRON_AUTO_PUBLISH=true`, then redeploy.
 
 Then a nightly claim is published at once only when it's a general health claim (never treatments, medicines or doses) and it passed the AI double-check. It shows "Summarized by AI", and 2 reports pause it until someone looks. Everything else still waits in Drafts. To turn it off, set `AI_CRON_AUTO_PUBLISH=false` and redeploy, or `revoke execute on function public.auto_publish_ai_draft(uuid) from service_role;` (takes effect at once).

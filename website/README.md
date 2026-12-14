@@ -5,12 +5,12 @@ Plain HTML and CSS, no build step. This is the public site for MedCheck: the hom
 | Page | Address after deploy |
 | --- | --- |
 | `index.html` | `/` (Home tab) |
-| `why.html` | `/why` (Why we made it) |
-| `features.html` | `/features` (What it does) |
-| `different.html` | `/different` (How it's different) |
-| `screens.html` | `/screens` (Screens) |
-| `ai.html` | `/ai` (AI) |
-| `contact.html` | `/contact` (Get it & contact) |
+| `why.html` | `/why` (Our story) |
+| `features.html` | `/features` (Features) |
+| `different.html` | `/different` (Why it's different) |
+| `screens.html` | `/screens` (See the app) |
+| `ai.html` | `/ai` (How we check facts) |
+| `contact.html` | `/contact` (Get the app) |
 | `privacy.html` | `/privacy` |
 | `terms.html` | `/terms` |
 | `support.html` | `/support` |

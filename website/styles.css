@@ -1528,3 +1528,137 @@ html:has(body.intro) {
     transition: none;
   }
 }
+
+/* Tab bar, refreshed: plain words with a teal line under the open page. */
+.intro .header-top {
+  padding-top: 14px;
+  padding-bottom: 4px;
+}
+.intro .tabs-wrap {
+  justify-content: center;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.tabs {
+  gap: 6px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+.tab {
+  position: relative;
+  padding: 12px 14px 14px;
+  border-radius: 0;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.005em;
+}
+.tab::after {
+  content: "";
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 0;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--teal);
+  transform: scaleX(0);
+  transition: transform 0.2s ease;
+}
+.tab:hover {
+  background: none;
+  color: var(--dark);
+}
+.tab:hover::after {
+  transform: scaleX(0.35);
+  opacity: 0.45;
+}
+.tab[aria-current="page"] {
+  background: none;
+  box-shadow: none;
+  color: var(--dark);
+}
+.tab[aria-current="page"]::after {
+  transform: scaleX(1);
+  opacity: 1;
+}
+@media (max-width: 640px) {
+  .intro .tabs-wrap {
+    padding-left: 10px;
+    padding-right: 0;
+  }
+  .tabs {
+    gap: 0;
+    border-radius: 0;
+  }
+  .tab {
+    padding: 11px 12px 13px;
+    font-size: 14.5px;
+  }
+  .tab::after {
+    left: 12px;
+    right: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tab::after {
+    transition: none;
+  }
+}
+
+/* How we check facts: the trusted sources. */
+.source-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+}
+.source-card {
+  padding: 22px;
+  border-radius: 20px;
+  background: #fff;
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 30px -24px rgba(26, 46, 53, 0.45);
+}
+.source-mark {
+  display: inline-block;
+  padding: 6px 12px;
+  border-radius: 10px;
+  font-family: var(--serif);
+  font-size: 19px;
+  font-weight: 700;
+}
+.source-mark.teal {
+  background: #e1efeb;
+  color: var(--teal);
+}
+.source-mark.blue {
+  background: #e3eaf4;
+  color: var(--limited);
+}
+.source-mark.orange {
+  background: #fbe7dd;
+  color: var(--contradicts-text);
+}
+.source-mark.sand {
+  background: #efe9de;
+  color: #6f5f45;
+}
+.source-org {
+  display: block;
+  margin: 12px 0 6px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--dark);
+}
+.source-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15.5px;
+}
+.source-note {
+  max-width: 760px;
+  margin: 24px auto 0;
+  text-align: center;
+}

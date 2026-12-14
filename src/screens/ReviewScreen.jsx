@@ -269,6 +269,9 @@ function AddClaims({ onPublished }) {
 // set) is reached. It doesn't use the app's daily AI budget. Every draft waits in Drafts for a team
 // member. Ideas already in MedCheck, or already tried, are skipped, so starting again carries on.
 const AT_ONCE = 3;
+/** Errors in a row, with no idea finished between them, after which "Draft all" stops. */
+const ERRORS_IN_A_ROW = 3;
+
 function DraftAllIdeas({ onPublished }) {
   const [info, setInfo] = useState(null); // { left, total, spent_usd, cap_usd }
   const [run, setRun] = useState(null); // { done, saved, noDraft, errors, spent, running, note }
@@ -286,9 +289,9 @@ function DraftAllIdeas({ onPublished }) {
     stop.current = false;
     const queue = [...(info?.left || [])];
     const total = queue.length;
-    const r = { done: 0, saved: 0, noDraft: 0, errors: 0, spent: Number(info?.spent_usd || 0), running: true, note: "" };
+    const r = { done: 0, saved: 0, noDraft: 0, errors: 0, inARow: 0, lastError: "", spent: Number(info?.spent_usd || 0), running: true, note: "" };
     const show = (note) => setRun({ ...r, note: note ?? (r.done
-      ? `This run: ${r.done} of ${total} done. ${r.saved} saved to Drafts, ${r.noDraft} with no draft, ${r.errors} to try again.`
+      ? `This run: ${r.done} of ${total} done. ${r.saved} saved to Drafts, ${r.noDraft} with no draft, ${r.errors} to try again.${r.lastError ? ` Last error: ${r.lastError}` : ""}`
       : `This run is working on its first ${Math.min(AT_ONCE, total)} ideas. Each one finishes, or stops with an error, within 5 minutes.`) });
     show();
     const worker = async () => {
@@ -299,11 +302,19 @@ function DraftAllIdeas({ onPublished }) {
           r.spent += Number(res.cost_usd || 0);
           if (res.status === "saved") r.saved++;
           else r.noDraft++;
+          r.inARow = 0;
         } catch (e) {
           r.errors++;
+          r.inARow++;
+          r.lastError = e.message;
           if (e.status === 429 || e.status === 401 || e.status === 403) {
+            // Google's limit or a sign-in problem: every other idea would fail the same way.
             stop.current = true;
             r.note = e.message;
+          } else if (r.inARow >= ERRORS_IN_A_ROW && !stop.current) {
+            // Something is wrong for every idea, so stop instead of running through the whole list.
+            stop.current = true;
+            r.note = `Stopped after ${ERRORS_IN_A_ROW} errors in a row. Last error: ${e.message}`;
           }
         }
         r.done++;
@@ -313,7 +324,7 @@ function DraftAllIdeas({ onPublished }) {
     await Promise.all(Array.from({ length: Math.min(AT_ONCE, total) }, worker));
     r.running = false;
     if (r.saved) onPublished();
-    show(`${r.note ? `${r.note} ` : ""}${stop.current && !r.note ? "Stopped. " : ""}${r.saved} saved to Drafts, ${r.noDraft} with no draft (sent to Requests or not enough evidence), ${r.errors} errors to try again.`);
+    show(`${r.note ? `${r.note} ` : ""}${stop.current && !r.note ? "Stopped. " : ""}This run: ${r.saved} saved to Drafts, ${r.noDraft} with no draft (sent to Requests or not enough evidence), ${r.errors} to try again.${r.errors && !r.note && r.lastError ? ` Last error: ${r.lastError}` : ""}`);
     load();
   };
 

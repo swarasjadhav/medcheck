@@ -15,7 +15,7 @@ import { saveAgentDraft } from "./_lib/drafts.js";
 import { verifyDraft } from "./_lib/verify.js";
 import { gate, normalizeClaim } from "./_lib/safety.js";
 import { envSettings, ROOM_PER_CLAIM_USD } from "./_lib/autodraft.js";
-import { IDEA_LIST_RUN, makeDraftJob } from "./_lib/draftjob.js";
+import { IDEA_LIST_RUN, ideaErrorResponse, makeDraftJob } from "./_lib/draftjob.js";
 import { isKnown } from "./_lib/dedupe.js";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -76,8 +76,10 @@ async function ideaListClaim(admin: NonNullable<ReturnType<typeof adminClient>>,
   let r;
   try {
     r = await job.draftOne(claim, userId);
-  } catch {
-    return res.status(502).json({ error: "The AI couldn't finish this one. It will be tried again next time." });
+  } catch (e) {
+    console.error("idea list draft failed:", e);
+    const { status, body } = ideaErrorResponse(e);
+    return res.status(status).json(body);
   }
   return res.status(200).json({ status: r.claim_id ? "saved" : "no_draft", outcome: r.outcome, cost_usd: r.cost_usd, claim_id: r.claim_id });
 }

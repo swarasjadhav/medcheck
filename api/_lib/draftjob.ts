@@ -11,7 +11,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { draftClaim, readers } from "./agent.js";
 import { knownClaims, remember, type Known } from "./dedupe.js";
 import { saveAgentDraft } from "./drafts.js";
-import type { GenFn } from "./gemini.js";
+import { friendlyGeminiError, isDailyLimit, isRateLimit, type GenFn } from "./gemini.js";
 import { makeFindSites } from "./sites.js";
 import { verifyDraft } from "./verify.js";
 
@@ -34,6 +34,28 @@ export function sumRows(rows: JobRow[]) {
   };
 }
 
+/** Pure: a short reason for an error, for the job's record and the team's screen. */
+export function errorReason(e: unknown): string {
+  const friendly = friendlyGeminiError(e);
+  if (friendly !== "Gemini didn't answer.") return friendly;
+  const msg = String((e as Error)?.message ?? e ?? "").replace(/\s+/g, " ").trim();
+  return msg ? msg.slice(0, 200) : friendly;
+}
+
+/**
+ * Pure: the answer to send when drafting one idea failed. Google's limits stop the whole run
+ * (429), because every other idea would fail the same way until the limit resets.
+ */
+export function ideaErrorResponse(e: unknown): { status: number; body: { error: string; reason: string } } {
+  if (isDailyLimit(e)) {
+    return { status: 429, body: { reason: "daily_limit", error: `${friendlyGeminiError(e)} Nothing was lost: press Draft all again after that, and it carries on with the ideas that are left.` } };
+  }
+  if (isRateLimit(e)) {
+    return { status: 429, body: { reason: "rate_limit", error: `${friendlyGeminiError(e)} Wait a few minutes, then press Draft all again. It carries on with the ideas that are left.` } };
+  }
+  return { status: 502, body: { reason: "error", error: `The AI couldn't finish this one: ${errorReason(e)} It will be tried again next time.` } };
+}
+
 export function utcMidnight(now = new Date()): string {
   const d = new Date(now);
   d.setUTCHours(0, 0, 0, 0);
@@ -48,9 +70,9 @@ export function makeDraftJob(admin: SupabaseClient, gen: GenFn, startedBy: strin
     if (error) throw new Error(`Couldn't read the job's records: ${error.message}`);
     return (data ?? []) as JobRow[];
   };
-  const log = async (claim: string, outcome: string, cost: number) => {
+  const log = async (claim: string, outcome: string, cost: number, reason?: string) => {
     await admin.from("ai_checks").insert({
-      draft_id: null, claim_text: claim, passed: false, reasons: [outcome],
+      draft_id: null, claim_text: claim, passed: false, reasons: [reason ? `${outcome}: ${reason}` : outcome],
       checker: { started_by: startedBy, outcome }, est_cost_usd: cost,
     });
   };
@@ -83,7 +105,7 @@ export function makeDraftJob(admin: SupabaseClient, gen: GenFn, startedBy: strin
         const saved = await saveAgentDraft(admin, claim, d, check, { createdBy: userId, startedBy, extra: { outcome }, costUsd: cost });
         return { cost_usd: cost, outcome, claim_id: saved.claimId };
       } catch (e) {
-        await log(claim, "error", cost).catch(() => {});
+        await log(claim, "error", cost, errorReason(e)).catch(() => {});
         throw e;
       }
     },

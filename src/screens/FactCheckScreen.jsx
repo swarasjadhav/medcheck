@@ -59,7 +59,7 @@ function NotReviewedCard({ query, closeOnly, aiOn, user, onGoToAccount, topics, 
         What the research says
       </h2>
       <p style={{ margin: "0 0 10px", fontSize: 13 }}>The MedCheck team hasn't reviewed this claim yet, so here's what we found in trusted health sources.</p>
-      <ResearchSummary query={query} user={user} aiOn={aiOn} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} />
+      <ResearchSummary query={query} user={user} aiOn={aiOn} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} onClaimsAdded={onClaimsAdded} />
       {!aiOn ? (
         <p style={{ margin: "0 0 12px" }}>
           A summary and rating by AI isn't turned on in this version of the app yet.

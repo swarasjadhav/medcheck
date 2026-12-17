@@ -17,10 +17,10 @@ import { Refs } from "./ResearchSummary.jsx";
 export const CONSENT_TEXT =
   "To answer, MedCheck sends what you type, or a screenshot you choose, to Google's Gemini, an AI service. " +
   "It doesn't send your name or email, but a screenshot can show names or faces, so crop those out first. " +
-  "MedCheck's own code finds the articles in PubMed, Europe PMC and trusted health websites such as MedlinePlus; " +
-  "the AI only summarizes those articles, and a second AI checks every sentence against them. You may see the AI's " +
-  "summary and rating right away, labeled as not yet reviewed by the MedCheck team. A person on the team then reviews it, " +
-  "and if they approve it, your question (never your name) is added to MedCheck as a claim labeled \"Drafted with AI help, checked by the MedCheck team\". " +
+  "MedCheck's own code finds the articles in PubMed, Europe PMC, MedlinePlus and ClinicalTrials.gov from your words; " +
+  "the AI never searches. It only summarizes those articles and rates the claim, and a second AI checks every sentence against them. " +
+  "If a general health claim passes every check, your question (never your name) is added to MedCheck for everyone, labeled " +
+  "\"Summarized by AI\", and the MedCheck team still looks it over. " +
   "Google may keep what is sent and, on its free service, use it to improve its products, so don't type or " +
   "share anything personal. AI can be wrong, so this isn't medical advice.";
 
@@ -61,7 +61,7 @@ export function ConsentBox({ onAgree, onCancel }) {
 
 export const agreeToAi = () => callApi("ai-consent", { agree: true });
 
-export default function AiAnswer({ query, user, onGoToAccount, topics = [], onOpenTopic, autoStart = false }) {
+export default function AiAnswer({ query, user, onGoToAccount, topics = [], onOpenTopic, autoStart = false, onClaimsAdded }) {
   const [state, setState] = useState({ step: "idle" });
   const claim = query.trim();
   useEffect(() => setState({ step: "idle" }), [claim]);
@@ -72,6 +72,8 @@ export default function AiAnswer({ query, user, onGoToAccount, topics = [], onOp
     try {
       const out = await callApi("ai-answer", { claim });
       setState({ step: "done", out });
+      // Added to MedCheck: reload the claims so it shows up in the Feed and search right away.
+      if (out.status === "added") onClaimsAdded?.();
     } catch (e) {
       if (e.message === "consent_needed") setState({ step: "consent" });
       else setState({ step: "error", error: e.message });
@@ -118,6 +120,11 @@ export function AnswerBody({ out, query = "", topics = [], onOpenTopic }) {
   if (out.answer && EVIDENCE_LEVELS[out.answer.rating]) {
     return (
       <div>
+        {out.status === "added" && (
+          <p role="status" style={{ margin: "0 0 10px", padding: "10px 12px", borderRadius: 10, background: "#E6F3EF", color: COLORS.teal, fontWeight: 700 }}>
+            Added to MedCheck: this claim is now in the app for everyone.
+          </p>
+        )}
         <AiSummary answer={out.answer} />
         <NotifyButton claimId={out.claim_id} claim={query} />
         <Related related={related} onOpenTopic={onOpenTopic} />

@@ -11,9 +11,9 @@
 //
 // The AI summary that follows reads the PubMed and Europe PMC studies found here (agent.ts,
 // findDirectEvidence), so the AI can't leave out a study this search found.
-import { FILTERS, buildTerm, esearch, efetch, pubmedUrl, studyTypeFromPubMed, type PubMedRecord } from "./pubmed.js";
+import { FILTERS, esearch, efetch, pubmedUrl, studyTypeFromPubMed, type PubMedRecord } from "./pubmed.js";
 import { searchMedlinePlus, type Topic } from "./medlineplus.js";
-import { searchEuropePmc, searchEuropePmcGroups, type EuropePmcHit } from "./europepmc.js";
+import { searchEuropePmc, type EuropePmcHit } from "./europepmc.js";
 import { searchTrials, type Trial } from "./clinicaltrials.js";
 
 export type QuickLink = {
@@ -29,11 +29,9 @@ export type QuickDeps = {
   /** Left out (as in some tests), that source is skipped. */
   europepmc?: (words: string[], max: number) => Promise<EuropePmcHit[]>;
   trials?: (words: string[], max: number) => Promise<Trial[]>;
-  /** The wider Europe PMC search with synonyms (any topic phrase AND any outcome phrase). */
-  europepmcGroups?: (topic: string[], outcome: string[], max: number) => Promise<EuropePmcHit[]>;
 };
 
-const realDeps: QuickDeps = { esearch, efetch, medlineplus: searchMedlinePlus, europepmc: searchEuropePmc, trials: searchTrials, europepmcGroups: searchEuropePmcGroups };
+const realDeps: QuickDeps = { esearch, efetch, medlineplus: searchMedlinePlus, europepmc: searchEuropePmc, trials: searchTrials };
 
 /** Most links from each source. */
 export const MAX_LINKS = { medlineplus: 2, pubmed: 6, europepmc: 4, trials: 3 } as const;
@@ -48,9 +46,9 @@ const STOP = new Set(("the and you your are can for its not too get use how why 
   "while would could should into over been being").split(" "));
 
 /** The words that say what the claim is about: 3 letters or more, common words left out. Pure. */
-export function quickWords(claim: string): string[] {
+export function quickWords(claim: string, max = 5): string[] {
   const words = claim.toLowerCase().replace(/[’']/g, "").match(/[a-z][a-z0-9-]{2,}/g) ?? [];
-  return [...new Set(words.filter((w) => !STOP.has(w)))].slice(0, 5);
+  return [...new Set(words.filter((w) => !STOP.has(w)))].slice(0, max);
 }
 
 /** A page counts only when it names most of the claim's words, so a search on "gum" doesn't bring up gum disease. Pure. */
@@ -146,7 +144,7 @@ export async function findQuickLinks(claim: string, deps: QuickDeps = realDeps, 
 }
 
 /** Most studies the direct search adds to what the AI reads. Keeps the AI's reading (and cost) small. */
-export const MAX_DIRECT_STUDIES = 10;
+export const MAX_DIRECT_STUDIES = 15;
 
 /**
  * The studies the direct search finds (PubMed, plus Europe PMC's PubMed-indexed finds), as full
@@ -156,12 +154,13 @@ export const MAX_DIRECT_STUDIES = 10;
 export async function findDirectEvidence(claim: string, deps: QuickDeps = realDeps, ms = 15_000): Promise<PubMedRecord[]> {
   const words = quickWords(claim);
   if (words.length < 2) return [];
-  const [pm, ep] = await Promise.all([
+  const [pm, wide, ep] = await Promise.all([
     withTimeout(directPubMedIds(words, deps), ms, [] as string[]),
+    withTimeout(relaxedPubMedIds(quickWords(claim, WIDE_WORDS), deps, 6), ms, [] as string[]),
     deps.europepmc ? withTimeout(deps.europepmc(words, 8), ms, [] as EuropePmcHit[]) : Promise.resolve([] as EuropePmcHit[]),
   ]);
   const cochrane = ep.filter((h) => h.cochrane).map((h) => h.pmid);
-  const ids = [...new Set([...cochrane, ...pm, ...ep.map((h) => h.pmid)])].slice(0, MAX_DIRECT_STUDIES);
+  const ids = [...new Set([...cochrane, ...pm, ...ep.map((h) => h.pmid), ...wide])].slice(0, MAX_DIRECT_STUDIES);
   if (!ids.length) return [];
   return withTimeout(deps.efetch(ids), ms, [] as PubMedRecord[]);
 }
@@ -172,22 +171,30 @@ export type SourceItem = QuickLink & { id: string; text: string };
 
 /** Most sources of each kind the AI reads for the per-source summaries. */
 export const MAX_READ = { medlineplus: 3, pubmed: 10, wider: 10, europepmc: 6, trials: 3 } as const;
+/** How many of the claim's words the wider searches use. */
+const WIDE_WORDS = 6;
 const MAX_TEXT = 1200;
 
-/** Search phrases for a wider search: the claim's main topic and its outcome, each with other names
- *  for the same thing (for "green tea bags" and "dark circles": caffeine, catechins, periorbital
- *  hyperpigmentation). Code still writes the search itself from these phrases. */
-export type Expanded = { topic: string[]; outcome: string[] };
-
-/** PubMed ids for the wider search: any topic phrase AND any outcome phrase, reviews first. */
-async function widerPubMedIds(x: Expanded, deps: Pick<QuickDeps, "esearch">, max: number): Promise<string[]> {
+/**
+ * The wider search, still with no AI: the claim's own words given to PubMed with no field tags, so
+ * PubMed's own Automatic Term Mapping adds its subject headings and synonyms (for "dark circles" it
+ * also searches its index terms). If that finds little, each word is left out once in turn, so one
+ * unusual word ("bags") can't hide every study. Reviews first. Code writes every search.
+ */
+export async function relaxedPubMedIds(words: string[], deps: Pick<QuickDeps, "esearch">, max: number = MAX_READ.wider): Promise<string[]> {
   const ids: string[] = [];
+  const add = (list: string[]) => { for (const p of list) if (!ids.includes(p) && ids.length < max) ids.push(p); };
+  const safe = words.filter((w) => /^[a-z0-9-]+$/.test(w));
+  if (safe.length < 2) return ids;
   for (const filter of [FILTERS.reviews, FILTERS.any]) {
     if (ids.length >= max) break;
-    let term: string;
-    try { term = buildTerm(x.topic, x.outcome, filter, "tw"); } catch { return ids; }
-    const { pmids } = await deps.esearch(term, max);
-    for (const p of pmids) if (!ids.includes(p) && ids.length < max) ids.push(p);
+    add((await deps.esearch(`(${safe.join(" ")}) AND ${filter} AND ${FILTERS.base}`, max)).pmids);
+  }
+  if (ids.length < 4 && safe.length >= 3) {
+    for (let i = 0; i < safe.length && ids.length < max; i++) {
+      const rest = safe.filter((_, j) => j !== i);
+      add((await deps.esearch(`(${rest.join(" ")}) AND ${FILTERS.any} AND ${FILTERS.base}`, 4)).pmids);
+    }
   }
   return ids;
 }
@@ -203,28 +210,27 @@ const titleHits = (title: string, words: string[]) => {
  * one by one (digest.ts). Wider than the instant list: the AI, not a word match, then decides which
  * ones are really about the claim. Code still does all the searching. Never throws.
  */
-export async function collectSources(claim: string, deps: QuickDeps = realDeps, ms = 12_000, wider?: Expanded): Promise<SourceItem[]> {
+export async function collectSources(claim: string, deps: QuickDeps = realDeps, ms = 12_000): Promise<SourceItem[]> {
   const words = quickWords(claim);
-  if (words.length < 2 && !wider) return [];
+  if (words.length < 2) return [];
+  const wideWords = quickWords(claim, WIDE_WORDS);
   const none = <T,>() => Promise.resolve([] as T[]);
-  const wide = wider && wider.topic.length && wider.outcome.length ? wider : null;
   // The literal search needs every word of the claim, so a claim with an unusual word ("tea bags")
-  // can find nothing. The wider search uses other names for the same things, so related research
-  // (caffeine eye creams, cold compresses) is found too. The AI then sorts direct from related.
-  const plainTerm = wide ? [...wide.outcome.slice(0, 2), ...wide.topic.slice(0, 2)].join(" OR ") : words.join(" ");
-  const [topics, pm, ep, trials, widePm, wideEp] = await Promise.all([
-    withTimeout(deps.medlineplus(words.length >= 2 ? words.join(" ") : plainTerm, 5), ms, [] as Topic[]),
-    words.length >= 2 ? withTimeout(directPubMedIds(words, deps, MAX_READ.pubmed), ms, [] as string[]) : none<string>(),
-    deps.europepmc && words.length >= 2 ? withTimeout(deps.europepmc(words, 10), ms, [] as EuropePmcHit[]) : none<EuropePmcHit>(),
-    deps.trials ? withTimeout(deps.trials(words.length >= 2 ? words : [plainTerm], MAX_READ.trials), ms, [] as Trial[]) : none<Trial>(),
-    wide ? withTimeout(widerPubMedIds(wide, deps, MAX_READ.wider), ms, [] as string[]) : none<string>(),
-    wide && deps.europepmcGroups ? withTimeout(deps.europepmcGroups(wide.topic, wide.outcome, 8), ms, [] as EuropePmcHit[]) : none<EuropePmcHit>(),
+  // can find nothing. The wider search (relaxedPubMedIds) lets PubMed add its own synonyms and drops
+  // one word at a time, so related research is found too. The AI then sorts direct from related.
+  const [topics, pm, ep, trials, widePm] = await Promise.all([
+    withTimeout(deps.medlineplus(words.join(" "), 5), ms, [] as Topic[]),
+    withTimeout(directPubMedIds(words, deps, MAX_READ.pubmed), ms, [] as string[]),
+    deps.europepmc ? withTimeout(deps.europepmc(words, 10), ms, [] as EuropePmcHit[]) : none<EuropePmcHit>(),
+    deps.trials ? withTimeout(deps.trials(words, MAX_READ.trials), ms, [] as Trial[]) : none<Trial>(),
+    withTimeout(relaxedPubMedIds(wideWords, deps), ms, [] as string[]),
   ]);
-  const moreTopics = wide && topics.length === 0
-    ? await withTimeout(deps.medlineplus(plainTerm, 5), ms, [] as Topic[]) : [];
-  topics.push(...moreTopics);
+  // MedlinePlus with fewer words, when the full set found no page.
+  if (topics.length === 0 && words.length > 2) {
+    topics.push(...await withTimeout(deps.medlineplus(words.slice(-2).join(" "), 5), ms, [] as Topic[]));
+  }
   const pmAll = [...new Set([...pm, ...widePm])];
-  const allEp = [...ep, ...wideEp.filter((h) => !ep.some((x) => x.pmid === h.pmid))];
+  const allEp = ep;
   const extra = [...allEp.filter((h) => h.cochrane), ...allEp.filter((h) => !h.cochrane)]
     .filter((h) => !pmAll.includes(h.pmid)).slice(0, MAX_READ.europepmc);
   const ids = [...pmAll, ...extra.map((h) => h.pmid)];

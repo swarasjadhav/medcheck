@@ -25,6 +25,7 @@ import { combineNotes, isLinkClaim, noteLine, opposite, rate, weight, type Ratin
 import { DOSE_OR_ADVICE_TEXT, adviceKind } from "./safety.js";
 import { noDashes } from "./text.js";
 import type { SitePage, SiteSearchFn } from "./sites.js";
+import { quickWords } from "./quicklinks.js";
 
 
 const RULES = `You help a student team check health claims against published research.
@@ -254,6 +255,10 @@ export type AgentDeps = {
   findDirect?: (claim: string) => Promise<PubMedRecord[]>;
   /** A retest with a fixed list of studies: no second search with simpler words. */
   noExtraSearch?: boolean;
+  /** Code alone searches: no AI step picks search words. The studies come only from findDirect
+   *  (the claim's own words in PubMed, with PubMed's own synonyms, and Europe PMC), and the AI only
+   *  reads and summarizes what was found. The team chose this on Dec 17. */
+  codeSearchOnly?: boolean;
   /** Tests skip the real wait before a PubMed retry. */
   sleep?: (ms: number) => Promise<unknown>;
 };
@@ -281,8 +286,11 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
     const category = sort.data.category;
     if (category !== "general_health_claim") return done({ status: "team_only", category });
 
-    const words = await ask("words", WordsSchema, RULES,
-      `Give 1-5 short plain search phrases for the main topic and 1-5 for the outcome.\n${wrap("claim", claim)}`, 2000);
+    const codeOnly = Boolean(deps.codeSearchOnly && deps.findDirect && !deps.noExtraSearch);
+    const words = codeOnly
+      ? { data: { topic: quickWords(claim), outcome: [] as string[] }, usage: { input_tokens: 0, output_tokens: 0 } }
+      : await ask("words", WordsSchema, RULES,
+        `Give 1-5 short plain search phrases for the main topic and 1-5 for the outcome.\n${wrap("claim", claim)}`, 2000);
     add(words.usage);
 
     let pubmedError = "";
@@ -292,7 +300,7 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
     });
     const useDirect = deps.findDirect && !deps.noExtraSearch;
     const [firstRecords, siteSearch, direct] = await Promise.all([
-      searchPubMed(words.data.topic, words.data.outcome),
+      codeOnly ? Promise.resolve([] as PubMedRecord[]) : searchPubMed(words.data.topic, words.data.outcome),
       deps.findSites ? deps.findSites(claim, words.data.topic).catch(() => ({ pages: [], cost_usd: 0 })) : Promise.resolve({ pages: [], cost_usd: 0 }),
       useDirect ? deps.findDirect!(claim).catch(() => [] as PubMedRecord[]) : Promise.resolve([] as PubMedRecord[]),
     ]);
@@ -322,7 +330,7 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
       await (deps.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms))))(5000);
       pubmedError = "";
       records = addDirect(await searchPubMed(words.data.topic, words.data.outcome));
-    } else if (records.length < 3 && !deps.noExtraSearch) {
+    } else if (records.length < 3 && !deps.noExtraSearch && !codeOnly) {
       records = [...records, ...(await searchSimpler("found almost nothing"))];
     }
     found = records.map((r) => r.pmid);
@@ -353,7 +361,7 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
     let studies = await noteRecords(records);
     // The first search can land beside the claim (for example studies on a related condition).
     // If none of what it found tests the claim itself, search once more with simpler words.
-    if (!usable(studies) && !triedSimpler && !deps.noExtraSearch && records.length) {
+    if (!usable(studies) && !triedSimpler && !deps.noExtraSearch && !codeOnly && records.length) {
       const more = await searchSimpler("found studies, but none tested this exact claim");
       records = [...records, ...more];
       found = records.map((r) => r.pmid);
@@ -365,7 +373,7 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
     // matching PubMed's subject headings too, since older trials are often filed under those.
     const forIt = studies.filter((st) => st.relevant && st.humans && weight(st) > 0 && st.direction === "supports");
     // This runs even after a simpler-words search, since that one didn't look at subject headings.
-    if (forIt.length && forIt.every((st) => st.link_only) && !deps.noExtraSearch) {
+    if (forIt.length && forIt.every((st) => st.link_only) && !deps.noExtraSearch && !codeOnly) {
       const more = await searchSimpler("found only studies that watched people for a link, none that tested it in a trial. Also give broader words for what a trial testing it would have measured", { subjectHeadings: true });
       records = [...records, ...more];
       found = records.map((r) => r.pmid);

@@ -96,6 +96,7 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, o
     }
     try {
       const out = await callApi("ai-answer", { claim: question });
+      if (out.status === "added") onClaimsAdded?.();
       replace(id, links ? { kind: "links", links, pending: false, out } : { kind: "ai", out });
     } catch (e) {
       if (e.message === "consent_needed") replace(id, { kind: "consent" });

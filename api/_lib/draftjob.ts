@@ -147,7 +147,7 @@ export function makeDraftJob(admin: SupabaseClient, gen: GenFn, startedBy: strin
         await log(claim, STARTED, 0);
       }
       try {
-        const d = await draftClaim(claim, { ...readers(gen), findSites: makeFindSites(gen), findDirect: (c) => findDirectEvidence(c) });
+        const d = await draftClaim(claim, { ...readers(gen), findSites: makeFindSites(null), findDirect: (c) => findDirectEvidence(c), codeSearchOnly: true });
         cost = d.cost_usd;
         if (d.status !== "ai_draft") {
           // Questions that need a qualified person go to the team's Requests, like a person's search would.

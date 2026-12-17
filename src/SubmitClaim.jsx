@@ -30,6 +30,7 @@ export default function SubmitClaim({ user, onGoToAccount, onOpenTopic, onClaims
     try {
       const out = await callApi("submit-claim", form);
       setState({ step: "done", out });
+      if (out.status === "added") onClaimsAdded?.();
     } catch (e) {
       if (e.message === "consent_needed") setState({ step: "consent" });
       else setState({ step: "error", error: e.message });
@@ -54,8 +55,9 @@ export default function SubmitClaim({ user, onGoToAccount, onOpenTopic, onClaims
     <section aria-labelledby="submit-title" style={{ marginTop: 16, background: COLORS.white, border: `1px solid ${COLORS.border}`, borderRadius: 14, padding: 16, fontFamily: SANS, color: COLORS.dark }}>
       <h2 id="submit-title" style={{ fontFamily: SERIF, fontSize: 18, margin: "0 0 6px" }}>Add a claim you saw online</h2>
       <p style={{ margin: "0 0 12px", fontSize: 14, color: COLORS.muted }}>
-        Give us the claim, what a trusted health site says about it, and the link. The AI checks your summary against that page,
-        looks for more evidence on PubMed and trusted sites, and sends it to our team. It appears in MedCheck once a team member approves it.
+        Give us the claim, what a trusted health site says about it, and the link. MedCheck checks your summary against that page
+        and pulls the matching PubMed studies, and the AI summarizes them and rates the claim. If it passes every check, it's added to
+        MedCheck right away, labeled "Summarized by AI", and our team still looks it over.
       </p>
       {!user ? (
         <>
@@ -105,6 +107,15 @@ export default function SubmitClaim({ user, onGoToAccount, onOpenTopic, onClaims
 }
 
 function Result({ out, claim, onOpenTopic, onAgain, onEdit }) {
+  if (out.status === "added") {
+    return (
+      <div role="status">
+        <p style={{ fontWeight: 700, margin: "0 0 8px", color: COLORS.teal }}>Added to MedCheck</p>
+        <p style={{ margin: "0 0 10px" }}>{out.message}</p>
+        <div style={{ marginTop: 10 }}><button style={secondaryButton} onClick={onAgain}>Add another</button></div>
+      </div>
+    );
+  }
   if (out.status === "in_review") {
     return (
       <div role="status">

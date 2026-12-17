@@ -50,6 +50,7 @@ The app keeps the built-in 20 as a backup, so it still works offline or if Supab
 | `AI_DAILY_LIMIT_PER_USER` | AI answers and screenshot checks per person per day. Start with 3. |
 | `AI_CRON_ENABLED` | Leave `false` until the accuracy test passes. See "The nightly AI job" below. |
 | `AI_SHOW_ANSWERS_NOW` | Optional. Leave empty (on): a checked AI summary and rating is shown to the person right away, labeled "not yet reviewed by the MedCheck team", and still goes to the team's review queue. Set `false` to hide it until a team member approves it. |
+| `AI_SEARCH_AUTO_PUBLISH` | Optional. Leave empty (on): a claim a person searches or submits is added to MedCheck at once when it passes every check (general health claim, AI double-check passed, database switch on with a passed accuracy test), labeled "Summarized by AI", and pauses after 2 reports. The team still sees it. Set `false` to make every one wait for a team member. |
 | `AI_CRON_DAILY_CLAIMS` | New claims the nightly job finds and drafts a night. Default 25. |
 | `AI_CRON_DAILY_IDEAS` | Ideas from the idea list the nightly job drafts a night, before it looks for new claims. Default 25, at most 50. Set 0 to skip the idea list at night. |
 | `AI_CRON_DAILY_BUDGET_USD` | The nightly job's own daily cap. Default 1. It doesn't count toward `AI_DAILY_BUDGET_USD`. |
@@ -75,8 +76,14 @@ It needs no sign-in and no AI, so it works even while AI answers are off. All fo
 with no key; only PubMed has an optional key (`NCBI_API_KEY`, above). CDC, WHO, NHS and Mayo Clinic
 have no free search API, so they're only reached through the optional Google search below.
 
-When the person then asks the AI, it reads the same PubMed and Europe PMC studies (up to 10) on top
-of what its own search words find, so it can't leave out a study the person was shown. It may cite
+**The AI never searches (Dec 17).** Code writes every search from the person's own words: the
+literal search, then a wider one that gives PubMed the words with no field tags (so PubMed's own
+Automatic Term Mapping adds its subject headings and synonyms) and leaves out one word at a time.
+The drafter runs with `codeSearchOnly`, so no AI step picks search words, and the optional Google
+site search is not used. The AI's jobs are only: sort the claim (to keep diagnosis, dose and
+treatment questions away from the AI), read the studies code found, summarize them, and note each
+study for the code that works out the rating. (The nightly job still uses the AI to suggest new
+claim ideas to draft; it doesn't search with it.) It may cite
 only retrieved studies and pages (code rejects any other citation), the rating is worked out by code
 from the study notes (`rubric.ts`), and a second AI checks every sentence. If too few studies speak to
 the exact claim, it says so instead of guessing. The nightly job and the accuracy test use the same

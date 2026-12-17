@@ -1,6 +1,7 @@
-// Saving an agent draft for the team. An AI draft is never published by code: it waits in the
-// team's review queue until a team member approves it (publish_draft in the database). The one
-// exception is the nightly job with AI_CRON_AUTO_PUBLISH on (api/_lib/draftjob.ts).
+// Saving an agent draft for the team. It waits in the team's review queue until a team member
+// approves it (publish_draft in the database), except: the nightly job with AI_CRON_AUTO_PUBLISH on
+// (api/_lib/draftjob.ts), and a person's search or submission with AI_SEARCH_AUTO_PUBLISH on
+// (autoPublish below), when the draft passed every check and the database allows it.
 // Used by api/team-draft.ts, api/ai-answer.ts, api/submit-claim.ts, api/cron-draft.ts and scripts/draft-claims.ts.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { draftToContent, type Draft } from "./agent.js";
@@ -59,4 +60,18 @@ export async function saveAgentDraft(
   // The team decided (Dec 13) that a person approves every AI rating before anyone sees it, so this
   // never calls auto_publish_ai_draft itself; only the nightly job can, when its own switch is on.
   return { draftId: data.id, claimId, checkPassed };
+}
+
+/** Whether claims people search or submit are added to MedCheck at once when they pass every check
+ *  (Vercel setting AI_SEARCH_AUTO_PUBLISH, on unless "false"; the team chose this on Dec 17). The
+ *  database must allow it too: auto_publish_ai_draft refuses unless the AI switch is on with a passed
+ *  accuracy test, the claim is a general health claim, the AI double-check passed, and it wouldn't
+ *  overwrite a claim a person reviewed. Published claims are labeled "Summarized by AI" and pause
+ *  after 2 reports. */
+export const searchAutoPublishOn = () => (process.env.AI_SEARCH_AUTO_PUBLISH ?? "").trim().toLowerCase() !== "false";
+
+/** Publishes a draft that passed the AI double-check, if the database allows it. True if published. */
+export async function autoPublish(admin: SupabaseClient, draftId: string): Promise<boolean> {
+  const { error } = await admin.rpc("auto_publish_ai_draft", { p_draft: draftId });
+  return !error;
 }

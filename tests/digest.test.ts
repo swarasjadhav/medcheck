@@ -51,9 +51,9 @@ function deps(over: Partial<DigestDeps> = {}) {
   const calls: string[] = [];
   const d: DigestDeps = {
     enabled: async () => true, userId: "u1", isBlocked: async () => false, consentVersion: async () => CONSENT_VERSION,
-    collect: async (_c, wider) => { calls.push(wider ? "collect:wider" : "collect"); return items; },
+    collect: async () => { calls.push("collect"); return items; },
     budgetOk: async () => { calls.push("budget"); return true; },
-    ask: fakeAsk({ digest: answer, words: { topic: ["green tea", "caffeine"], outcome: ["dark circles", "periorbital hyperpigmentation"] } }),
+    ask: fakeAsk({ digest: answer }),
     cost: () => 0.001,
     addSpend: async () => { calls.push("spend"); },
     ...over,
@@ -67,7 +67,7 @@ test("a digest lists each source with its summary and an overall summary, labele
   assert.equal(r.body.status, "digest");
   assert.equal(r.body.label, DIGEST_LABEL);
   assert.equal((r.body.sources as unknown[]).length, 2);
-  assert.deepEqual(calls, ["budget", "spend", "collect:wider", "spend"]);
+  assert.deepEqual(calls, ["collect", "budget", "spend"]);
   // The source texts (abstracts) are never sent to the app.
   assert.equal(JSON.stringify(r.body).includes("Abstract 1"), false);
 });
@@ -127,29 +127,26 @@ test("collecting sources: every kind, with its text, closest titles first, no st
   assert.equal(list[4].text, "Tests coffee on teeth.");
 });
 
-test("the wider search's phrases reach the source search, cleaned; if that AI step fails the literal search still runs", async () => {
-  let got: unknown = null;
-  const { d } = deps({ collect: async (_c, wider) => { got = wider; return items; },
-    ask: fakeAsk({ digest: answer, words: { topic: ["green tea", "caffeine", "x\") OR (1"], outcome: ["dark circles"] } }) });
+test("no AI step chooses search words: the AI is only asked to summarize", async () => {
+  const log: { step: string; prompt: string; system: string }[] = [];
+  const { d } = deps({ ask: fakeAsk({ digest: answer }, log) });
   await runDigest("Do green tea bags help with dark eye circles", d);
-  assert.deepEqual(got, { topic: ["green tea", "caffeine"], outcome: ["dark circles"] });
-  const fail = deps({ collect: async (_c, wider) => { got = wider; return items; }, ask: fakeAsk({ digest: answer, words: new Error("x") }) });
-  const r = await runDigest("Do green tea bags help with dark eye circles", fail.d);
-  assert.equal(got, undefined);
-  assert.equal(r.body.status, "digest");
+  assert.deepEqual(log.map((l) => l.step), ["digest"]);
 });
 
-test("collecting sources: the wider search finds studies the literal one misses", async () => {
+test("collecting sources: the wider search (PubMed's own synonyms, one word left out at a time) finds what the literal one misses", async () => {
   const terms: string[] = [];
   const qd: QuickDeps = {
-    esearch: async (t) => { terms.push(t); return t.includes("periorbital") ? { count: 1, pmids: ["77"] } : { count: 0, pmids: [] }; },
+    esearch: async (t) => { terms.push(t); return t.startsWith("(green tea dark eye circles)") ? { count: 1, pmids: ["77"] } : { count: 0, pmids: [] }; },
     efetch: async (ids) => ids.map((id) => rec(id, "Caffeine gel for periorbital hyperpigmentation")),
     medlineplus: async () => [],
-    europepmcGroups: async (topic, outcome) => { assert.ok(topic.includes("caffeine") && outcome.includes("periorbital hyperpigmentation")); return []; },
   };
-  const list = await collectSources("Do green tea bags help with dark eye circles", qd, 1000, { topic: ["green tea", "caffeine"], outcome: ["dark circles", "periorbital hyperpigmentation"] });
+  const list = await collectSources("Do green tea bags help with dark eye circles", qd, 1000);
   assert.deepEqual(list.map((s) => s.title), ["Caffeine gel for periorbital hyperpigmentation"]);
-  assert.ok(terms.some((t) => t.includes("caffeine")));
+  // Untagged, so PubMed maps the words to its own subject headings and synonyms.
+  assert.ok(terms.some((t) => t.startsWith("(green tea bags dark eye circles) AND")));
+  // "bags" was left out in one of the searches.
+  assert.ok(terms.some((t) => t.startsWith("(green tea dark eye circles) AND")));
 });
 
 test("our internal source ids never reach the text people read", async () => {

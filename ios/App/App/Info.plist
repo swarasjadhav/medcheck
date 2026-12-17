@@ -54,8 +54,6 @@
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
-		<string>UIInterfaceOrientationLandscapeLeft</string>
-		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>UISupportedInterfaceOrientations~ipad</key>
 	<array>
@@ -81,5 +79,8 @@
 	<string>MedCheck opens your photos only when you choose a screenshot of a post to check. The picture is sent to the AI to read the health claim, and isn't saved.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>MedCheck uses the camera only when you choose to take a photo of a post or poster to check its health claim. The picture is sent to the AI to read it, and isn't saved.</string>
+	<!-- MedCheck only uses standard HTTPS, so it is exempt from export encryption paperwork. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 </dict>
 </plist>

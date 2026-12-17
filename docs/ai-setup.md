@@ -38,7 +38,7 @@ The app keeps the built-in 20 as a backup, so it still works offline or if Supab
 
 | Setting | Where it comes from |
 |---|---|
-| `NCBI_API_KEY`, `NCBI_EMAIL` | NCBI account → API Key Management |
+| `NCBI_API_KEY`, `NCBI_EMAIL` | NCBI account → API Key Management. Free. Strongly recommended now: the article search runs for every visitor, and without a key all of Vercel shares NCBI's limit of 3 requests a second. With a key MedCheck gets its own 10 a second. |
 | `GEMINI_API_KEY` | Google AI Studio, see "Getting the Gemini key" below. A parent or teacher owns the account. Server only. |
 | `GEMINI_MODEL` | Optional. Leave empty for `gemini-3.1-flash-lite`, the cheapest model new API keys can use. (Google closed `gemini-2.5-flash-lite` to new users.) |
 | `GEMINI_CHECKER_MODEL` | Optional. Leave empty for `gemini-3.5-flash-lite`. See docs/ai-double-check.md. |
@@ -49,6 +49,7 @@ The app keeps the built-in 20 as a backup, so it still works offline or if Supab
 | `AI_ANSWERS_ENABLED` | Leave `false` until the accuracy test passes. Turns on every AI feature (answers, chat, screenshots, simpler words, translation). |
 | `AI_DAILY_LIMIT_PER_USER` | AI answers and screenshot checks per person per day. Start with 3. |
 | `AI_CRON_ENABLED` | Leave `false` until the accuracy test passes. See "The nightly AI job" below. |
+| `AI_SHOW_ANSWERS_NOW` | Optional. Leave empty (on): a checked AI summary and rating is shown to the person right away, labeled "not yet reviewed by the MedCheck team", and still goes to the team's review queue. Set `false` to hide it until a team member approves it. |
 | `AI_CRON_DAILY_CLAIMS` | New claims the nightly job finds and drafts a night. Default 25. |
 | `AI_CRON_DAILY_IDEAS` | Ideas from the idea list the nightly job drafts a night, before it looks for new claims. Default 25, at most 50. Set 0 to skip the idea list at night. |
 | `AI_CRON_DAILY_BUDGET_USD` | The nightly job's own daily cap. Default 1. It doesn't count toward `AI_DAILY_BUDGET_USD`. |
@@ -58,6 +59,39 @@ The app keeps the built-in 20 as a backup, so it still works offline or if Supab
 
 Add them in Vercel → Project → Settings → Environment Variables, and in your terminal when you run scripts.
 If you used MedCheck with Anthropic before, delete `ANTHROPIC_API_KEY`, `AI_CHECKER_MODEL` and `AI_WEB_SEARCH`; nothing reads them now.
+
+### The direct article search (no AI, no key needed)
+
+When a search matches no reviewed claim, the app first shows real articles that MedCheck's own code
+finds in the databases themselves, with no AI choosing what to look for (`api/_lib/quicklinks.ts`,
+served by `api/check-sources.ts` with `{ claim }`):
+
+- PubMed (NIH): reviews and guidelines first, then any study, every word of the claim required
+- Europe PMC: PubMed-indexed studies PubMed's own ranking missed, Cochrane reviews first (preprints are left out)
+- MedlinePlus (NIH): health topic pages
+- ClinicalTrials.gov: registered trials testing the claim, shown as links only and never used for the rating
+
+It needs no sign-in and no AI, so it works even while AI answers are off. All four services are free
+with no key; only PubMed has an optional key (`NCBI_API_KEY`, above). CDC, WHO, NHS and Mayo Clinic
+have no free search API, so they're only reached through the optional Google search below.
+
+When the person then asks the AI, it reads the same PubMed and Europe PMC studies (up to 10) on top
+of what its own search words find, so it can't leave out a study the person was shown. It may cite
+only retrieved studies and pages (code rejects any other citation), the rating is worked out by code
+from the study notes (`rubric.ts`), and a second AI checks every sentence. If too few studies speak to
+the exact claim, it says so instead of guessing. The nightly job and the accuracy test use the same
+direct search; a practice retest with a fixed list of studies doesn't.
+
+### Source summaries for every search
+
+For a signed-in person who agreed to the AI, a search that matches no reviewed claim gets
+"What the research says": code collects up to about 20 sources (PubMed, Europe PMC, MedlinePlus,
+ClinicalTrials.gov) with their abstracts or page text, and one AI call (`api/_lib/digest.ts`) reads
+each one, drops the ones that aren't really about the claim, writes one or two sentences on what each
+remaining source found, and writes a short overall summary that cites them by number. Code drops any
+line that cites a source the search didn't find, or reads as a dose or advice. It counts toward
+`AI_DAILY_BUDGET_USD` but not the person's `AI_DAILY_LIMIT_PER_USER`, and the same words reuse one
+answer for 12 hours. It starts when the person taps the big "Summarize these sources with AI and rate the claim" button at the top of the results, which then also starts the slower checked rating.
 
 ### Getting the Gemini key
 
@@ -76,7 +110,7 @@ With `GEMINI_SITE_SEARCH=on`, Gemini searches Google for pages on CDC, NIH, WHO,
 
 ```bash
 npm install
-npm test          # 234 tests: safety gate, rubric, PubMed, trusted websites, Gemini, drafter, checker, AI answers, screenshots, simpler words, translation, myth quiz, nightly job and idea list, instant links, volunteer forms, widget, no em dashes
+npm test          # 247 tests: direct article search (PubMed, Europe PMC, ClinicalTrials.gov, MedlinePlus), safety gate, rubric, PubMed, trusted websites, Gemini, drafter, checker, AI answers, screenshots, simpler words, translation, myth quiz, nightly job and idea list, instant links, volunteer forms, widget, no em dashes
 npm run typecheck
 npm run build
 ```

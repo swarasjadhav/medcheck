@@ -9,6 +9,7 @@
 // people's searches. Its records: api/_lib/draftjob.ts.
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { draftClaim, readers } from "./_lib/agent.js";
+import { findDirectEvidence } from "./_lib/quicklinks.js";
 import { makeGen } from "./_lib/gemini.js";
 import { makeFindSites } from "./_lib/sites.js";
 import { saveAgentDraft } from "./_lib/drafts.js";
@@ -46,7 +47,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!allowed) return res.status(429).json({ error: "Today's AI budget is used up. It resets at midnight UTC." });
 
   const gen = makeGen();
-  const draft = await draftClaim(g.text, { ...readers(gen), findSites: makeFindSites(gen) });
+  const draft = await draftClaim(g.text, { ...readers(gen), findSites: makeFindSites(gen), findDirect: (c) => findDirectEvidence(c) });
   await admin.rpc("add_ai_spend", { p_cost_usd: draft.cost_usd });
 
   if (draft.status !== "ai_draft") {

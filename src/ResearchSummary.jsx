@@ -1,0 +1,178 @@
+// For a claim the team hasn't reviewed: every source MedCheck's code found (PubMed, Europe PMC,
+// MedlinePlus, ClinicalTrials.gov), each with an AI summary of what it found, and an overall summary
+// that cites them by number (api/_lib/digest.ts). Off-topic results are left out by the AI and the
+// list says how many. Without AI (switched off, or not signed in) it shows the plain source list.
+import React, { useEffect, useState } from "react";
+import { Sparkles } from "lucide-react";
+import { callApi } from "./lib/api.js";
+import AiAnswer, { ConsentBox, agreeToAi } from "./AiAnswer.jsx";
+import SourceResults, { SAFE_SOURCE_LINK } from "./SourceResults.jsx";
+import { COLORS, SANS, SectionLabel, bigActionButton } from "./ui.jsx";
+
+export const FINDING_LABELS = {
+  supports: { text: "Supports the claim", color: "#256B5E" },
+  contradicts: { text: "Goes against the claim", color: "#9E4417" },
+  no_effect: { text: "Found no effect", color: "#9E4417" },
+  mixed: { text: "Mixed results", color: "#6F675C" },
+  unclear: { text: "Doesn't say clearly", color: "#6F675C" },
+};
+
+const SOURCE_NAMES = { PubMed: "PubMed", "Europe PMC": "Europe PMC", MedlinePlus: "MedlinePlus (NIH)", "ClinicalTrials.gov": "ClinicalTrials.gov" };
+/** Numbered citations that jump to the source in the list below. */
+export function Refs({ refs, prefix = "src" }) {
+  if (!refs?.length) return null;
+  return (
+    <span style={{ whiteSpace: "nowrap" }}>
+      {" ["}
+      {refs.map((n, i) => (
+        <React.Fragment key={n}>
+          {i > 0 && ", "}
+          <a href={`#${prefix}-${n}`} aria-label={`Source ${n}`} style={{ color: COLORS.teal, fontWeight: 700 }}
+            onClick={(e) => { e.preventDefault(); document.getElementById(`${prefix}-${n}`)?.scrollIntoView({ behavior: "smooth", block: "center" }); }}>
+            {n}
+          </a>
+        </React.Fragment>
+      ))}
+      {"]"}
+    </span>
+  );
+}
+
+function SourceItems({ list, start }) {
+  if (!list.length) return null;
+  return (
+    <ol start={start} style={{ margin: "0 0 8px", paddingLeft: 22 }}>
+      {list.map((s, i) => {
+        const f = FINDING_LABELS[s.finding];
+        return (
+          <li key={s.url} id={`src-${start + i}`} style={{ marginBottom: 12, scrollMarginTop: 80 }}>
+            <a href={s.url} target="_blank" rel="noreferrer" style={{ color: COLORS.teal, fontWeight: 600 }}>{s.title}</a>
+            <span className="sr-only"> (opens in a new window)</span>
+            <div style={{ fontSize: 12, color: COLORS.muted }}>{[SOURCE_NAMES[s.source], s.detail].filter(Boolean).join(" · ")}</div>
+            {f && <div style={{ fontSize: 12, fontWeight: 700, color: f.color, margin: "2px 0" }}>{f.text}</div>}
+            {s.summary && <p style={{ margin: 0 }}>{s.summary}</p>}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+export function DigestView({ out }) {
+  const sources = (out.sources || []).filter((s) => SAFE_SOURCE_LINK.test(String(s.url)));
+  return (
+    <div role="status">
+      {out.overall?.length > 0 && (
+        <>
+          <SectionLabel>Summary of the research</SectionLabel>
+          {out.overall.map((l, i) => <p key={i} style={{ margin: "0 0 6px", color: COLORS.dark }}>{l.text}<Refs refs={l.refs} /></p>)}
+        </>
+      )}
+      <p style={{ margin: "4px 0 10px", fontSize: 12, color: COLORS.muted, fontStyle: "italic" }}>{out.label}</p>
+      {sources.some((s) => s.direct) && <SectionLabel>Sources that test this claim</SectionLabel>}
+      <SourceItems list={sources.filter((s) => s.direct)} start={1} />
+      {sources.some((s) => !s.direct) && (
+        <>
+          <SectionLabel>Related research</SectionLabel>
+          <p style={{ margin: "0 0 6px", fontSize: 12, color: COLORS.muted }}>
+            These don't test this exact claim, but test something close (like the same ingredient, or the same problem). They're indirect evidence.
+          </p>
+        </>
+      )}
+      <SourceItems list={sources.filter((s) => !s.direct)} start={sources.filter((s) => s.direct).length + 1} />
+      {out.left_out > 0 && (
+        <p style={{ margin: "0 0 6px", fontSize: 12, color: COLORS.muted }}>
+          {out.left_out} other {out.left_out === 1 ? "result was" : "results were"} found but weren't about this claim or anything close to it, so {out.left_out === 1 ? "it's" : "they're"} left out.
+        </p>
+      )}
+      <p style={{ margin: 0, fontSize: 11, color: COLORS.muted }}>
+        Sources found by searching the databases directly. Courtesy of the U.S. National Library of Medicine; health topic summaries from MedlinePlus.gov; search results from Europe PMC. AI can be wrong. For education only, not medical advice.
+      </p>
+    </div>
+  );
+}
+
+/** The main action, at the top of the results: big and bold, so it's the first thing people see. */
+function BigButton({ onClick, children, busy = false }) {
+  return (
+    <button style={{ ...bigActionButton, opacity: busy ? 0.75 : 1 }} onClick={onClick} disabled={busy}>
+      <Sparkles size={20} aria-hidden="true" /> {children}
+    </button>
+  );
+}
+
+export default function ResearchSummary({ query, user, aiOn, onGoToAccount, topics = [], onOpenTopic }) {
+  const claim = query.trim();
+  const [state, setState] = useState({ step: "idle" });
+  useEffect(() => setState({ step: "idle" }), [claim]);
+  const long = claim.split(/\s+/).length >= 2 && claim.length >= 5;
+
+  const summarize = async () => {
+    setState({ step: "loading" });
+    try {
+      const out = await callApi("ai-answer", { claim: claim.slice(0, 200), digest: true });
+      setState({ step: "done", out });
+    } catch (e) {
+      setState(e.message === "consent_needed" ? { step: "consent" } : { step: "error", error: e.message });
+    }
+  };
+  const top = { margin: "0 0 16px" };
+
+  let action = null;
+  if (aiOn && long && !user) {
+    action = (
+      <div style={top}>
+        <BigButton onClick={onGoToAccount}>Sign in to get the AI summary and rating</BigButton>
+        <p style={{ margin: "6px 0 0", fontSize: 13, color: COLORS.muted }}>The AI reads every source below, explains what each one found, and rates the claim.</p>
+      </div>
+    );
+  } else if (aiOn && long && (state.step === "idle" || state.step === "error")) {
+    action = (
+      <div style={top}>
+        <BigButton onClick={summarize}>Summarize these sources with AI and rate the claim</BigButton>
+        <p style={{ margin: "6px 0 0", fontSize: 13, color: COLORS.muted }}>The AI reads every source below, explains what each one found, and leaves out the ones that aren't about this claim.</p>
+        {state.step === "error" && <p role="alert" style={{ color: COLORS.rust, margin: "6px 0 0" }}>{state.error}</p>}
+      </div>
+    );
+  } else if (state.step === "loading") {
+    action = <div style={top}><BigButton busy>Reading every source… about 20 seconds</BigButton></div>;
+  } else if (state.step === "consent") {
+    action = (
+      <div style={top}>
+        <ConsentBox
+          onAgree={async () => { try { await agreeToAi(); await summarize(); } catch (e) { setState({ step: "error", error: e.message }); } }}
+          onCancel={() => setState({ step: "idle" })}
+        />
+      </div>
+    );
+  }
+
+  if (state.step === "done") {
+    const out = state.out;
+    return (
+      <div style={{ marginBottom: 14, fontFamily: SANS }}>
+        {/* The checked rating starts at once: the person already asked for it with the big button. */}
+        {out.status === "digest" && out.direct_count > 0 && (
+          <div style={{ marginBottom: 14 }}>
+            <AiAnswer query={query} user={user} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} autoStart />
+          </div>
+        )}
+        {out.status === "digest" && out.direct_count === 0 && (
+          <p role="status" style={{ margin: "0 0 12px", padding: "10px 12px", background: "#F2EFEA", borderRadius: 10 }}>
+            No study has tested this exact claim yet, so there's no rating. Below is the closest related research, which is indirect evidence.
+          </p>
+        )}
+        {out.status === "digest" && <DigestView out={out} />}
+        {out.status !== "digest" && out.message && <p role="status" style={{ margin: "0 0 8px" }}>{out.message}</p>}
+        {out.status === "advice" && <p role="status" style={{ margin: 0 }}>This sounds like a question about your own health, so we don't search for it. Please ask a doctor or pharmacist.</p>}
+        {(out.status === "links" || out.status === "not_enough") && <SourceResults query={query} />}
+      </div>
+    );
+  }
+  return (
+    <>
+      {action}
+      <SourceResults query={query} />
+    </>
+  );
+}

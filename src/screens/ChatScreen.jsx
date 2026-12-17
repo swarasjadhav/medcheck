@@ -19,12 +19,14 @@ import { sameClaims } from "../lib/search.js";
 import { smallTalk, looksLikeClaim, NOT_A_CLAIM_TEXT } from "../lib/small-talk.js";
 import { AnswerBody, ConsentBox, agreeToAi, useAiAnswersOn } from "../AiAnswer.jsx";
 import ScreenshotCheck from "../ScreenshotCheck.jsx";
+import { SAFE_SOURCE_LINK, SourceList } from "../SourceResults.jsx";
+import { DigestView } from "../ResearchSummary.jsx";
 import { COLORS, SANS, ClaimRow, ScreenTitle, Verdict, secondaryButton } from "../ui.jsx";
 
 const STARTERS = ["Hi!", "Tell me a health fact", "Does cracking your knuckles cause arthritis?", "Is sugar bad for kids' behavior?", "Do energy drinks dehydrate you?"];
 const NOT_COVERED = "The trusted sources didn't give a checked answer for this, so I won't guess.";
 // The instant links only ever point at MedlinePlus and PubMed.
-const SAFE_LINK = /^https:\/\/(medlineplus\.gov|pubmed\.ncbi\.nlm\.nih\.gov)\//;
+const SAFE_LINK = SAFE_SOURCE_LINK;
 const AI_OFF = "This claim isn't in MedCheck yet. Searching trusted health sites with AI isn't turned on in this version of the app yet, so I can't look it up right now.";
 
 let saved = []; // keeps the conversation while switching screens, until the app is closed
@@ -51,6 +53,30 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, o
   const askAi = async (question, id, ready = () => {}) => {
     let links = null;
     try {
+      // Every source code found, each summarized by the AI, plus an overall summary (one quick AI call).
+      const digest = await callApi("ai-answer", { claim: question, digest: true });
+      if (digest.status === "digest" || digest.status === "not_enough") {
+        links = [];
+        // No study tests the claim itself: there's nothing to rate, so the slow rating isn't started.
+        const rate = digest.status === "digest" && digest.direct_count > 0;
+        replace(id, { kind: "links", links, digest, pending: rate });
+        ready();
+        if (!rate) return;
+      } else if (digest.status === "links") {
+        links = (digest.links || []).filter((l) => SAFE_LINK.test(String(l.url)));
+        replace(id, { kind: "links", links, pending: true });
+        ready();
+      } else if (digest.status !== "advice") {
+        replace(id, { kind: "ai", out: digest });
+        return;
+      }
+    } catch (e) {
+      if (e.message === "consent_needed") {
+        replace(id, { kind: "consent" });
+        return;
+      }
+    }
+    if (links === null) try {
       const quick = await callApi("ai-answer", { claim: question, quick: true });
       if (quick.status === "links") {
         links = (quick.links || []).filter((l) => SAFE_LINK.test(String(l.url)));
@@ -247,7 +273,7 @@ function BotReply({ m, topics, onOpenTopic, onGoToAccount, onAgree, onCancel, on
   if (m.kind === "waiting") {
     return (
       <p style={{ margin: 0, display: "flex", alignItems: "center", gap: 8 }}>
-        <Bot size={16} aria-hidden="true" /> Looking this up on MedlinePlus and PubMed…
+        <Bot size={16} aria-hidden="true" /> Looking this up on PubMed, Europe PMC, MedlinePlus and ClinicalTrials.gov…
       </p>
     );
   }
@@ -264,6 +290,20 @@ function BotReply({ m, topics, onOpenTopic, onGoToAccount, onAgree, onCancel, on
 // labeled as not reviewed. The team's checked rating comes later, once a team member approves it.
 function QuickLinks({ m, topics, onOpenTopic }) {
   const muted = { fontSize: 13, color: COLORS.muted };
+  if (m.digest) {
+    return (
+      <div>
+        {m.digest.status === "digest" ? <DigestView out={m.digest} /> : <p style={{ margin: "0 0 8px" }}>{m.digest.message}</p>}
+        {m.pending && (
+          <p style={{ margin: "8px 0 0", display: "flex", alignItems: "center", gap: 8, ...muted }}>
+            <Bot size={16} aria-hidden="true" /> I'm also working out a checked rating. That takes a few minutes, and you can keep chatting.
+          </p>
+        )}
+        {m.out && <AnswerBody out={m.out} query={m.question} topics={topics} onOpenTopic={onOpenTopic} />}
+        {m.error && <p style={{ margin: 0 }}>{m.error}</p>}
+      </div>
+    );
+  }
   return (
     <div>
       <p style={{ margin: "0 0 8px" }}>
@@ -273,22 +313,15 @@ function QuickLinks({ m, topics, onOpenTopic }) {
       </p>
       {m.links.length > 0 && (
         <>
-          <ul style={{ margin: "0 0 8px", paddingLeft: 18 }}>
-            {m.links.map((l) => (
-              <li key={l.url} style={{ marginBottom: 6 }}>
-                <a href={l.url} target="_blank" rel="noopener noreferrer" style={{ color: COLORS.teal }}>{l.title}</a>
-                <div style={muted}>{l.source === "PubMed" ? `PubMed study${l.detail ? `: ${l.detail}` : ""}` : "MedlinePlus.gov health topic"}</div>
-              </li>
-            ))}
-          </ul>
+          <SourceList links={m.links} />
           <p style={{ ...muted, margin: "0 0 8px" }}>
-            These are the sources' own pages, not MedCheck's answer, and a study's title isn't a rating. Links from MedlinePlus.gov and PubMed, courtesy of the U.S. National Library of Medicine.
+            Found by searching these databases directly, not by AI. These are the sources' own pages, not MedCheck's answer, and a study's title isn't a rating. Courtesy of the U.S. National Library of Medicine; search results from Europe PMC.
           </p>
         </>
       )}
       {m.pending && (
         <p style={{ margin: 0, display: "flex", alignItems: "center", gap: 8, ...muted }}>
-          <Bot size={16} aria-hidden="true" /> I'm also drafting a full check for our team to review and rate. That takes a few minutes, and you can keep chatting.
+          <Bot size={16} aria-hidden="true" /> The AI is now reading these studies to summarize them and give a rating. That takes a few minutes, and you can keep chatting.
         </p>
       )}
       {m.out && <AnswerBody out={m.out} query={m.question} topics={topics} onOpenTopic={onOpenTopic} />}

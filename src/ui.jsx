@@ -179,6 +179,20 @@ export const pillButton = {
 };
 
 export const primaryButton = { ...pillButton, background: COLORS.dark, color: COLORS.bg, border: "none" };
+/** The one main action on a screen: full width, large and bold. */
+export const bigActionButton = {
+  ...pillButton,
+  width: "100%",
+  gap: 10,
+  padding: "16px 20px",
+  fontSize: 17,
+  fontWeight: 800,
+  background: COLORS.teal,
+  color: "#FFFFFF",
+  border: "none",
+  borderRadius: 14,
+  boxShadow: "0 4px 14px rgba(37, 107, 94, 0.35)",
+};
 export const secondaryButton = {
   ...pillButton,
   background: COLORS.white,

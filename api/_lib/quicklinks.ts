@@ -1,20 +1,42 @@
-// The instant first answer for a claim MedCheck doesn't have yet: links to what MedlinePlus and
-// PubMed have on it, found in a few seconds, before the slow AI draft. No AI is used and nothing is
-// written by an AI, so it costs nothing and gives no rating. The person sees each source's own title,
-// labeled "not reviewed by MedCheck yet"; the team's checked rating comes later, after approval.
-// Both lookups are free NLM services (see pubmed.ts and medlineplus.ts for their rules).
-import { FILTERS, esearch, efetch, pubmedUrl, studyTypeFromPubMed, type PubMedRecord } from "./pubmed.js";
+// The direct search: real articles on a claim, found by CODE in the trusted databases themselves,
+// with no AI choosing what to look for. Shown to the person first, in a few seconds, before the slow
+// AI summary. No AI is used here and nothing here is written by an AI, so it costs nothing and gives
+// no rating. The person sees each source's own title and a link to it.
+//
+// Where it looks (all free official services, no AI):
+//   - MedlinePlus (NIH) health topic pages (medlineplus.ts)
+//   - PubMed (NLM) studies, reviews and guidelines first (pubmed.ts)
+//   - Europe PMC, for PubMed-indexed studies PubMed's own ranking missed, such as Cochrane reviews (europepmc.ts)
+//   - ClinicalTrials.gov registered trials testing the claim, as links only (clinicaltrials.ts)
+//
+// The AI summary that follows reads the PubMed and Europe PMC studies found here (agent.ts,
+// findDirectEvidence), so the AI can't leave out a study this search found.
+import { FILTERS, buildTerm, esearch, efetch, pubmedUrl, studyTypeFromPubMed, type PubMedRecord } from "./pubmed.js";
 import { searchMedlinePlus, type Topic } from "./medlineplus.js";
+import { searchEuropePmc, searchEuropePmcGroups, type EuropePmcHit } from "./europepmc.js";
+import { searchTrials, type Trial } from "./clinicaltrials.js";
 
-export type QuickLink = { title: string; url: string; source: "MedlinePlus" | "PubMed"; detail?: string };
+export type QuickLink = {
+  title: string; url: string;
+  source: "MedlinePlus" | "PubMed" | "Europe PMC" | "ClinicalTrials.gov";
+  detail?: string;
+};
 
 export type QuickDeps = {
   esearch: (term: string, retmax: number) => Promise<{ count: number; pmids: string[] }>;
   efetch: (pmids: string[]) => Promise<PubMedRecord[]>;
   medlineplus: (term: string, retmax: number) => Promise<Topic[]>;
+  /** Left out (as in some tests), that source is skipped. */
+  europepmc?: (words: string[], max: number) => Promise<EuropePmcHit[]>;
+  trials?: (words: string[], max: number) => Promise<Trial[]>;
+  /** The wider Europe PMC search with synonyms (any topic phrase AND any outcome phrase). */
+  europepmcGroups?: (topic: string[], outcome: string[], max: number) => Promise<EuropePmcHit[]>;
 };
 
-const realDeps: QuickDeps = { esearch, efetch, medlineplus: searchMedlinePlus };
+const realDeps: QuickDeps = { esearch, efetch, medlineplus: searchMedlinePlus, europepmc: searchEuropePmc, trials: searchTrials, europepmcGroups: searchEuropePmcGroups };
+
+/** Most links from each source. */
+export const MAX_LINKS = { medlineplus: 2, pubmed: 6, europepmc: 4, trials: 3 } as const;
 
 /** Stays fast: whatever isn't back by then is left out. */
 export const QUICK_TIME_LIMIT_MS = 8000;
@@ -41,22 +63,59 @@ export function aboutClaim(text: string, words: string[]): boolean {
 const withTimeout = <T,>(p: Promise<T>, ms: number, fallback: T) =>
   Promise.race([p.catch(() => fallback), new Promise<T>((r) => setTimeout(() => r(fallback), ms))]);
 
-async function pubmedLinks(words: string[], deps: QuickDeps): Promise<QuickLink[]> {
-  // Every one of the claim's words must be in the study's title or abstract (then its index terms),
-  // reviews first, then any study. Dropping a word brings up unrelated studies, so it never does.
+/** PMIDs of PubMed studies about the claim: reviews and guidelines first, then any study. Every one
+ *  of the claim's words must be in the title or abstract (then its index terms). Dropping a word
+ *  brings up unrelated studies, so it never does. */
+export async function directPubMedIds(words: string[], deps: Pick<QuickDeps, "esearch">, max: number = MAX_LINKS.pubmed): Promise<string[]> {
   for (const field of ["tiab", "tw"]) {
     const base = words.map((w) => `${w}[${field}]`).join(" AND ");
+    const ids: string[] = [];
     for (const filter of [FILTERS.reviews, FILTERS.any]) {
-      const { pmids } = await deps.esearch(`${base} AND ${filter} AND ${FILTERS.base}`, 3);
-      if (!pmids.length) continue;
-      const recs = await deps.efetch(pmids);
-      return recs.filter((r) => r.title).map((r) => ({
-        title: r.title, url: pubmedUrl(r.pmid), source: "PubMed" as const,
-        detail: [studyTypeFromPubMed(r.publicationTypes), r.journal, r.year].filter(Boolean).join(", "),
-      }));
+      if (ids.length >= max) break;
+      const { pmids } = await deps.esearch(`${base} AND ${filter} AND ${FILTERS.base}`, max);
+      for (const p of pmids) if (!ids.includes(p) && ids.length < max) ids.push(p);
     }
+    if (ids.length) return ids;
   }
   return [];
+}
+
+const studyLink = (r: PubMedRecord): QuickLink => ({
+  title: r.title, url: pubmedUrl(r.pmid), source: "PubMed" as const,
+  detail: [studyTypeFromPubMed(r.publicationTypes), r.journal, r.year].filter(Boolean).join(", "),
+});
+
+async function pubmedLinks(words: string[], deps: QuickDeps): Promise<QuickLink[]> {
+  const ids = await directPubMedIds(words, deps);
+  if (!ids.length) return [];
+  const recs = await deps.efetch(ids);
+  return recs.filter((r) => r.title).map(studyLink);
+}
+
+const epmcType = (h: EuropePmcHit) =>
+  h.cochrane ? "Cochrane review"
+  : h.pubTypes.some((t) => t.includes("meta-analysis")) ? "Meta-analysis"
+  : h.pubTypes.some((t) => t.includes("systematic")) ? "Systematic review"
+  : h.pubTypes.some((t) => t.includes("randomized controlled trial")) ? "Randomized trial"
+  : h.pubTypes.some((t) => t === "review" || t.includes("review-article")) ? "Review" : null;
+
+async function europePmcLinks(words: string[], deps: QuickDeps): Promise<QuickLink[]> {
+  if (!deps.europepmc) return [];
+  const hits = await deps.europepmc(words, 8);
+  // Cochrane reviews first: they pool every good trial on a question.
+  return [...hits.filter((h) => h.cochrane), ...hits.filter((h) => !h.cochrane)].map((h) => ({
+    title: h.title, url: h.url, source: "Europe PMC" as const,
+    detail: [epmcType(h), h.journal, h.year].filter(Boolean).join(", "),
+  }));
+}
+
+async function trialLinks(words: string[], deps: QuickDeps): Promise<QuickLink[]> {
+  if (!deps.trials) return [];
+  const trials = await deps.trials(words, MAX_LINKS.trials);
+  return trials.map((t) => ({
+    title: t.title, url: t.url, source: "ClinicalTrials.gov" as const,
+    detail: ["Registered trial", t.status, t.hasResults ? "results posted" : null].filter(Boolean).join(", "),
+  }));
 }
 
 async function medlineLinks(words: string[], deps: QuickDeps): Promise<QuickLink[]> {
@@ -67,13 +126,129 @@ async function medlineLinks(words: string[], deps: QuickDeps): Promise<QuickLink
     .map((t) => ({ title: t.title, url: t.url, source: "MedlinePlus" as const }));
 }
 
-/** Up to 2 MedlinePlus pages and 3 PubMed studies about the claim, in a few seconds. Never throws. */
+const pmidOf = (url: string) => url.match(/(?:pubmed\.ncbi\.nlm\.nih\.gov|europepmc\.org\/article\/MED)\/(\d+)/)?.[1] ?? null;
+
+/** Real articles on the claim from MedlinePlus, PubMed, Europe PMC and ClinicalTrials.gov, in a few
+ *  seconds. A study found by both PubMed and Europe PMC is listed once. Never throws. */
 export async function findQuickLinks(claim: string, deps: QuickDeps = realDeps, ms = QUICK_TIME_LIMIT_MS): Promise<QuickLink[]> {
   const words = quickWords(claim);
   if (words.length < 2) return [];
-  const [m, p] = await Promise.all([
+  const [m, p, e, t] = await Promise.all([
     withTimeout(medlineLinks(words, deps), ms, [] as QuickLink[]),
     withTimeout(pubmedLinks(words, deps), ms, [] as QuickLink[]),
+    withTimeout(europePmcLinks(words, deps), ms, [] as QuickLink[]),
+    withTimeout(trialLinks(words, deps), ms, [] as QuickLink[]),
   ]);
-  return [...m, ...p];
+  const seen = new Set(p.map((l) => pmidOf(l.url)).filter(Boolean));
+  const extra = e.filter((l) => { const id = pmidOf(l.url); if (!id || seen.has(id)) return false; seen.add(id); return true; })
+    .slice(0, MAX_LINKS.europepmc);
+  return [...m, ...p, ...extra, ...t];
+}
+
+/** Most studies the direct search adds to what the AI reads. Keeps the AI's reading (and cost) small. */
+export const MAX_DIRECT_STUDIES = 10;
+
+/**
+ * The studies the direct search finds (PubMed, plus Europe PMC's PubMed-indexed finds), as full
+ * PubMed records with abstracts, for the drafter. Code picks the search words from the claim itself,
+ * so this doesn't depend on the AI choosing good search words. Never throws: [] if both fail.
+ */
+export async function findDirectEvidence(claim: string, deps: QuickDeps = realDeps, ms = 15_000): Promise<PubMedRecord[]> {
+  const words = quickWords(claim);
+  if (words.length < 2) return [];
+  const [pm, ep] = await Promise.all([
+    withTimeout(directPubMedIds(words, deps), ms, [] as string[]),
+    deps.europepmc ? withTimeout(deps.europepmc(words, 8), ms, [] as EuropePmcHit[]) : Promise.resolve([] as EuropePmcHit[]),
+  ]);
+  const cochrane = ep.filter((h) => h.cochrane).map((h) => h.pmid);
+  const ids = [...new Set([...cochrane, ...pm, ...ep.map((h) => h.pmid)])].slice(0, MAX_DIRECT_STUDIES);
+  if (!ids.length) return [];
+  return withTimeout(deps.efetch(ids), ms, [] as PubMedRecord[]);
+}
+
+/** A source for the AI to read and summarize: its link, plus the text the AI may use (an abstract,
+ *  a MedlinePlus summary or a trial's own description). The text is never shown to the public. */
+export type SourceItem = QuickLink & { id: string; text: string };
+
+/** Most sources of each kind the AI reads for the per-source summaries. */
+export const MAX_READ = { medlineplus: 3, pubmed: 10, wider: 10, europepmc: 6, trials: 3 } as const;
+const MAX_TEXT = 1200;
+
+/** Search phrases for a wider search: the claim's main topic and its outcome, each with other names
+ *  for the same thing (for "green tea bags" and "dark circles": caffeine, catechins, periorbital
+ *  hyperpigmentation). Code still writes the search itself from these phrases. */
+export type Expanded = { topic: string[]; outcome: string[] };
+
+/** PubMed ids for the wider search: any topic phrase AND any outcome phrase, reviews first. */
+async function widerPubMedIds(x: Expanded, deps: Pick<QuickDeps, "esearch">, max: number): Promise<string[]> {
+  const ids: string[] = [];
+  for (const filter of [FILTERS.reviews, FILTERS.any]) {
+    if (ids.length >= max) break;
+    let term: string;
+    try { term = buildTerm(x.topic, x.outcome, filter, "tw"); } catch { return ids; }
+    const { pmids } = await deps.esearch(term, max);
+    for (const p of pmids) if (!ids.includes(p) && ids.length < max) ids.push(p);
+  }
+  return ids;
+}
+
+/** How many of the claim's words a title names. Used to put the closest matches first. */
+const titleHits = (title: string, words: string[]) => {
+  const t = ` ${title.toLowerCase().replace(/[^a-z0-9]+/g, " ")} `;
+  return words.filter((w) => t.includes(` ${w}`)).length;
+};
+
+/**
+ * Every source the search can find that might be about the claim, with its text, for the AI to read
+ * one by one (digest.ts). Wider than the instant list: the AI, not a word match, then decides which
+ * ones are really about the claim. Code still does all the searching. Never throws.
+ */
+export async function collectSources(claim: string, deps: QuickDeps = realDeps, ms = 12_000, wider?: Expanded): Promise<SourceItem[]> {
+  const words = quickWords(claim);
+  if (words.length < 2 && !wider) return [];
+  const none = <T,>() => Promise.resolve([] as T[]);
+  const wide = wider && wider.topic.length && wider.outcome.length ? wider : null;
+  // The literal search needs every word of the claim, so a claim with an unusual word ("tea bags")
+  // can find nothing. The wider search uses other names for the same things, so related research
+  // (caffeine eye creams, cold compresses) is found too. The AI then sorts direct from related.
+  const plainTerm = wide ? [...wide.outcome.slice(0, 2), ...wide.topic.slice(0, 2)].join(" OR ") : words.join(" ");
+  const [topics, pm, ep, trials, widePm, wideEp] = await Promise.all([
+    withTimeout(deps.medlineplus(words.length >= 2 ? words.join(" ") : plainTerm, 5), ms, [] as Topic[]),
+    words.length >= 2 ? withTimeout(directPubMedIds(words, deps, MAX_READ.pubmed), ms, [] as string[]) : none<string>(),
+    deps.europepmc && words.length >= 2 ? withTimeout(deps.europepmc(words, 10), ms, [] as EuropePmcHit[]) : none<EuropePmcHit>(),
+    deps.trials ? withTimeout(deps.trials(words.length >= 2 ? words : [plainTerm], MAX_READ.trials), ms, [] as Trial[]) : none<Trial>(),
+    wide ? withTimeout(widerPubMedIds(wide, deps, MAX_READ.wider), ms, [] as string[]) : none<string>(),
+    wide && deps.europepmcGroups ? withTimeout(deps.europepmcGroups(wide.topic, wide.outcome, 8), ms, [] as EuropePmcHit[]) : none<EuropePmcHit>(),
+  ]);
+  const moreTopics = wide && topics.length === 0
+    ? await withTimeout(deps.medlineplus(plainTerm, 5), ms, [] as Topic[]) : [];
+  topics.push(...moreTopics);
+  const pmAll = [...new Set([...pm, ...widePm])];
+  const allEp = [...ep, ...wideEp.filter((h) => !ep.some((x) => x.pmid === h.pmid))];
+  const extra = [...allEp.filter((h) => h.cochrane), ...allEp.filter((h) => !h.cochrane)]
+    .filter((h) => !pmAll.includes(h.pmid)).slice(0, MAX_READ.europepmc);
+  const ids = [...pmAll, ...extra.map((h) => h.pmid)];
+  const recs = ids.length ? await withTimeout(deps.efetch(ids), ms, [] as PubMedRecord[]) : [];
+  const byId = new Map(recs.map((r) => [r.pmid, r]));
+  const out: Omit<SourceItem, "id">[] = [];
+  for (const t of topics.slice(0, MAX_READ.medlineplus)) {
+    out.push({ title: t.title, url: t.url, source: "MedlinePlus", detail: "Health topic page", text: t.summary.join(" ").slice(0, MAX_TEXT) });
+  }
+  const studies = pmAll.map((id) => byId.get(id)).filter((r): r is PubMedRecord => Boolean(r?.title && r.abstract));
+  // Closest title matches first, keeping PubMed's own order (reviews first) among equals.
+  studies.sort((a, b) => titleHits(b.title, words) - titleHits(a.title, words));
+  for (const r of studies) out.push({ ...studyLink(r), text: r.abstract.slice(0, MAX_TEXT) });
+  for (const h of extra) {
+    const r = byId.get(h.pmid);
+    if (!r?.abstract) continue;
+    out.push({ title: h.title, url: h.url, source: "Europe PMC", detail: [epmcType(h), h.journal, h.year].filter(Boolean).join(", "), text: r.abstract.slice(0, MAX_TEXT) });
+  }
+  for (const t of trials) {
+    out.push({
+      title: t.title, url: t.url, source: "ClinicalTrials.gov",
+      detail: ["Registered trial", t.status, t.hasResults ? "results posted" : null].filter(Boolean).join(", "),
+      text: (t.summary ?? t.title).slice(0, MAX_TEXT),
+    });
+  }
+  return out.map((x, i) => ({ ...x, id: `R${i + 1}` }));
 }

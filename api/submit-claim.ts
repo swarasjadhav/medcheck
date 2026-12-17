@@ -4,6 +4,7 @@
 // What the person sent is kept only as a draft or a request for the team, never published as written.
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { draftClaim, readers } from "./_lib/agent.js";
+import { findDirectEvidence } from "./_lib/quicklinks.js";
 import { CONSENT_VERSION } from "./_lib/answer.js";
 import { saveAgentDraft } from "./_lib/drafts.js";
 import { isKnown, knownClaims } from "./_lib/dedupe.js";
@@ -51,7 +52,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       gen,
       readPage: (url) => readPage(url),
       draft: (claim, extra) => draftClaim(claim, {
-        ...readers(gen),
+        ...readers(gen), findDirect: (c) => findDirectEvidence(c),
         findSites: async (c, topic) => {
           const found = await findSites(c, topic);
           const pages = [extra, ...found.pages.filter((p) => p.url !== extra.url)].slice(0, MAX_SITE_PAGES).map((p, i) => ({ ...p, id: `S${i + 1}` }));

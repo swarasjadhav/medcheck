@@ -84,14 +84,14 @@ direct search; a practice retest with a fixed list of studies doesn't.
 
 ### Source summaries for every search
 
-For a signed-in person who agreed to the AI, every search that matches no reviewed claim gets
+For a signed-in person who agreed to the AI, a search that matches no reviewed claim gets
 "What the research says": code collects up to about 20 sources (PubMed, Europe PMC, MedlinePlus,
 ClinicalTrials.gov) with their abstracts or page text, and one AI call (`api/_lib/digest.ts`) reads
 each one, drops the ones that aren't really about the claim, writes one or two sentences on what each
 remaining source found, and writes a short overall summary that cites them by number. Code drops any
 line that cites a source the search didn't find, or reads as a dose or advice. It counts toward
 `AI_DAILY_BUDGET_USD` but not the person's `AI_DAILY_LIMIT_PER_USER`, and the same words reuse one
-answer for 12 hours. The checked rating is still the slower drafter: the person taps "Rate this claim".
+answer for 12 hours. It starts when the person taps the big "Summarize these sources with AI and rate the claim" button at the top of the results, which then also starts the slower checked rating.
 
 ### Getting the Gemini key
 

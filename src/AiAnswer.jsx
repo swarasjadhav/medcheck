@@ -60,13 +60,13 @@ export function ConsentBox({ onAgree, onCancel }) {
 
 export const agreeToAi = () => callApi("ai-consent", { agree: true });
 
-export default function AiAnswer({ query, user, onGoToAccount, topics = [], onOpenTopic }) {
+export default function AiAnswer({ query, user, onGoToAccount, topics = [], onOpenTopic, autoStart = false }) {
   const [state, setState] = useState({ step: "idle" });
   const claim = query.trim();
   useEffect(() => setState({ step: "idle" }), [claim]);
-  if (claim.length < 5) return null;
-
-  const ask = async () => {
+  // Started for the person when they already asked (the big button above the sources).
+  useEffect(() => { if (autoStart && user && claim.length >= 5) ask(); }, [autoStart, claim]); // eslint-disable-line react-hooks/exhaustive-deps
+  async function ask() {
     setState({ step: "asking" });
     try {
       const out = await callApi("ai-answer", { claim });
@@ -75,7 +75,8 @@ export default function AiAnswer({ query, user, onGoToAccount, topics = [], onOp
       if (e.message === "consent_needed") setState({ step: "consent" });
       else setState({ step: "error", error: e.message });
     }
-  };
+  }
+  if (claim.length < 5) return null;
   const agree = async () => {
     setState({ step: "asking" });
     try {
@@ -102,7 +103,7 @@ export default function AiAnswer({ query, user, onGoToAccount, topics = [], onOp
     <div style={box}>
       <button style={primaryButton} onClick={ask} disabled={state.step === "asking"}>
         <Bot size={15} aria-hidden="true" style={{ marginRight: 6, verticalAlign: "-2px" }} />
-        {state.step === "asking" ? "The AI is reading the studies… this can take a few minutes" : "Rate this claim (a checked rating takes a few minutes)"}
+        {state.step === "asking" ? "Working out a checked rating… this can take a few minutes" : "Get a checked rating for this claim"}
       </button>
       {state.step === "error" && <p role="alert" style={{ color: COLORS.rust, margin: "6px 0 0" }}>{state.error}</p>}
     </div>

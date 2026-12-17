@@ -3,11 +3,11 @@
 // that cites them by number (api/_lib/digest.ts). Off-topic results are left out by the AI and the
 // list says how many. Without AI (switched off, or not signed in) it shows the plain source list.
 import React, { useEffect, useState } from "react";
-import { Bot } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { callApi } from "./lib/api.js";
-import { ConsentBox, agreeToAi } from "./AiAnswer.jsx";
+import AiAnswer, { ConsentBox, agreeToAi } from "./AiAnswer.jsx";
 import SourceResults, { SAFE_SOURCE_LINK } from "./SourceResults.jsx";
-import { COLORS, SANS, SectionLabel, secondaryButton } from "./ui.jsx";
+import { COLORS, SANS, SectionLabel, bigActionButton } from "./ui.jsx";
 
 export const FINDING_LABELS = {
   supports: { text: "Supports the claim", color: "#256B5E" },
@@ -58,65 +58,83 @@ export function DigestView({ out }) {
   );
 }
 
-export default function ResearchSummary({ query, user, aiOn, onGoToAccount, delayMs = 1500 }) {
+/** The main action, at the top of the results: big and bold, so it's the first thing people see. */
+function BigButton({ onClick, children, busy = false }) {
+  return (
+    <button style={{ ...bigActionButton, opacity: busy ? 0.75 : 1 }} onClick={onClick} disabled={busy}>
+      <Sparkles size={20} aria-hidden="true" /> {children}
+    </button>
+  );
+}
+
+export default function ResearchSummary({ query, user, aiOn, onGoToAccount, topics = [], onOpenTopic }) {
   const claim = query.trim();
   const [state, setState] = useState({ step: "idle" });
-  const [tries, setTries] = useState(0);
-  const useAi = aiOn && Boolean(user);
+  useEffect(() => setState({ step: "idle" }), [claim]);
+  const long = claim.split(/\s+/).length >= 2 && claim.length >= 5;
 
-  useEffect(() => {
-    if (!useAi || claim.split(/\s+/).length < 2 || claim.length < 5) { setState({ step: "idle" }); return; }
-    let live = true;
-    setState({ step: "waiting" });
-    const t = setTimeout(() => {
-      setState({ step: "loading" });
-      callApi("ai-answer", { claim: claim.slice(0, 200), digest: true }).then(
-        (out) => live && setState({ step: "done", out }),
-        (e) => live && setState(e.message === "consent_needed" ? { step: "consent" } : { step: "error", error: e.message }),
-      );
-    }, delayMs);
-    return () => { live = false; clearTimeout(t); };
-  }, [claim, useAi, tries, delayMs]);
+  const summarize = async () => {
+    setState({ step: "loading" });
+    try {
+      const out = await callApi("ai-answer", { claim: claim.slice(0, 200), digest: true });
+      setState({ step: "done", out });
+    } catch (e) {
+      setState(e.message === "consent_needed" ? { step: "consent" } : { step: "error", error: e.message });
+    }
+  };
+  const top = { margin: "0 0 16px" };
 
-  if (!useAi || state.step === "error") {
-    return (
-      <>
-        {state.step === "error" && <p role="alert" style={{ color: COLORS.rust, margin: "0 0 8px" }}>{state.error} Here are the sources without summaries.</p>}
-        <SourceResults query={query} />
-        {aiOn && !user && (
-          <div style={{ margin: "0 0 14px" }}>
-            <p style={{ margin: "0 0 8px" }}>Sign in and the AI will read each of these sources, summarize what it found, and rate the claim.</p>
-            <button style={secondaryButton} onClick={onGoToAccount}>Sign in</button>
-          </div>
-        )}
-      </>
+  let action = null;
+  if (aiOn && long && !user) {
+    action = (
+      <div style={top}>
+        <BigButton onClick={onGoToAccount}>Sign in to get the AI summary and rating</BigButton>
+        <p style={{ margin: "6px 0 0", fontSize: 13, color: COLORS.muted }}>The AI reads every source below, explains what each one found, and rates the claim.</p>
+      </div>
     );
-  }
-  if (state.step === "consent") {
-    return (
-      <div style={{ marginBottom: 14 }}>
+  } else if (aiOn && long && (state.step === "idle" || state.step === "error")) {
+    action = (
+      <div style={top}>
+        <BigButton onClick={summarize}>Summarize these sources with AI and rate the claim</BigButton>
+        <p style={{ margin: "6px 0 0", fontSize: 13, color: COLORS.muted }}>The AI reads every source below, explains what each one found, and leaves out the ones that aren't about this claim.</p>
+        {state.step === "error" && <p role="alert" style={{ color: COLORS.rust, margin: "6px 0 0" }}>{state.error}</p>}
+      </div>
+    );
+  } else if (state.step === "loading") {
+    action = <div style={top}><BigButton busy>Reading every source… about 20 seconds</BigButton></div>;
+  } else if (state.step === "consent") {
+    action = (
+      <div style={top}>
         <ConsentBox
-          onAgree={async () => { try { await agreeToAi(); setTries((n) => n + 1); } catch (e) { setState({ step: "error", error: e.message }); } }}
-          onCancel={() => setState({ step: "error", error: "No problem." })}
+          onAgree={async () => { try { await agreeToAi(); await summarize(); } catch (e) { setState({ step: "error", error: e.message }); } }}
+          onCancel={() => setState({ step: "idle" })}
         />
       </div>
     );
   }
+
   if (state.step === "done") {
     const out = state.out;
+    const summarized = out.status === "digest" || out.status === "not_enough";
     return (
       <div style={{ marginBottom: 14, fontFamily: SANS }}>
+        {/* The checked rating starts at once: the person already asked for it with the big button. */}
+        {summarized && (
+          <div style={{ marginBottom: 14 }}>
+            <AiAnswer query={query} user={user} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} autoStart />
+          </div>
+        )}
         {out.status === "digest" && <DigestView out={out} />}
         {out.status !== "digest" && out.message && <p role="status" style={{ margin: "0 0 8px" }}>{out.message}</p>}
         {out.status === "advice" && <p role="status" style={{ margin: 0 }}>This sounds like a question about your own health, so we don't search for it. Please ask a doctor or pharmacist.</p>}
-        {out.status === "links" && <SourceResults query={query} />}
+        {(out.status === "links" || out.status === "not_enough") && <SourceResults query={query} />}
       </div>
     );
   }
-  if (state.step === "idle") return null;
   return (
-    <p role="status" style={{ display: "flex", alignItems: "center", gap: 8, margin: "0 0 14px", color: COLORS.muted }}>
-      <Bot size={16} aria-hidden="true" /> Searching PubMed, Europe PMC, MedlinePlus and ClinicalTrials.gov, then reading every source we find…
-    </p>
+    <>
+      {action}
+      <SourceResults query={query} />
+    </>
   );
 }

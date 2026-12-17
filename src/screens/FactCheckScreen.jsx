@@ -5,7 +5,7 @@ import { Search, ExternalLink, Lightbulb } from "lucide-react";
 import { sameClaims, searchTopics } from "../lib/search.js";
 import { COLORS, SANS, SERIF, ClaimRow, ScreenTitle, SectionLabel, secondaryButton } from "../ui.jsx";
 import { requestClaim } from "../lib/reports.js";
-import AiAnswer, { useAiAnswersOn } from "../AiAnswer.jsx";
+import { useAiAnswersOn } from "../AiAnswer.jsx";
 import ScreenshotCheck from "../ScreenshotCheck.jsx";
 import ResearchSummary from "../ResearchSummary.jsx";
 
@@ -59,12 +59,8 @@ function NotReviewedCard({ query, closeOnly, aiOn, user, onGoToAccount, topics, 
         What the research says
       </h2>
       <p style={{ margin: "0 0 10px", fontSize: 13 }}>The MedCheck team hasn't reviewed this claim yet, so here's what we found in trusted health sources.</p>
-      <ResearchSummary query={query} user={user} aiOn={aiOn} onGoToAccount={onGoToAccount} />
-      {aiOn && user ? (
-        <div style={{ marginBottom: 14 }}>
-          <AiAnswer query={query} user={user} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} onClaimsAdded={onClaimsAdded} />
-        </div>
-      ) : !aiOn ? (
+      <ResearchSummary query={query} user={user} aiOn={aiOn} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} />
+      {!aiOn ? (
         <p style={{ margin: "0 0 12px" }}>
           A summary and rating by AI isn't turned on in this version of the app yet.
         </p>

@@ -40,7 +40,7 @@ test("week chart and grid line up with today", () => {
 
 test("stored on the device, and bad data starts fresh", () => {
   const store = new Map<string, string>();
-  const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
+  const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) } as unknown as Storage;
   recordActivity("read", { claimId: "a" }, storage);
   assert.equal(readActivity(storage).claims[0], "a");
   store.set("medcheck.activity.v1", "{oops");

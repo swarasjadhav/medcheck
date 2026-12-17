@@ -31,13 +31,13 @@ function FeedCard({ topic, onOpen, saved, onToggleSave, index, total }) {
           fontSize: 12,
           fontWeight: 700,
           letterSpacing: 0.3,
-          color: "#8FC9BC",
+          color: "#E9C46A",
           marginBottom: 14,
         }}
       >
         HEALTH CLAIM
       </div>
-      <h2 style={{ fontFamily: SERIF, fontSize: 24, lineHeight: 1.3, fontWeight: 600, margin: "0 0 18px" }}>
+      <h2 style={{ fontFamily: SERIF, fontSize: 28, lineHeight: 1.18, fontWeight: 500, letterSpacing: -0.3, margin: "0 0 18px" }}>
         "{topic.claim}"
       </h2>
       <p style={{ fontFamily: SANS, fontSize: 15, lineHeight: 1.6, color: "#D8D2C6", margin: "0 0 16px" }}>
@@ -67,14 +67,15 @@ function FeedCard({ topic, onOpen, saved, onToggleSave, index, total }) {
         <button
           onClick={() => onOpen(topic)}
           style={{
-            background: "none",
-            border: "1.5px solid rgba(250,248,244,0.5)",
-            color: "#FAF8F4",
+            background: "#FAF8F4",
+            border: "none",
+            color: "#111618",
             borderRadius: 999,
-            padding: "9px 18px",
+            padding: "11px 20px",
             fontFamily: SANS,
-            fontSize: 13,
-            fontWeight: 600,
+            fontSize: 14,
+            fontWeight: 700,
+            boxShadow: "0 6px 18px rgba(0,0,0,0.25)",
             cursor: "pointer",
           }}
           aria-label={`See the evidence: ${topic.claim} (${info.label})`}

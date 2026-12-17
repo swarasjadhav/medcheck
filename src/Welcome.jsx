@@ -1,8 +1,10 @@
-// The welcome screen: shown the first time MedCheck opens on a device (web and phone apps),
-// and never again after "Get started". It doesn't block links people share to a claim.
-import React, { useEffect, useRef } from "react";
-import { BadgeCheck, MessageCircle, ImageUp, Sparkles } from "lucide-react";
-import { COLORS, SANS, SERIF, Logo } from "./ui.jsx";
+// The welcome tour: shown the first time MedCheck opens on a device (web and phone apps),
+// and never again after it's finished or skipped. It doesn't block links people share to a claim.
+// Five short steps, each with an animated illustration (drawn in code, see .wt-* in index.css).
+import React, { useEffect, useRef, useState } from "react";
+import { ChevronLeft, Apple, Pill, Moon, Dumbbell, Search, Smartphone, BadgeCheck, ImageUp, Flame, Sparkles } from "lucide-react";
+import { EVIDENCE_LEVELS, LEVEL_THEMES } from "./evidence-levels.js";
+import { SANS, SERIF } from "./ui.jsx";
 
 const KEY = "medcheck.welcomed.v1";
 
@@ -15,22 +17,185 @@ export function shouldShowWelcome(screen, storage = globalThis.localStorage) {
   }
 }
 
-const POINTS = [
-  { Icon: BadgeCheck, title: "Real evidence, rated", text: "Every claim gets a rating from Strong evidence to Contradicts claim, with the studies linked." },
-  { Icon: MessageCircle, title: "Ask about any claim", text: "Answers come only from PubMed and trusted health sites like the CDC, NHS and Mayo Clinic." },
-  { Icon: ImageUp, title: "Check a screenshot", text: "Saw a health tip on TikTok or Instagram? Upload the post and check what it claims." },
-  { Icon: Sparkles, title: "Easy to read", text: "Simpler words, other languages and read aloud. AI help is always labeled." },
+const GOLD = "#E9C46A";
+
+/* ---------- Illustrations ---------- */
+
+// Four bars rising to their evidence strength, each topped with a health icon.
+function RisingBars() {
+  const bars = [
+    { Icon: Apple, level: "strong", h: 150 },
+    { Icon: Moon, level: "limited", h: 118 },
+    { Icon: Pill, level: "unclear", h: 84 },
+    { Icon: Dumbbell, level: "contradicts", h: 52 },
+  ];
+  return (
+    <div className="wt-bars" aria-hidden="true">
+      {bars.map(({ Icon, level, h }, i) => (
+        <div key={level} className="wt-bar-col" style={{ animationDelay: `${0.15 + i * 0.12}s` }}>
+          <span className="wt-bar-icon" style={{ background: LEVEL_THEMES[level].barOnDark, animationDelay: `${0.5 + i * 0.12}s` }}>
+            <Icon size={15} color="#142228" strokeWidth={2.4} />
+          </span>
+          <span
+            className="wt-bar"
+            style={{
+              height: h,
+              background: `linear-gradient(180deg, ${LEVEL_THEMES[level].barOnDark} 0%, ${LEVEL_THEMES[level].dark[1]} 100%)`,
+              animationDelay: `${0.15 + i * 0.12}s`,
+            }}
+          />
+          <span className="wt-bar-label">{EVIDENCE_LEVELS[level].label.split(" ")[0]}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// See a claim → check it → know how strong the evidence is, drawn as a loop.
+function Loop() {
+  const node = (Icon, label, cls) => (
+    <div className={`wt-node ${cls}`}>
+      <span className="wt-node-tile">
+        <Icon size={22} />
+      </span>
+      <span className="wt-node-label">{label}</span>
+    </div>
+  );
+  return (
+    <div className="wt-loop" aria-hidden="true">
+      <svg viewBox="0 0 300 230" className="wt-loop-lines">
+        <path d="M118 52 C 50 70, 40 130, 62 160" />
+        <path d="M182 52 C 250 70, 260 130, 238 160" />
+        <path d="M95 200 C 130 222, 170 222, 205 200" />
+      </svg>
+      {node(Smartphone, "See a claim", "wt-n1")}
+      {node(Search, "Check it", "wt-n2")}
+      {node(BadgeCheck, "Know the evidence", "wt-n3")}
+    </div>
+  );
+}
+
+// The same posts before and after MedCheck.
+function BeforeAfter() {
+  const posts = [
+    { text: "Cold showers boost immunity", level: "limited" },
+    { text: "Wet hair gives you a cold", level: "contradicts" },
+    { text: "Exercise lifts your mood", level: "strong" },
+  ];
+  const phone = (after) => (
+    <div className={`wt-phone ${after ? "wt-after" : "wt-before"}`}>
+      {posts.map((p, i) => (
+        <div key={p.text} className="wt-post" style={{ animationDelay: `${0.2 + i * 0.12 + (after ? 0.5 : 0)}s` }}>
+          <span className="wt-post-text">{p.text}</span>
+          {after ? (
+            <span className="wt-chip" style={{ background: LEVEL_THEMES[p.level].barOnDark }}>
+              {EVIDENCE_LEVELS[p.level].verdict}
+            </span>
+          ) : (
+            <span className="wt-chip wt-chip-q">???</span>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+  return (
+    <div className="wt-ba" aria-hidden="true">
+      <div>
+        {phone(false)}
+        <div className="wt-ba-label">before</div>
+      </div>
+      <span className="wt-ba-arrow">→</span>
+      <div>
+        {phone(true)}
+        <div className="wt-ba-label" style={{ color: GOLD }}>with MedCheck</div>
+      </div>
+    </div>
+  );
+}
+
+// A question, then an answer that types itself in, plus a screenshot chip.
+function AskDemo() {
+  return (
+    <div className="wt-ask" aria-hidden="true">
+      <div className="wt-bubble wt-q">Does coffee stunt your growth?</div>
+      <div className="wt-bubble wt-a">
+        <span className="wt-a-chip" style={{ background: LEVEL_THEMES.contradicts.barOnDark }}>False</span>
+        <span className="wt-typing">No good study shows it. 3 sources from PubMed and the NIH.</span>
+      </div>
+      <div className="wt-bubble wt-shot">
+        <ImageUp size={16} /> Checking a screenshot…
+        <span className="wt-scan" />
+      </div>
+    </div>
+  );
+}
+
+// A small progress card with a streak and a grid that fills in.
+function StreakDemo() {
+  const cells = Array.from({ length: 70 }, (_, i) => {
+    const r = Math.sin(i * 12.9898) * 43758.5453;
+    const v = r - Math.floor(r);
+    return i > 52 ? 0.9 : v > 0.55 ? v : 0;
+  });
+  return (
+    <div className="wt-streak" aria-hidden="true">
+      <div className="wt-streak-top">
+        <span style={{ fontFamily: SERIF, fontSize: 17 }}>Your progress</span>
+        <span className="wt-flame"><Flame size={13} /> 7 days</span>
+      </div>
+      <div className="wt-streak-stats">
+        <div><small>CLAIMS READ</small><b>24</b></div>
+        <div><small>QUIZ SCORE</small><b>83%</b></div>
+      </div>
+      <div className="wt-grid">
+        {cells.map((v, i) => (
+          <span key={i} style={{ background: v ? `rgba(233,196,106,${0.25 + v * 0.75})` : "rgba(244,239,230,0.07)", animationDelay: `${(i % 10) * 0.05 + Math.floor(i / 10) * 0.03}s` }} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Steps ---------- */
+
+const STEPS = [
+  {
+    title: <>What if you <em>knew</em> which health tips were real?</>,
+    sub: "Imagine scrolling past a claim and seeing how strong the evidence is, right away.",
+    art: RisingBars,
+    next: "How does it work?",
+  },
+  {
+    title: <>By checking the <em>evidence</em>.</>,
+    sub: "Every rating links to the real studies behind it, from Strong evidence to Contradicts claim.",
+    art: Loop,
+    next: "Show me",
+  },
+  {
+    title: <>MedCheck turns <em>noise</em> into answers.</>,
+    sub: "The same posts you already see, now with a clear verdict.",
+    art: BeforeAfter,
+    next: "Next",
+  },
+  {
+    title: <>Ask <em>anything</em>. Upload a screenshot.</>,
+    sub: "Answers come only from PubMed and trusted health sites like the CDC, NHS and Mayo Clinic. AI help is always labeled.",
+    art: AskDemo,
+    next: "Next",
+  },
+  {
+    title: <>Learn it, and <em>keep</em> it.</>,
+    sub: "Build a streak with the daily quiz and watch your progress add up on the Saved tab.",
+    art: StreakDemo,
+    next: "Let's start",
+  },
 ];
 
 export default function Welcome({ onDone, onAsk }) {
+  const [step, setStep] = useState(0);
   const heading = useRef(null);
-  useEffect(() => {
-    heading.current?.focus();
-    const onKey = (e) => e.key === "Escape" && finish(onDone);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const last = step === STEPS.length - 1;
+
   const finish = (next) => {
     try {
       localStorage.setItem(KEY, new Date().toISOString());
@@ -39,36 +204,60 @@ export default function Welcome({ onDone, onAsk }) {
     }
     next();
   };
+
+  useEffect(() => {
+    const onKey = (e) => e.key === "Escape" && finish(onDone);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    heading.current?.focus();
+  }, [step]);
+
+  const { title, sub, art: Art, next } = STEPS[step];
+
   return (
     <div role="dialog" aria-modal="true" aria-labelledby="welcome-title" className="welcome">
       <div className="welcome-card">
-        <div style={{ display: "flex", justifyContent: "center", marginBottom: 14 }}>
-          <Logo size={64} />
+        <div className="wt-top">
+          <button className="wt-icon-btn" onClick={() => setStep((s) => Math.max(0, s - 1))} aria-label="Back" style={{ visibility: step ? "visible" : "hidden" }}>
+            <ChevronLeft size={22} />
+          </button>
+          <div className="wt-progress" role="progressbar" aria-label="Welcome tour" aria-valuemin={1} aria-valuemax={STEPS.length} aria-valuenow={step + 1}>
+            {STEPS.map((_, i) => (
+              <span key={i} className={i <= step ? "on" : ""} />
+            ))}
+          </div>
+          <button className="wt-skip" onClick={() => finish(onDone)} style={{ visibility: last ? "hidden" : "visible" }}>
+            Skip
+          </button>
         </div>
-        <h1 id="welcome-title" ref={heading} tabIndex={-1} style={{ fontFamily: SERIF, fontSize: 28, fontWeight: 700, color: COLORS.bg, textAlign: "center", margin: "0 0 6px", outline: "none" }}>
-          Welcome to MedCheck
-        </h1>
-        <p style={{ fontFamily: SANS, fontSize: 15, color: "#D5E5E1", textAlign: "center", margin: "0 0 22px", lineHeight: 1.5 }}>
-          What the evidence actually says about the health claims you see every day.
-        </p>
-        <ul style={{ listStyle: "none", padding: 0, margin: "0 0 24px" }}>
-          {POINTS.map(({ Icon, title, text }) => (
-            <li key={title} style={{ display: "flex", gap: 12, alignItems: "flex-start", marginBottom: 14 }}>
-              <span aria-hidden="true" style={{ flexShrink: 0, width: 36, height: 36, borderRadius: 10, background: "rgba(143,201,188,0.18)", display: "flex", alignItems: "center", justifyContent: "center", color: "#8FC9BC" }}>
-                <Icon size={18} />
-              </span>
-              <span style={{ fontFamily: SANS, fontSize: 14, color: "#E9F1EF", lineHeight: 1.45 }}>
-                <strong style={{ display: "block", color: COLORS.bg, fontSize: 15 }}>{title}</strong>
-                {text}
-              </span>
-            </li>
-          ))}
-        </ul>
-        <button className="welcome-primary" onClick={() => finish(onDone)}>Get started</button>
-        <button className="welcome-secondary" onClick={() => finish(onAsk)}>Ask a question first</button>
-        <p style={{ fontFamily: SANS, fontSize: 12, color: "#B8CFCA", textAlign: "center", margin: "14px 0 0" }}>
-          MedCheck is for learning, not medical advice.
-        </p>
+
+        <div key={step} className="wt-step">
+          <h1 id="welcome-title" ref={heading} tabIndex={-1} className="wt-title">
+            {title}
+          </h1>
+          <p className="wt-sub">{sub}</p>
+          <div className="wt-art">
+            <Art />
+          </div>
+        </div>
+
+        <div className="wt-actions">
+          <button className="welcome-primary" onClick={() => (last ? finish(onDone) : setStep(step + 1))}>
+            {last && <Sparkles size={16} aria-hidden="true" style={{ marginRight: 6, verticalAlign: -2 }} />}
+            {next}
+          </button>
+          {last && (
+            <button className="welcome-secondary" onClick={() => finish(onAsk)}>
+              Ask a question first
+            </button>
+          )}
+          <p style={{ fontFamily: SANS, fontSize: 12, color: "rgba(244,239,230,0.55)", textAlign: "center", margin: "12px 0 0" }}>
+            MedCheck is for learning, not medical advice.
+          </p>
+        </div>
       </div>
     </div>
   );

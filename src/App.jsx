@@ -22,6 +22,7 @@ import HowWeRateScreen from "./screens/HowWeRateScreen.jsx";
 import ReviewScreen from "./screens/ReviewScreen.jsx";
 import ChatScreen from "./screens/ChatScreen.jsx";
 import Welcome, { shouldShowWelcome } from "./Welcome.jsx";
+import { recordActivity } from "./lib/activity.js";
 
 const TABS = [
   { id: "feed", label: "Feed", Icon: Home },
@@ -171,6 +172,11 @@ export default function App() {
     if (auth.recovering && screen !== "account") go("account");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auth.recovering]);
+
+  // Your progress (Saved screen): count each claim opened.
+  useEffect(() => {
+    if (activeTopic) recordActivity("read", { claimId: activeTopic.id });
+  }, [activeTopic?.id]);
 
   // Browser tab title.
   useEffect(() => {

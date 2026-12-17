@@ -18,13 +18,20 @@ export const AI_ANSWER_LABEL = "Summarized by AI";
 // 2: the AI also searches trusted health websites, so everyone is asked again.
 // 3: the AI is now Google's Gemini, and screenshots can be sent too, so everyone is asked again.
 // 4: a team member now reviews every AI draft before it's shown, so the consent text changed.
-export const CONSENT_VERSION = 4;
+// 5: articles are now found by code (PubMed, Europe PMC, ClinicalTrials.gov, MedlinePlus), and a
+//    checked AI summary can be shown right away, labeled as not yet reviewed, so everyone is asked again.
+export const CONSENT_VERSION = 5;
 // Never pay twice for the same question: a checked answer is reused for 180 days, and a question
 // the AI couldn't answer isn't retried for 30 days (the team has it on their list by then).
 export const CACHE_DAYS = 180;
 export const RETRY_FAILED_AFTER_DAYS = 30;
 export const TO_TEAM =
   "The AI couldn't give a checked answer for this one, so we've sent it to the MedCheck team to research.";
+export const NOT_ENOUGH_EVIDENCE =
+  "We didn't find enough studies on this exact claim to give a rating, so the AI didn't guess. The articles above are everything our search found. We've sent the claim to the MedCheck team to research.";
+/** Shown with an AI summary given before a team member has reviewed it. */
+export const UNREVIEWED_LABEL =
+  "AI summary of the articles above, not yet reviewed by the MedCheck team. The rating is worked out by code from the studies, and a second AI checked every sentence against them.";
 export const IN_REVIEW =
   "The AI found studies on this and drafted a rating. A MedCheck team member checks every AI draft before it's shown, so it will appear in the claims list once they approve it.";
 
@@ -45,6 +52,42 @@ export type AnswerDeps = {
    *  Returns the id the claim will have once a team member approves it. */
   saveDraft: (claim: string, d: Draft, check: CheckResult) => Promise<string | null | undefined>;
   sendToTeam: (claim: string) => Promise<void>;
+  /** Show a checked AI summary and rating to the person right away, labeled as not yet reviewed by
+   *  the team (Vercel setting AI_SHOW_ANSWERS_NOW, on unless set to "false"). Off: only the waiting
+   *  message is shown until a team member approves it, as before. */
+  showNow?: boolean;
+};
+
+/** What the person sees of a checked AI summary: the rating, the summary lines, and the sources each
+ *  line cites (by number into sources). Only retrieved sources can be listed: the drafter's code
+ *  checks refuse any line that cites something the search didn't find. */
+export type PublicAnswer = {
+  rating: string;
+  short: string;
+  sentences: { text: string; refs: number[] }[];
+  limitations: { text: string; refs: number[] }[];
+  sources: { title: string; url: string; journal: string; year: number | null; study_type: string | null }[];
+  label: string;
+};
+
+export function publicAnswer(d: StoredAnswer): PublicAnswer | null {
+  if (!isFinishedDraft(d) || !d.rating || !d.short || !d.sentences?.length) return null;
+  const sources = (d.sources ?? []).filter((s) => /^https:\/\//.test(s.url));
+  const keyOf = (s: (typeof sources)[number]) => s.pmid ?? s.site_id ?? "";
+  const refs = (l: { pmids: string[]; sites?: string[] }) => [...l.pmids, ...(l.sites ?? [])]
+    .map((id) => sources.findIndex((s) => keyOf(s) === id) + 1).filter((n) => n > 0);
+  const lines = (list: { text: string; pmids: string[]; sites?: string[] }[] = []) =>
+    list.map((l) => ({ text: l.text, refs: [...new Set(refs(l))] }));
+  return {
+    rating: d.rating, short: d.short, sentences: lines(d.sentences), limitations: lines(d.limitations),
+    sources: sources.map((s) => ({ title: s.title, url: s.url, journal: s.journal, year: s.year, study_type: s.study_type })),
+    label: UNREVIEWED_LABEL,
+  };
+}
+
+const answerOf = (show: boolean | undefined, d: StoredAnswer) => {
+  const a = show ? publicAnswer(d) : null;
+  return a ? { answer: a } : {};
 };
 
 export type StoredAnswer = Draft & { check: { pass: boolean; reasons: string[] }; team_claim_id?: string | null };
@@ -65,7 +108,7 @@ export async function runAnswer(rawClaim: unknown, deps: AnswerDeps): Promise<An
 
   const normalized = normalizeClaim(g.text);
   const hit = await deps.cached(normalized);
-  if (hit && isFinishedDraft(hit.result)) return { http: 200, body: { status: "in_review", message: IN_REVIEW, ...claimIdOf(hit.result.team_claim_id) } };
+  if (hit && isFinishedDraft(hit.result)) return { http: 200, body: { status: "in_review", message: IN_REVIEW, ...claimIdOf(hit.result.team_claim_id), ...answerOf(deps.showNow, hit.result) } };
   if (hit && Date.now() - Date.parse(hit.created_at) < RETRY_FAILED_AFTER_DAYS * 86_400_000) {
     return { http: 200, body: { status: "sent_to_team", message: TO_TEAM } };
   }
@@ -89,9 +132,11 @@ export async function runAnswer(rawClaim: unknown, deps: AnswerDeps): Promise<An
 
   if (!isFinishedDraft(stored)) {
     await deps.sendToTeam(g.text);
-    return { http: 200, body: { status: "sent_to_team", message: TO_TEAM, ...claimIdOf(teamClaimId) } };
+    // Too little evidence: say so plainly instead of guessing.
+    const thin = d.status === "no_evidence" && !d.pubmed_failed;
+    return { http: 200, body: { status: "sent_to_team", message: thin ? NOT_ENOUGH_EVIDENCE : TO_TEAM, ...(thin ? { reason: "not_enough_evidence" } : {}), ...claimIdOf(teamClaimId) } };
   }
-  return { http: 200, body: { status: "in_review", message: IN_REVIEW, id, ...claimIdOf(teamClaimId) } };
+  return { http: 200, body: { status: "in_review", message: IN_REVIEW, id, ...claimIdOf(teamClaimId), ...answerOf(deps.showNow, stored) } };
 }
 
 /** Only a plain claim id (letters, digits, hyphens) goes back to the app. */
@@ -123,4 +168,18 @@ export async function runQuick(rawClaim: unknown, deps: QuickDeps): Promise<Answ
   if (!g.ok) return { http: 200, body: { status: g.kind, message: g.message } };
   if (adviceKind(g.text)) return { http: 200, body: { status: "advice", links: [] } };
   return { http: 200, body: { status: "links", links: await deps.links(g.text).catch(() => []) } };
+}
+
+/**
+ * The direct search for everyone (api/search-sources.ts): real articles on the claim from
+ * MedlinePlus, PubMed, Europe PMC and ClinicalTrials.gov, found by code. No AI, no sign-in, no rating
+ * and no cost, so it works even when AI answers are off. The same safety gate as the AI answer:
+ * dose and emergency claims get the gate's message, and questions about a person's own health get
+ * no links (status "advice").
+ */
+export async function runSourceSearch(rawClaim: unknown, links: (claim: string) => Promise<QuickLink[]>): Promise<AnswerResult> {
+  const g = gate(rawClaim);
+  if (!g.ok) return { http: 200, body: { status: g.kind, message: g.message } };
+  if (adviceKind(g.text)) return { http: 200, body: { status: "advice", links: [] } };
+  return { http: 200, body: { status: "links", links: await links(g.text).catch(() => []) } };
 }

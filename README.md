@@ -20,6 +20,7 @@ We were inspired by how often we saw health claims online that sounded convincin
 
 - **Feed:** one claim at a time, with a short answer and an evidence meter.
 - **Evidence page:** a plain-language explanation, its limitations, what new evidence would change the conclusion, and the real sources (publisher, year, link).
+- **Real articles first:** for a claim MedCheck hasn't reviewed, the app searches PubMed, Europe PMC, MedlinePlus and ClinicalTrials.gov directly (no AI) and lists the articles with links. The AI can then summarize only those articles and give a rating, labeled as not yet reviewed by the team.
 - **Fact Check:** search all 20 reviewed topics, even when people word a claim differently ("does wet hair give you a cold?"). If a claim has not been reviewed, the app says so instead of guessing, shows the closest claims, gives four questions for checking it yourself, and links to a PubMed search.
 - **Quiz:** "How strong is the evidence?" for six random claims, one from each rating. After each answer, one tap opens the full evidence for that topic.
 - **Shareable links:** every claim has its own address (like `/claim/vitamin-c-colds`) and a Share button, and links show a preview in messages and social apps.
@@ -102,7 +103,7 @@ api/delete-account.js   Server function that deletes an account (needs the Supab
 api/_lib/               PubMed search, safety gate, rating rubric, AI drafter and AI checker
 api/ai-answer.ts        AI answer for a search with no reviewed claim (off unless switched on, see docs/ai-setup.md)
 api/ai-consent.ts       Records that someone agreed to send their search to the AI
-api/check-sources.ts    Volunteers and team: checks PubMed IDs and returns title, journal and year
+api/check-sources.ts    Everyone: direct article search for a claim (no AI). Volunteers and team: checks PubMed IDs
 api/team-draft.ts       Team only: draft and double-check a claim with AI
 api/team-search.ts      Team only: search PubMed
 api/cron-draft.ts       The nightly AI job that finds new health claims and drafts them for review (off unless switched on, see docs/ai-setup.md)

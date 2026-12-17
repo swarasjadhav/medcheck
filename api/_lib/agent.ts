@@ -248,6 +248,10 @@ export type AgentDeps = {
   findEvidence?: (topic: string[], outcome: string[], opts?: { subjectHeadings?: boolean }) => Promise<PubMedRecord[]>;
   /** The trusted-website search. Left out, the drafter uses PubMed only. */
   findSites?: SiteSearchFn;
+  /** The direct search (quicklinks.ts findDirectEvidence): studies code found from the claim's own
+   *  words in PubMed and Europe PMC, with no AI choosing the search words. They are added to what the
+   *  AI's own search found, so the AI reads every study the person was shown. Left out, it's skipped. */
+  findDirect?: (claim: string) => Promise<PubMedRecord[]>;
   /** A retest with a fixed list of studies: no second search with simpler words. */
   noExtraSearch?: boolean;
   /** Tests skip the real wait before a PubMed retry. */
@@ -286,15 +290,20 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
       pubmedError = e instanceof Error ? e.message : "PubMed search failed";
       return [] as PubMedRecord[];
     });
-    const [firstRecords, siteSearch] = await Promise.all([
+    const useDirect = deps.findDirect && !deps.noExtraSearch;
+    const [firstRecords, siteSearch, direct] = await Promise.all([
       searchPubMed(words.data.topic, words.data.outcome),
       deps.findSites ? deps.findSites(claim, words.data.topic).catch(() => ({ pages: [], cost_usd: 0 })) : Promise.resolve({ pages: [], cost_usd: 0 }),
+      useDirect ? deps.findDirect!(claim).catch(() => [] as PubMedRecord[]) : Promise.resolve([] as PubMedRecord[]),
     ]);
     extraUsd += siteSearch.cost_usd;
     const pages = siteSearch.pages.filter((p) => p.quotes.length > 0);
     // Exact phrases can miss: PubMed matches them word for word. With few results, try once more
     // with shorter, everyday search words before giving up.
-    let records = firstRecords;
+    // Studies the direct search found that the AI's search words missed are added, so nothing the
+    // person was shown is left out of what the AI reads.
+    const addDirect = (list: PubMedRecord[]) => [...list, ...direct.filter((r) => !list.some((x) => x.pmid === r.pmid))];
+    let records = addDirect(firstRecords);
     let triedSimpler = false;
     // One more PubMed search with shorter, everyday words. Returns only studies not found already.
     const searchSimpler = async (why: string, o?: { subjectHeadings?: boolean }): Promise<PubMedRecord[]> => {
@@ -312,7 +321,7 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
       // Simpler words wouldn't help here, and would only add more requests to a busy PubMed.
       await (deps.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms))))(5000);
       pubmedError = "";
-      records = await searchPubMed(words.data.topic, words.data.outcome);
+      records = addDirect(await searchPubMed(words.data.topic, words.data.outcome));
     } else if (records.length < 3 && !deps.noExtraSearch) {
       records = [...records, ...(await searchSimpler("found almost nothing"))];
     }

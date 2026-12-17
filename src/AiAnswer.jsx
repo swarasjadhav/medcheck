@@ -9,16 +9,17 @@ import { Bot } from "lucide-react";
 import { callApi, getApi } from "./lib/api.js";
 import { supabase } from "./lib/supabase.js";
 import { relatedClaims } from "./lib/related.js";
-import { COLORS, SERIF, ClaimRow, SectionLabel, primaryButton, secondaryButton } from "./ui.jsx";
+import { COLORS, SERIF, ClaimRow, EvidenceMeter, SectionLabel, Verdict, primaryButton, secondaryButton } from "./ui.jsx";
+import { EVIDENCE_LEVELS } from "./evidence-levels.js";
 import { NotifyButton } from "./WaitingClaims.jsx";
 
 export const CONSENT_TEXT =
   "To answer, MedCheck sends what you type, or a screenshot you choose, to Google's Gemini, an AI service. " +
   "It doesn't send your name or email, but a screenshot can show names or faces, so crop those out first. " +
-  "The AI looks for answers only in PubMed, the U.S. National Library of Medicine's database of studies, and " +
-  "trusted health websites such as MedlinePlus, the CDC, the NHS and Mayo Clinic. It only summarizes those " +
-  "sources, and a second AI checks every sentence against them. Then a person on the MedCheck team reviews it. " +
-  "If they approve it, your question (never your name) is added to MedCheck as a claim labeled \"Drafted with AI help, checked by the MedCheck team\". " +
+  "MedCheck's own code finds the articles in PubMed, Europe PMC and trusted health websites such as MedlinePlus; " +
+  "the AI only summarizes those articles, and a second AI checks every sentence against them. You may see the AI's " +
+  "summary and rating right away, labeled as not yet reviewed by the MedCheck team. A person on the team then reviews it, " +
+  "and if they approve it, your question (never your name) is added to MedCheck as a claim labeled \"Drafted with AI help, checked by the MedCheck team\". " +
   "Google may keep what is sent and, on its free service, use it to improve its products, so don't type or " +
   "share anything personal. AI can be wrong, so this isn't medical advice.";
 
@@ -88,7 +89,7 @@ export default function AiAnswer({ query, user, onGoToAccount, topics = [], onOp
   if (!user) {
     return (
       <div style={box}>
-        <p style={{ margin: "0 0 8px" }}>Sign in and the AI will search PubMed and trusted health sites for articles on this claim.</p>
+        <p style={{ margin: "0 0 8px" }}>Sign in and the AI will summarize these articles and rate the claim.</p>
         <button style={secondaryButton} onClick={onGoToAccount}>Sign in</button>
       </div>
     );
@@ -101,7 +102,7 @@ export default function AiAnswer({ query, user, onGoToAccount, topics = [], onOp
     <div style={box}>
       <button style={primaryButton} onClick={ask} disabled={state.step === "asking"}>
         <Bot size={15} aria-hidden="true" style={{ marginRight: 6, verticalAlign: "-2px" }} />
-        {state.step === "asking" ? "Searching PubMed and trusted health sites… this can take a few minutes" : "Search trusted health sites for this claim"}
+        {state.step === "asking" ? "The AI is reading the studies… this can take a few minutes" : "Have the AI summarize these articles and rate the claim"}
       </button>
       {state.step === "error" && <p role="alert" style={{ color: COLORS.rust, margin: "6px 0 0" }}>{state.error}</p>}
     </div>
@@ -112,11 +113,54 @@ export default function AiAnswer({ query, user, onGoToAccount, topics = [], onOp
  *  for a team member to approve it, and only then appears in the claims list. */
 export function AnswerBody({ out, query = "", topics = [], onOpenTopic }) {
   const related = onOpenTopic ? relatedClaims(topics, query, null, 3) : [];
+  if (out.answer && EVIDENCE_LEVELS[out.answer.rating]) {
+    return (
+      <div>
+        <AiSummary answer={out.answer} />
+        <NotifyButton claimId={out.claim_id} claim={query} />
+        <Related related={related} onOpenTopic={onOpenTopic} />
+      </div>
+    );
+  }
   return (
     <div>
       <p role="status" style={{ margin: 0 }}>{out.message}</p>
       <NotifyButton claimId={out.claim_id} claim={query} />
       <Related related={related} onOpenTopic={onOpenTopic} />
+    </div>
+  );
+}
+
+const SAFE_REF = /^https:\/\//;
+const refText = (refs) => (refs.length ? ` [${refs.join(", ")}]` : "");
+
+/** A checked AI summary, shown before the team reviews it. The rating comes from code, every line
+ *  names the numbered sources it came from, and the label says plainly that no person has checked it. */
+export function AiSummary({ answer }) {
+  const sources = (answer.sources || []).filter((s) => SAFE_REF.test(String(s.url)));
+  return (
+    <div role="status">
+      <p style={{ margin: "0 0 8px", fontSize: 12, color: COLORS.muted, fontStyle: "italic" }}>{answer.label}</p>
+      <Verdict level={answer.rating} />
+      <div style={{ marginBottom: 8 }}><EvidenceMeter level={answer.rating} /></div>
+      <p style={{ margin: "0 0 8px", fontWeight: 600, color: COLORS.dark }}>{answer.short}</p>
+      {answer.sentences.map((l, i) => <p key={i} style={{ margin: "0 0 6px" }}>{l.text}{refText(l.refs)}</p>)}
+      {answer.limitations?.length > 0 && (
+        <>
+          <SectionLabel>Limitations</SectionLabel>
+          {answer.limitations.map((l, i) => <p key={i} style={{ margin: "0 0 6px" }}>{l.text}{refText(l.refs)}</p>)}
+        </>
+      )}
+      <SectionLabel>Sources the AI used</SectionLabel>
+      <ol style={{ margin: "0 0 8px", paddingLeft: 20 }}>
+        {sources.map((s) => (
+          <li key={s.url} style={{ marginBottom: 4 }}>
+            <a href={s.url} target="_blank" rel="noreferrer" style={{ color: COLORS.teal }}>{s.title}</a>
+            <span style={{ fontSize: 12, color: COLORS.muted }}> {[s.study_type, s.journal, s.year].filter(Boolean).join(", ")}</span>
+          </li>
+        ))}
+      </ol>
+      <p style={{ margin: 0, fontSize: 12, color: COLORS.muted }}>AI can be wrong. This is for education only, not medical advice.</p>
     </div>
   );
 }

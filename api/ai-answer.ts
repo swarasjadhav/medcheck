@@ -13,7 +13,7 @@ import { draftClaim, readers } from "./_lib/agent.js";
 import { makeGen } from "./_lib/gemini.js";
 import { makeFindSites } from "./_lib/sites.js";
 import { CACHE_DAYS, runAnswer, runQuick, type StoredAnswer } from "./_lib/answer.js";
-import { findQuickLinks } from "./_lib/quicklinks.js";
+import { findDirectEvidence, findQuickLinks } from "./_lib/quicklinks.js";
 import { saveAgentDraft } from "./_lib/drafts.js";
 import { adminClient, dailyBudgetUsd, startPost, userFromRequest } from "./_lib/server.js";
 import { verifyDraft } from "./_lib/verify.js";
@@ -56,6 +56,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
     const out = await runAnswer(req.body?.claim, {
       ...checks,
+      // On unless set to "false": a checked AI summary is shown at once, labeled as not yet reviewed.
+      showNow: process.env.AI_SHOW_ANSWERS_NOW !== "false",
       cached: async (normalized) => {
         const since = new Date(Date.now() - CACHE_DAYS * 86_400_000).toISOString();
         const { data } = await admin.from("ai_drafts").select("id, result, created_at")
@@ -67,7 +69,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const { data, error } = await admin.rpc("take_ai_quota", { p_user: user!.id, p_user_limit: limit, p_budget_usd: dailyBudgetUsd() });
         return !error && data === true;
       },
-      draft: (claim) => draftClaim(claim, { ...readers(gen), findSites: makeFindSites(gen) }),
+      draft: (claim) => draftClaim(claim, { ...readers(gen), findSites: makeFindSites(gen), findDirect: (c) => findDirectEvidence(c) }),
       verify: (claim, d) => verifyDraft(claim, d, { gen }),
       addSpend: async (usd) => { await admin.rpc("add_ai_spend", { p_cost_usd: usd }); },
       record: async (claim, normalized, stored, cost) => {

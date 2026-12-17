@@ -7,6 +7,7 @@ import { COLORS, SANS, SERIF, ClaimRow, ScreenTitle, SectionLabel, secondaryButt
 import { requestClaim } from "../lib/reports.js";
 import AiAnswer, { useAiAnswersOn } from "../AiAnswer.jsx";
 import ScreenshotCheck from "../ScreenshotCheck.jsx";
+import SourceResults from "../SourceResults.jsx";
 
 // Shown when we haven't reviewed a claim, so people can check it themselves.
 const CHECK_IT_YOURSELF = [
@@ -57,11 +58,12 @@ function NotReviewedCard({ query, closeOnly, aiOn, user, onGoToAccount, topics, 
       <h2 style={{ fontFamily: SERIF, fontSize: 17, fontWeight: 600, color: COLORS.dark, margin: "0 0 6px" }}>
         This claim isn't in MedCheck yet
       </h2>
+      <SourceResults query={query} />
       {aiOn ? (
         <>
           <p style={{ margin: "0 0 10px" }}>
-            The AI can search PubMed and trusted health sites (CDC, NIH, WHO, Mayo Clinic, NHS and more) for articles about it,
-            then give you a summary, a verdict and every source.
+            The AI can read the studies from PubMed and trusted health sites on this claim, then give you a summary
+            and a rating. It only uses the articles it was given, and every sentence names its source.
           </p>
           <div style={{ marginBottom: 14 }}>
             <AiAnswer query={query} user={user} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} onClaimsAdded={onClaimsAdded} />

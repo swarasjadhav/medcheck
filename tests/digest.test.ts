@@ -151,3 +151,15 @@ test("collecting sources: the wider search finds studies the literal one misses"
   assert.deepEqual(list.map((s) => s.title), ["Caffeine gel for periorbital hyperpigmentation"]);
   assert.ok(terms.some((t) => t.includes("caffeine")));
 });
+
+test("our internal source ids never reach the text people read", async () => {
+  const { stripIds } = await import("../api/_lib/digest.js");
+  assert.equal(stripIds("Energy drinks raise heart rate in teens (R4, R5, R6, R8, R9)."), "Energy drinks raise heart rate in teens.");
+  assert.equal(stripIds("A review [R1] found this."), "A review found this.");
+  assert.equal(stripIds("As sources R2 and R3 show, sleep suffers."), "As these studies show, sleep suffers.");
+  assert.equal(stripIds("Studies R1-R3 agree."), "These studies agree.");
+  assert.equal(stripIds("Rated R movies and R&B"), "Rated R movies and R&B");
+  const d = checkDigest(items, { sources: [{ id: "R1", relation: "direct", finding: "supports", summary: "It found more (R1)." }], overall: [{ text: "One study found this (R1).", ids: ["R1"] }] });
+  assert.equal(d.sources[0].summary, "It found more.");
+  assert.deepEqual(d.overall, [{ text: "One study found this.", refs: [1] }]);
+});

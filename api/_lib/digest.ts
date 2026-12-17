@@ -71,13 +71,29 @@ export function digestPrompt(claim: string, items: SourceItem[]): string {
   - not_relevant: anything else, including studies that only share a few words with the claim (a dental filling soaked in coffee in a lab, for a claim about coffee and teeth, unless it reports the coffee staining).
 - finding: what the source found about the claim as written (supports, contradicts, no_effect, mixed or unclear). For a related source, what it found about its own question, judged as evidence for or against the claim.
 - summary: 1 or 2 short sentences saying what this source found, using only its own text. Say who or what was studied (people, teeth in a lab, animals) when the text says. For a related source, say what it tested (for example "This tested a caffeine eye gel, not tea bags."). Leave it empty if not_relevant.
-Then write overall: 2 to 4 sentences. If no source is direct, start by saying plainly that no study tested this exact claim, then say what the related research suggests and why it is only indirect evidence. Say how strong it looks (many people or few, reviews or single studies, lab or real life) and what is still unknown. Every overall sentence lists the ids it comes from. Never guess beyond the sources.
+Then write overall: 2 to 4 sentences. If no source is direct, start by saying plainly that no study tested this exact claim, then say what the related research suggests and why it is only indirect evidence. Say how strong it looks (many people or few, reviews or single studies, lab or real life) and what is still unknown. Every overall sentence lists the ids it comes from in its ids field. Never write ids like R1 in any summary or overall text: the app adds numbered links itself. Never guess beyond the sources.
 ${NOTE_RULES}
 ${wrap("claim", claim)}
 ${texts}`;
 }
 
-const clean = (t: string) => noDashes(t.replace(/\s+/g, " ").trim());
+/** Our internal source ids (R1, R12) are for the AI only. The app shows numbers instead, so any id
+ *  the AI wrote into the text itself, like "(R4, R5)" or "[R1]" or "sources R2 and R3", is removed. */
+export function stripIds(t: string): string {
+  const id = String.raw`R\d{1,3}`;
+  const list = String.raw`${id}(?:\s*(?:,|and|&|-|to)\s*${id})*`;
+  return t
+    .replace(new RegExp(String.raw`\s*[(\[]\s*(?:(?:sources?|see|ids?)\s*)?${list}\s*[)\]]`, "gi"), "")
+    .replace(new RegExp(String.raw`\b(?:sources?|ids?|studies)\s+${list}`, "gi"), "these studies")
+    .replace(new RegExp(String.raw`\b${list}\b`, "g"), "")
+    .replace(/\s+([.,;:!?])/g, "$1")
+    .replace(/\(\s*\)|\[\s*\]/g, "")
+    .replace(/\s{2,}/g, " ")
+    .trim()
+    .replace(/^[a-z]/, (c) => c.toUpperCase());
+}
+
+const clean = (t: string) => noDashes(stripIds(t.replace(/\s+/g, " ").trim()));
 const safe = (t: string) => t.length > 0 && t.length <= 450 && !DOSE_OR_ADVICE_TEXT.test(t);
 
 /** Code checks on the AI's answer: only sources code found, summaries only for sources about the

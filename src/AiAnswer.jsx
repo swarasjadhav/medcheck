@@ -12,6 +12,7 @@ import { relatedClaims } from "./lib/related.js";
 import { COLORS, SERIF, ClaimRow, EvidenceMeter, SectionLabel, Verdict, primaryButton, secondaryButton } from "./ui.jsx";
 import { EVIDENCE_LEVELS } from "./evidence-levels.js";
 import { NotifyButton } from "./WaitingClaims.jsx";
+import { Refs } from "./ResearchSummary.jsx";
 
 export const CONSENT_TEXT =
   "To answer, MedCheck sends what you type, or a screenshot you choose, to Google's Gemini, an AI service. " +
@@ -133,7 +134,6 @@ export function AnswerBody({ out, query = "", topics = [], onOpenTopic }) {
 }
 
 const SAFE_REF = /^https:\/\//;
-const refText = (refs) => (refs.length ? ` [${refs.join(", ")}]` : "");
 
 /** A checked AI summary, shown before the team reviews it. The rating comes from code, every line
  *  names the numbered sources it came from, and the label says plainly that no person has checked it. */
@@ -145,17 +145,17 @@ export function AiSummary({ answer }) {
       <Verdict level={answer.rating} />
       <div style={{ marginBottom: 8 }}><EvidenceMeter level={answer.rating} /></div>
       <p style={{ margin: "0 0 8px", fontWeight: 600, color: COLORS.dark }}>{answer.short}</p>
-      {answer.sentences.map((l, i) => <p key={i} style={{ margin: "0 0 6px" }}>{l.text}{refText(l.refs)}</p>)}
+      {answer.sentences.map((l, i) => <p key={i} style={{ margin: "0 0 6px" }}>{l.text}<Refs refs={l.refs} prefix="ai-src" /></p>)}
       {answer.limitations?.length > 0 && (
         <>
           <SectionLabel>Limitations</SectionLabel>
-          {answer.limitations.map((l, i) => <p key={i} style={{ margin: "0 0 6px" }}>{l.text}{refText(l.refs)}</p>)}
+          {answer.limitations.map((l, i) => <p key={i} style={{ margin: "0 0 6px" }}>{l.text}<Refs refs={l.refs} prefix="ai-src" /></p>)}
         </>
       )}
       <SectionLabel>Sources the AI used</SectionLabel>
       <ol style={{ margin: "0 0 8px", paddingLeft: 20 }}>
-        {sources.map((s) => (
-          <li key={s.url} style={{ marginBottom: 4 }}>
+        {sources.map((s, i) => (
+          <li key={s.url} id={`ai-src-${i + 1}`} style={{ marginBottom: 4, scrollMarginTop: 80 }}>
             <a href={s.url} target="_blank" rel="noreferrer" style={{ color: COLORS.teal }}>{s.title}</a>
             <span style={{ fontSize: 12, color: COLORS.muted }}> {[s.study_type, s.journal, s.year].filter(Boolean).join(", ")}</span>
           </li>

@@ -18,16 +18,34 @@ export const FINDING_LABELS = {
 };
 
 const SOURCE_NAMES = { PubMed: "PubMed", "Europe PMC": "Europe PMC", MedlinePlus: "MedlinePlus (NIH)", "ClinicalTrials.gov": "ClinicalTrials.gov" };
-const refText = (refs) => (refs?.length ? ` [${refs.join(", ")}]` : "");
+/** Numbered citations that jump to the source in the list below. */
+export function Refs({ refs, prefix = "src" }) {
+  if (!refs?.length) return null;
+  return (
+    <span style={{ whiteSpace: "nowrap" }}>
+      {" ["}
+      {refs.map((n, i) => (
+        <React.Fragment key={n}>
+          {i > 0 && ", "}
+          <a href={`#${prefix}-${n}`} aria-label={`Source ${n}`} style={{ color: COLORS.teal, fontWeight: 700 }}
+            onClick={(e) => { e.preventDefault(); document.getElementById(`${prefix}-${n}`)?.scrollIntoView({ behavior: "smooth", block: "center" }); }}>
+            {n}
+          </a>
+        </React.Fragment>
+      ))}
+      {"]"}
+    </span>
+  );
+}
 
 function SourceItems({ list, start }) {
   if (!list.length) return null;
   return (
     <ol start={start} style={{ margin: "0 0 8px", paddingLeft: 22 }}>
-      {list.map((s) => {
+      {list.map((s, i) => {
         const f = FINDING_LABELS[s.finding];
         return (
-          <li key={s.url} style={{ marginBottom: 12 }}>
+          <li key={s.url} id={`src-${start + i}`} style={{ marginBottom: 12, scrollMarginTop: 80 }}>
             <a href={s.url} target="_blank" rel="noreferrer" style={{ color: COLORS.teal, fontWeight: 600 }}>{s.title}</a>
             <span className="sr-only"> (opens in a new window)</span>
             <div style={{ fontSize: 12, color: COLORS.muted }}>{[SOURCE_NAMES[s.source], s.detail].filter(Boolean).join(" · ")}</div>
@@ -47,7 +65,7 @@ export function DigestView({ out }) {
       {out.overall?.length > 0 && (
         <>
           <SectionLabel>Summary of the research</SectionLabel>
-          {out.overall.map((l, i) => <p key={i} style={{ margin: "0 0 6px", color: COLORS.dark }}>{l.text}{refText(l.refs)}</p>)}
+          {out.overall.map((l, i) => <p key={i} style={{ margin: "0 0 6px", color: COLORS.dark }}>{l.text}<Refs refs={l.refs} /></p>)}
         </>
       )}
       <p style={{ margin: "4px 0 10px", fontSize: 12, color: COLORS.muted, fontStyle: "italic" }}>{out.label}</p>

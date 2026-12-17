@@ -28,7 +28,7 @@ export const RETRY_FAILED_AFTER_DAYS = 30;
 export const TO_TEAM =
   "The AI couldn't give a checked answer for this one, so we've sent it to the MedCheck team to research.";
 export const NOT_ENOUGH_EVIDENCE =
-  "We didn't find enough studies on this exact claim to give a rating, so the AI didn't guess. The articles above are everything our search found. We've sent the claim to the MedCheck team to research.";
+  "We didn't find enough studies on this exact claim to give a rating, so the AI didn't guess. The sources on this page are everything our search found. We've sent the claim to the MedCheck team to research.";
 /** Shown with an AI summary given before a team member has reviewed it. */
 export const UNREVIEWED_LABEL =
   "AI summary of the articles above, not yet reviewed by the MedCheck team. The rating is worked out by code from the studies, and a second AI checked every sentence against them.";

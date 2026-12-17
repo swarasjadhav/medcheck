@@ -14,10 +14,10 @@ const item = (n: number, over: Partial<SourceItem> = {}): SourceItem => ({
 const items = [item(1), item(2), item(3)];
 const answer = {
   sources: [
-    { id: "R1", about_claim: true, finding: "supports", summary: "In 30 people, coffee darkened teeth over 4 weeks." },
-    { id: "R2", about_claim: false, finding: "unclear", summary: "About a dental filling." },
-    { id: "r3", about_claim: true, finding: "mixed", summary: "A lab study found coffee stained teeth \u2014 less than red wine." },
-    { id: "R9", about_claim: true, finding: "supports", summary: "Made up source." },
+    { id: "R1", relation: "direct", finding: "supports", summary: "In 30 people, coffee darkened teeth over 4 weeks." },
+    { id: "R2", relation: "not_relevant", finding: "unclear", summary: "About a dental filling." },
+    { id: "r3", relation: "related", finding: "mixed", summary: "A lab study found coffee stained teeth \u2014 less than red wine." },
+    { id: "R9", relation: "direct", finding: "supports", summary: "Made up source." },
   ],
   overall: [
     { text: "Studies find coffee can stain teeth.", ids: ["R1", "R3"] },
@@ -30,6 +30,8 @@ const answer = {
 test("code keeps only sources the search found and the AI says are about the claim", () => {
   const d = checkDigest(items, answer as never);
   assert.deepEqual(d.sources.map((s) => s.title), ["Study 1", "Study 3"]);
+  assert.deepEqual(d.sources.map((s) => s.direct), [true, false]);
+  assert.equal(d.direct_count, 1);
   assert.equal(d.left_out, 1);
   // Dashes are removed, and the made-up R9 never appears.
   assert.equal(d.sources[1].summary, "A lab study found coffee stained teeth, less than red wine.");
@@ -49,9 +51,9 @@ function deps(over: Partial<DigestDeps> = {}) {
   const calls: string[] = [];
   const d: DigestDeps = {
     enabled: async () => true, userId: "u1", isBlocked: async () => false, consentVersion: async () => CONSENT_VERSION,
-    collect: async () => { calls.push("collect"); return items; },
+    collect: async (_c, wider) => { calls.push(wider ? "collect:wider" : "collect"); return items; },
     budgetOk: async () => { calls.push("budget"); return true; },
-    ask: fakeAsk({ digest: answer }),
+    ask: fakeAsk({ digest: answer, words: { topic: ["green tea", "caffeine"], outcome: ["dark circles", "periorbital hyperpigmentation"] } }),
     cost: () => 0.001,
     addSpend: async () => { calls.push("spend"); },
     ...over,
@@ -65,7 +67,7 @@ test("a digest lists each source with its summary and an overall summary, labele
   assert.equal(r.body.status, "digest");
   assert.equal(r.body.label, DIGEST_LABEL);
   assert.equal((r.body.sources as unknown[]).length, 2);
-  assert.deepEqual(calls, ["collect", "budget", "spend"]);
+  assert.deepEqual(calls, ["budget", "spend", "collect:wider", "spend"]);
   // The source texts (abstracts) are never sent to the app.
   assert.equal(JSON.stringify(r.body).includes("Abstract 1"), false);
 });
@@ -75,6 +77,7 @@ test("same checks as the AI answer, and personal questions or doses get no diges
   assert.equal((await runDigest("Does coffee stain teeth", deps({ consentVersion: async () => 0 }).d)).body.error, "consent_needed");
   const personal = deps();
   assert.equal((await runDigest("Should I stop taking my antidepressant", personal.d)).body.status, "advice");
+
   assert.deepEqual(personal.calls, []);
   const dose = deps();
   assert.notEqual((await runDigest("How many mg of melatonin should I take", dose.d)).body.status, "digest");
@@ -82,7 +85,7 @@ test("same checks as the AI answer, and personal questions or doses get no diges
 });
 
 test("nothing about the claim says so plainly; budget or AI trouble still shows the sources", async () => {
-  const none = await runDigest("Does coffee stain teeth", deps({ ask: fakeAsk({ digest: { sources: answer.sources.map((s) => ({ ...s, about_claim: false })), overall: [] } }) }).d);
+  const none = await runDigest("Does coffee stain teeth", deps({ ask: fakeAsk({ digest: { sources: answer.sources.map((s) => ({ ...s, relation: "not_relevant" })), overall: [] } }) }).d);
   assert.equal(none.body.status, "not_enough");
   assert.equal(none.body.message, NOTHING_ABOUT_IT);
   const empty = await runDigest("Does coffee stain teeth", deps({ collect: async () => [] }).d);
@@ -122,4 +125,29 @@ test("collecting sources: every kind, with its text, closest titles first, no st
   assert.deepEqual(list.map((s) => s.source), ["MedlinePlus", "PubMed", "PubMed", "Europe PMC", "ClinicalTrials.gov"]);
   assert.equal(list[1].title, "Coffee and teeth staining");
   assert.equal(list[4].text, "Tests coffee on teeth.");
+});
+
+test("the wider search's phrases reach the source search, cleaned; if that AI step fails the literal search still runs", async () => {
+  let got: unknown = null;
+  const { d } = deps({ collect: async (_c, wider) => { got = wider; return items; },
+    ask: fakeAsk({ digest: answer, words: { topic: ["green tea", "caffeine", "x\") OR (1"], outcome: ["dark circles"] } }) });
+  await runDigest("Do green tea bags help with dark eye circles", d);
+  assert.deepEqual(got, { topic: ["green tea", "caffeine"], outcome: ["dark circles"] });
+  const fail = deps({ collect: async (_c, wider) => { got = wider; return items; }, ask: fakeAsk({ digest: answer, words: new Error("x") }) });
+  const r = await runDigest("Do green tea bags help with dark eye circles", fail.d);
+  assert.equal(got, undefined);
+  assert.equal(r.body.status, "digest");
+});
+
+test("collecting sources: the wider search finds studies the literal one misses", async () => {
+  const terms: string[] = [];
+  const qd: QuickDeps = {
+    esearch: async (t) => { terms.push(t); return t.includes("periorbital") ? { count: 1, pmids: ["77"] } : { count: 0, pmids: [] }; },
+    efetch: async (ids) => ids.map((id) => rec(id, "Caffeine gel for periorbital hyperpigmentation")),
+    medlineplus: async () => [],
+    europepmcGroups: async (topic, outcome) => { assert.ok(topic.includes("caffeine") && outcome.includes("periorbital hyperpigmentation")); return []; },
+  };
+  const list = await collectSources("Do green tea bags help with dark eye circles", qd, 1000, { topic: ["green tea", "caffeine"], outcome: ["dark circles", "periorbital hyperpigmentation"] });
+  assert.deepEqual(list.map((s) => s.title), ["Caffeine gel for periorbital hyperpigmentation"]);
+  assert.ok(terms.some((t) => t.includes("caffeine")));
 });

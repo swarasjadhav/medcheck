@@ -113,7 +113,7 @@ export default function AiAnswer({ query, user, onGoToAccount, topics = [], onOp
 /** What the AI search sends back. No AI rating is shown here: a draft that passed every check waits
  *  for a team member to approve it, and only then appears in the claims list. */
 export function AnswerBody({ out, query = "", topics = [], onOpenTopic }) {
-  const related = onOpenTopic ? relatedClaims(topics, query, null, 3) : [];
+  const related = onOpenTopic ? relatedClaims(topics, query, null, 3, { strict: true }) : [];
   if (out.answer && EVIDENCE_LEVELS[out.answer.rating]) {
     return (
       <div>

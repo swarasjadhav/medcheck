@@ -13,18 +13,28 @@ import { NOTE_RULES, wrap, type AskFn, type Usage } from "./agent.js";
 import { adviceKind, DOSE_OR_ADVICE_TEXT, gate } from "./safety.js";
 import { noDashes } from "./text.js";
 import { CONSENT_VERSION, type AnswerResult } from "./answer.js";
-import type { SourceItem } from "./quicklinks.js";
+import { cleanPhrases } from "./pubmed.js";
+import type { Expanded, SourceItem } from "./quicklinks.js";
 
 export const DIGEST_LABEL =
   "AI summaries of each source's own abstract or page, not yet reviewed by the MedCheck team. Open a source to read it yourself.";
 export const NOTHING_ABOUT_IT =
-  "We searched PubMed, Europe PMC, MedlinePlus and ClinicalTrials.gov, but none of the sources we found actually studied this claim. That doesn't mean it's true or false, only that we couldn't find research on it.";
+  "We searched PubMed, Europe PMC, MedlinePlus and ClinicalTrials.gov, including other names for the same things, but found no research on this claim or anything close to it. That doesn't mean it's true or false, only that we couldn't find research on it.";
+
+/** The wider search's phrases: the claim's topic and outcome with other names for each. */
+export const ExpandSchema = z.object({ topic: z.array(z.string()).max(6), outcome: z.array(z.string()).max(6) });
+export const EXPAND_PROMPT = (claim: string) =>
+  `Give search phrases for finding research on this claim in PubMed, where studies use scientific words.
+topic: up to 6 short phrases (1 to 3 words) for what the claim says causes or helps, including other names for it and its main active ingredients (for example "green tea bags": "green tea", "tea bags", "caffeine", "catechins", "egcg").
+outcome: up to 6 short phrases for the effect, including the scientific names (for example "dark eye circles": "dark circles", "periorbital hyperpigmentation", "infraorbital", "under eye", "periorbital").
+Only plain letters, numbers, spaces and hyphens.
+${wrap("claim", claim)}`;
 
 const FINDINGS = ["supports", "contradicts", "no_effect", "mixed", "unclear"] as const;
 export const DigestSchema = z.object({
   sources: z.array(z.object({
     id: z.string(),
-    about_claim: z.boolean(),
+    relation: z.enum(["direct", "related", "not_relevant"]),
     finding: z.enum(FINDINGS),
     summary: z.string(),
   })),
@@ -38,12 +48,16 @@ Never give advice about a person's own health, a diagnosis, a treatment plan, or
 Write plain, short sentences a 14-year-old can follow. Never use em dashes or en dashes.`;
 
 export type DigestSource = Pick<SourceItem, "title" | "url" | "source" | "detail"> & {
+  /** true: tests the claim itself. false: related evidence that doesn't test this exact claim. */
+  direct: boolean;
   finding: (typeof FINDINGS)[number];
   summary: string | null;
 };
 export type Digest = {
   sources: DigestSource[];
   overall: { text: string; refs: number[] }[];
+  /** How many of the sources test the claim itself (they come first). */
+  direct_count: number;
   /** Sources that were found but weren't about the claim, left out. */
   left_out: number;
 };
@@ -51,10 +65,13 @@ export type Digest = {
 export function digestPrompt(claim: string, items: SourceItem[]): string {
   const texts = items.map((s) => wrap("source", `${s.id} (${s.source}${s.detail ? `, ${s.detail}` : ""}): ${s.title}\n${s.text}`)).join("\n");
   return `For EVERY source below (by its id, like R1), decide:
-- about_claim: true only if the source actually studies or discusses what the claim says (its cause or habit AND its outcome). Sharing a few words is not enough. Example, for "coffee stains teeth": a study of how coffee changes tooth color is about it; a study of a dental filling material that happened to be soaked in coffee in a lab is about it only if it reports whether the coffee stained it.
-- finding: what the source found about the claim as written (supports, contradicts, no_effect, mixed or unclear).
-- summary: 1 or 2 short sentences saying what this source found that matters for the claim, using only its own text. Say who or what was studied (people, teeth in a lab, animals) when the text says. Leave it empty if about_claim is false.
-Then write overall: 2 to 4 sentences saying what the sources that are about the claim show together, how strong that looks (many people or few, reviews or single studies, lab or real life), and what is still unknown. Every overall sentence lists the ids it comes from. If few or none are about the claim, say that plainly instead of guessing.
+- relation:
+  - direct: it actually studies or discusses what the claim says (its cause or habit AND its outcome). Example, for "coffee stains teeth": a study of how coffee changes tooth color.
+  - related: it doesn't test the claim itself, but tests something close that helps answer it: the claim's main ingredient or a very similar treatment for the same outcome, or the same thing for a closely related outcome. Example, for "green tea bags help dark eye circles": a trial of a caffeine or green tea eye cream for dark circles, or of cold compresses for under-eye puffiness.
+  - not_relevant: anything else, including studies that only share a few words with the claim (a dental filling soaked in coffee in a lab, for a claim about coffee and teeth, unless it reports the coffee staining).
+- finding: what the source found about the claim as written (supports, contradicts, no_effect, mixed or unclear). For a related source, what it found about its own question, judged as evidence for or against the claim.
+- summary: 1 or 2 short sentences saying what this source found, using only its own text. Say who or what was studied (people, teeth in a lab, animals) when the text says. For a related source, say what it tested (for example "This tested a caffeine eye gel, not tea bags."). Leave it empty if not_relevant.
+Then write overall: 2 to 4 sentences. If no source is direct, start by saying plainly that no study tested this exact claim, then say what the related research suggests and why it is only indirect evidence. Say how strong it looks (many people or few, reviews or single studies, lab or real life) and what is still unknown. Every overall sentence lists the ids it comes from. Never guess beyond the sources.
 ${NOTE_RULES}
 ${wrap("claim", claim)}
 ${texts}`;
@@ -71,11 +88,13 @@ export function checkDigest(items: SourceItem[], data: z.infer<typeof DigestSche
     const id = n.id.trim().toUpperCase();
     if (!notes.has(id)) notes.set(id, n);
   }
-  const kept = items.filter((s) => notes.get(s.id)?.about_claim);
+  const rel = (s: SourceItem) => notes.get(s.id)?.relation;
+  // Sources that test the claim first, then related evidence.
+  const kept = [...items.filter((s) => rel(s) === "direct"), ...items.filter((s) => rel(s) === "related")];
   const sources: DigestSource[] = kept.map((s) => {
     const n = notes.get(s.id)!;
     const text = clean(n.summary);
-    return { title: s.title, url: s.url, source: s.source, detail: s.detail, finding: n.finding, summary: safe(text) ? text : null };
+    return { title: s.title, url: s.url, source: s.source, detail: s.detail, direct: n.relation === "direct", finding: n.finding, summary: safe(text) ? text : null };
   });
   const number = new Map(kept.map((s, i) => [s.id, i + 1]));
   const overall = kept.length === 0 ? [] : data.overall.flatMap((l) => {
@@ -84,7 +103,7 @@ export function checkDigest(items: SourceItem[], data: z.infer<typeof DigestSche
     if (!safe(text) || refs.length === 0 || refs.some((r) => r === undefined)) return [];
     return [{ text, refs: refs as number[] }];
   });
-  return { sources, overall, left_out: items.length - kept.length };
+  return { sources, overall, direct_count: sources.filter((x) => x.direct).length, left_out: items.length - kept.length };
 }
 
 export type DigestDeps = {
@@ -92,7 +111,7 @@ export type DigestDeps = {
   userId: string | null;
   isBlocked: () => Promise<boolean>;
   consentVersion: () => Promise<number>;
-  collect: (claim: string) => Promise<SourceItem[]>;
+  collect: (claim: string, wider?: Expanded) => Promise<SourceItem[]>;
   /** The app's daily AI budget isn't used up. Doesn't use one of the person's daily AI answers. */
   budgetOk: () => Promise<boolean>;
   ask: AskFn;
@@ -117,14 +136,25 @@ export async function runDigest(rawClaim: unknown, deps: DigestDeps): Promise<An
   const earlier = deps.cached?.(g.text);
   if (earlier) return { http: 200, body: earlier };
 
-  const items = await deps.collect(g.text).catch(() => [] as SourceItem[]);
   const links = (list: SourceItem[]) => list.map(({ title, url, source, detail }) => ({ title, url, source, detail }));
+  const budget = await deps.budgetOk();
+  // The wider search's phrases (one small AI call). Code writes the search from them, and the
+  // literal search still runs, so this only ever adds sources.
+  let wider: Expanded | undefined;
+  if (budget) {
+    try {
+      const x = await deps.ask("words", ExpandSchema, RULES, EXPAND_PROMPT(g.text), 1000);
+      await deps.addSpend(deps.cost(x.usage));
+      wider = { topic: cleanPhrases(x.data.topic), outcome: cleanPhrases(x.data.outcome) };
+    } catch { /* the literal search alone */ }
+  }
+  const items = await deps.collect(g.text, wider).catch(() => [] as SourceItem[]);
   if (items.length === 0) return { http: 200, body: { status: "not_enough", message: NOTHING_ABOUT_IT, sources: [], overall: [] } };
-  if (!(await deps.budgetOk())) return { http: 200, body: { status: "links", links: links(items), message: "Today's AI budget is used up, so here are the sources without summaries." } };
+  if (!budget) return { http: 200, body: { status: "links", links: links(items), message: "Today's AI budget is used up, so here are the sources without summaries." } };
 
   let digest: Digest;
   try {
-    const out = await deps.ask("digest", DigestSchema, RULES, digestPrompt(g.text, items), 8000);
+    const out = await deps.ask("digest", DigestSchema, RULES, digestPrompt(g.text, items), 10000);
     await deps.addSpend(deps.cost(out.usage));
     digest = checkDigest(items, out.data);
   } catch {

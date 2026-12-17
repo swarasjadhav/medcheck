@@ -57,8 +57,11 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, o
       const digest = await callApi("ai-answer", { claim: question, digest: true });
       if (digest.status === "digest" || digest.status === "not_enough") {
         links = [];
-        replace(id, { kind: "links", links, digest, pending: true });
+        // No study tests the claim itself: there's nothing to rate, so the slow rating isn't started.
+        const rate = digest.status === "digest" && digest.direct_count > 0;
+        replace(id, { kind: "links", links, digest, pending: rate });
         ready();
+        if (!rate) return;
       } else if (digest.status === "links") {
         links = (digest.links || []).filter((l) => SAFE_LINK.test(String(l.url)));
         replace(id, { kind: "links", links, pending: true });

@@ -20,6 +20,26 @@ export const FINDING_LABELS = {
 const SOURCE_NAMES = { PubMed: "PubMed", "Europe PMC": "Europe PMC", MedlinePlus: "MedlinePlus (NIH)", "ClinicalTrials.gov": "ClinicalTrials.gov" };
 const refText = (refs) => (refs?.length ? ` [${refs.join(", ")}]` : "");
 
+function SourceItems({ list, start }) {
+  if (!list.length) return null;
+  return (
+    <ol start={start} style={{ margin: "0 0 8px", paddingLeft: 22 }}>
+      {list.map((s) => {
+        const f = FINDING_LABELS[s.finding];
+        return (
+          <li key={s.url} style={{ marginBottom: 12 }}>
+            <a href={s.url} target="_blank" rel="noreferrer" style={{ color: COLORS.teal, fontWeight: 600 }}>{s.title}</a>
+            <span className="sr-only"> (opens in a new window)</span>
+            <div style={{ fontSize: 12, color: COLORS.muted }}>{[SOURCE_NAMES[s.source], s.detail].filter(Boolean).join(" · ")}</div>
+            {f && <div style={{ fontSize: 12, fontWeight: 700, color: f.color, margin: "2px 0" }}>{f.text}</div>}
+            {s.summary && <p style={{ margin: 0 }}>{s.summary}</p>}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 export function DigestView({ out }) {
   const sources = (out.sources || []).filter((s) => SAFE_SOURCE_LINK.test(String(s.url)));
   return (
@@ -31,24 +51,20 @@ export function DigestView({ out }) {
         </>
       )}
       <p style={{ margin: "4px 0 10px", fontSize: 12, color: COLORS.muted, fontStyle: "italic" }}>{out.label}</p>
-      <SectionLabel>{sources.length} {sources.length === 1 ? "source" : "sources"} about this claim</SectionLabel>
-      <ol style={{ margin: "0 0 8px", paddingLeft: 22 }}>
-        {sources.map((s) => {
-          const f = FINDING_LABELS[s.finding];
-          return (
-            <li key={s.url} style={{ marginBottom: 12 }}>
-              <a href={s.url} target="_blank" rel="noreferrer" style={{ color: COLORS.teal, fontWeight: 600 }}>{s.title}</a>
-              <span className="sr-only"> (opens in a new window)</span>
-              <div style={{ fontSize: 12, color: COLORS.muted }}>{[SOURCE_NAMES[s.source], s.detail].filter(Boolean).join(" · ")}</div>
-              {f && <div style={{ fontSize: 12, fontWeight: 700, color: f.color, margin: "2px 0" }}>{f.text}</div>}
-              {s.summary && <p style={{ margin: 0 }}>{s.summary}</p>}
-            </li>
-          );
-        })}
-      </ol>
+      {sources.some((s) => s.direct) && <SectionLabel>Sources that test this claim</SectionLabel>}
+      <SourceItems list={sources.filter((s) => s.direct)} start={1} />
+      {sources.some((s) => !s.direct) && (
+        <>
+          <SectionLabel>Related research</SectionLabel>
+          <p style={{ margin: "0 0 6px", fontSize: 12, color: COLORS.muted }}>
+            These don't test this exact claim, but test something close (like the same ingredient, or the same problem). They're indirect evidence.
+          </p>
+        </>
+      )}
+      <SourceItems list={sources.filter((s) => !s.direct)} start={sources.filter((s) => s.direct).length + 1} />
       {out.left_out > 0 && (
         <p style={{ margin: "0 0 6px", fontSize: 12, color: COLORS.muted }}>
-          {out.left_out} other {out.left_out === 1 ? "result was" : "results were"} found but weren't about this claim, so {out.left_out === 1 ? "it's" : "they're"} left out.
+          {out.left_out} other {out.left_out === 1 ? "result was" : "results were"} found but weren't about this claim or anything close to it, so {out.left_out === 1 ? "it's" : "they're"} left out.
         </p>
       )}
       <p style={{ margin: 0, fontSize: 11, color: COLORS.muted }}>
@@ -115,14 +131,18 @@ export default function ResearchSummary({ query, user, aiOn, onGoToAccount, topi
 
   if (state.step === "done") {
     const out = state.out;
-    const summarized = out.status === "digest" || out.status === "not_enough";
     return (
       <div style={{ marginBottom: 14, fontFamily: SANS }}>
         {/* The checked rating starts at once: the person already asked for it with the big button. */}
-        {summarized && (
+        {out.status === "digest" && out.direct_count > 0 && (
           <div style={{ marginBottom: 14 }}>
             <AiAnswer query={query} user={user} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} autoStart />
           </div>
+        )}
+        {out.status === "digest" && out.direct_count === 0 && (
+          <p role="status" style={{ margin: "0 0 12px", padding: "10px 12px", background: "#F2EFEA", borderRadius: 10 }}>
+            No study has tested this exact claim yet, so there's no rating. Below is the closest related research, which is indirect evidence.
+          </p>
         )}
         {out.status === "digest" && <DigestView out={out} />}
         {out.status !== "digest" && out.message && <p role="status" style={{ margin: "0 0 8px" }}>{out.message}</p>}

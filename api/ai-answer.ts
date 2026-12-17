@@ -57,7 +57,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     try {
       const out = await runDigest(req.body?.claim, {
         ...checks,
-        collect: async (claim) => collectSources(claim),
+        collect: async (claim, wider) => collectSources(claim, undefined, undefined, wider),
         budgetOk: async () => {
           const { data, error } = await admin.rpc("take_ai_quota", { p_user: null, p_user_limit: 0, p_budget_usd: dailyBudgetUsd() });
           return !error && data === true;

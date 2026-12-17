@@ -39,6 +39,17 @@ export function europePmcQuery(words: string[]): string {
   return `(${clean.map((w) => `"${w}"`).join(" AND ")}) AND SRC:MED AND HAS_ABSTRACT:y AND LANG:eng`;
 }
 
+const SAFE_PHRASE = /^[a-z0-9][a-z0-9 '-]{1,39}$/i;
+/** A wider search: any topic phrase AND any outcome phrase (synonyms included). Pure. */
+export function europePmcGroupsQuery(topic: string[], outcome: string[]): string {
+  const group = (list: string[]) => {
+    const ok = list.map((p) => p.trim().toLowerCase().replace(/'/g, "")).filter((p) => SAFE_PHRASE.test(p)).slice(0, 6);
+    if (!ok.length) throw new Error("No usable search words");
+    return `(${ok.map((p) => `"${p}"`).join(" OR ")})`;
+  };
+  return `${group(topic)} AND ${group(outcome)} AND SRC:MED AND HAS_ABSTRACT:y AND LANG:eng`;
+}
+
 const plain = (s: unknown) => String(s ?? "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
 
 /** Parses a Europe PMC search answer (format=json, resultType=lite). Pure. */
@@ -64,9 +75,9 @@ export function parseEuropePmc(body: unknown): EuropePmcHit[] {
 }
 
 /** Up to `max` PubMed-indexed studies that Europe PMC finds for these words. Throws if Europe PMC fails. */
-export async function searchEuropePmc(words: string[], max = 8): Promise<EuropePmcHit[]> {
+export async function searchEuropePmc(words: string[], max = 8, query = europePmcQuery(words)): Promise<EuropePmcHit[]> {
   const u = new URL(BASE);
-  u.searchParams.set("query", europePmcQuery(words));
+  u.searchParams.set("query", query);
   u.searchParams.set("format", "json");
   u.searchParams.set("resultType", "lite");
   u.searchParams.set("pageSize", String(Math.min(Math.max(max, 1), 25)));
@@ -74,3 +85,7 @@ export async function searchEuropePmc(words: string[], max = 8): Promise<EuropeP
   if (!res.ok) throw new Error(`Europe PMC answered ${res.status}`);
   return parseEuropePmc(await res.json()).slice(0, max);
 }
+
+/** The wider search with synonyms: any topic phrase AND any outcome phrase. */
+export const searchEuropePmcGroups = (topic: string[], outcome: string[], max = 8) =>
+  searchEuropePmc([], max, europePmcGroupsQuery(topic, outcome));

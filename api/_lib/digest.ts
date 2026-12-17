@@ -13,22 +13,12 @@ import { NOTE_RULES, wrap, type AskFn, type Usage } from "./agent.js";
 import { adviceKind, DOSE_OR_ADVICE_TEXT, gate } from "./safety.js";
 import { noDashes } from "./text.js";
 import { CONSENT_VERSION, type AnswerResult } from "./answer.js";
-import { cleanPhrases } from "./pubmed.js";
-import type { Expanded, SourceItem } from "./quicklinks.js";
+import type { SourceItem } from "./quicklinks.js";
 
 export const DIGEST_LABEL =
   "AI summaries of each source's own abstract or page, not yet reviewed by the MedCheck team. Open a source to read it yourself.";
 export const NOTHING_ABOUT_IT =
-  "We searched PubMed, Europe PMC, MedlinePlus and ClinicalTrials.gov, including other names for the same things, but found no research on this claim or anything close to it. That doesn't mean it's true or false, only that we couldn't find research on it.";
-
-/** The wider search's phrases: the claim's topic and outcome with other names for each. */
-export const ExpandSchema = z.object({ topic: z.array(z.string()).max(6), outcome: z.array(z.string()).max(6) });
-export const EXPAND_PROMPT = (claim: string) =>
-  `Give search phrases for finding research on this claim in PubMed, where studies use scientific words.
-topic: up to 6 short phrases (1 to 3 words) for what the claim says causes or helps, including other names for it and its main active ingredients (for example "green tea bags": "green tea", "tea bags", "caffeine", "catechins", "egcg").
-outcome: up to 6 short phrases for the effect, including the scientific names (for example "dark eye circles": "dark circles", "periorbital hyperpigmentation", "infraorbital", "under eye", "periorbital").
-Only plain letters, numbers, spaces and hyphens.
-${wrap("claim", claim)}`;
+  "We searched PubMed (including its own synonyms for your words), Europe PMC, MedlinePlus and ClinicalTrials.gov, but found no research on this claim or anything close to it. That doesn't mean it's true or false, only that we couldn't find research on it.";
 
 const FINDINGS = ["supports", "contradicts", "no_effect", "mixed", "unclear"] as const;
 export const DigestSchema = z.object({
@@ -127,7 +117,7 @@ export type DigestDeps = {
   userId: string | null;
   isBlocked: () => Promise<boolean>;
   consentVersion: () => Promise<number>;
-  collect: (claim: string, wider?: Expanded) => Promise<SourceItem[]>;
+  collect: (claim: string) => Promise<SourceItem[]>;
   /** The app's daily AI budget isn't used up. Doesn't use one of the person's daily AI answers. */
   budgetOk: () => Promise<boolean>;
   ask: AskFn;
@@ -153,20 +143,10 @@ export async function runDigest(rawClaim: unknown, deps: DigestDeps): Promise<An
   if (earlier) return { http: 200, body: earlier };
 
   const links = (list: SourceItem[]) => list.map(({ title, url, source, detail }) => ({ title, url, source, detail }));
-  const budget = await deps.budgetOk();
-  // The wider search's phrases (one small AI call). Code writes the search from them, and the
-  // literal search still runs, so this only ever adds sources.
-  let wider: Expanded | undefined;
-  if (budget) {
-    try {
-      const x = await deps.ask("words", ExpandSchema, RULES, EXPAND_PROMPT(g.text), 1000);
-      await deps.addSpend(deps.cost(x.usage));
-      wider = { topic: cleanPhrases(x.data.topic), outcome: cleanPhrases(x.data.outcome) };
-    } catch { /* the literal search alone */ }
-  }
-  const items = await deps.collect(g.text, wider).catch(() => [] as SourceItem[]);
+  // Code alone searches, from the person's own words. The AI only reads what was found.
+  const items = await deps.collect(g.text).catch(() => [] as SourceItem[]);
   if (items.length === 0) return { http: 200, body: { status: "not_enough", message: NOTHING_ABOUT_IT, sources: [], overall: [] } };
-  if (!budget) return { http: 200, body: { status: "links", links: links(items), message: "Today's AI budget is used up, so here are the sources without summaries." } };
+  if (!(await deps.budgetOk())) return { http: 200, body: { status: "links", links: links(items), message: "Today's AI budget is used up, so here are the sources without summaries." } };
 
   let digest: Digest;
   try {

@@ -37,7 +37,7 @@ export async function runEvalCase(c: EvalCase, gen: GenFn, opts: { pmids?: strin
   }
   const fixed = opts.pmids?.length ? opts.pmids : null;
   const d = await draftClaim(claim, {
-    ...readers(gen), findSites: makeFindSites(gen), findDirect: (c) => findDirectEvidence(c),
+    ...readers(gen), findSites: makeFindSites(null), findDirect: (c) => findDirectEvidence(c), codeSearchOnly: true,
     ...(fixed ? { findEvidence: () => (opts.fetch ?? efetch)(fixed), noExtraSearch: true } : {}),
   });
   if (d.pubmed_failed) throw new PubMedBusy();

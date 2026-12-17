@@ -47,7 +47,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!allowed) return res.status(429).json({ error: "Today's AI budget is used up. It resets at midnight UTC." });
 
   const gen = makeGen();
-  const draft = await draftClaim(g.text, { ...readers(gen), findSites: makeFindSites(gen), findDirect: (c) => findDirectEvidence(c) });
+  const draft = await draftClaim(g.text, { ...readers(gen), findSites: makeFindSites(null), findDirect: (c) => findDirectEvidence(c), codeSearchOnly: true });
   await admin.rpc("add_ai_spend", { p_cost_usd: draft.cost_usd });
 
   if (draft.status !== "ai_draft") {

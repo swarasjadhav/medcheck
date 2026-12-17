@@ -6,7 +6,7 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { draftClaim, readers } from "./_lib/agent.js";
 import { findDirectEvidence } from "./_lib/quicklinks.js";
 import { CONSENT_VERSION } from "./_lib/answer.js";
-import { saveAgentDraft } from "./_lib/drafts.js";
+import { autoPublish, saveAgentDraft, searchAutoPublishOn } from "./_lib/drafts.js";
 import { isKnown, knownClaims } from "./_lib/dedupe.js";
 import { makeGen } from "./_lib/gemini.js";
 import { adminClient, dailyBudgetUsd, startPost, userFromRequest } from "./_lib/server.js";
@@ -46,13 +46,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (error || ok !== true) return res.status(429).json({ error: "You've reached today's limit for AI features. Try again tomorrow." });
 
   const gen = makeGen();
-  const findSites = makeFindSites(gen);
+  const findSites = makeFindSites(null);
   try {
     const out = await checkSubmission(pre.sub, {
       gen,
       readPage: (url) => readPage(url),
       draft: (claim, extra) => draftClaim(claim, {
-        ...readers(gen), findDirect: (c) => findDirectEvidence(c),
+        ...readers(gen), findDirect: (c) => findDirectEvidence(c), codeSearchOnly: true,
         findSites: async (c, topic) => {
           const found = await findSites(c, topic);
           const pages = [extra, ...found.pages.filter((p) => p.url !== extra.url)].slice(0, MAX_SITE_PAGES).map((p, i) => ({ ...p, id: `S${i + 1}` }));
@@ -60,7 +60,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         },
       }),
       verify: (claim, d) => verifyDraft(claim, d, { gen }),
-      save: async (claim, d, check, note) => (await saveAgentDraft(admin, claim, d, check, { createdBy: user.id, startedBy: note })).claimId,
+      save: async (claim, d, check, note) => {
+        const saved = await saveAgentDraft(admin, claim, d, check, { createdBy: user.id, startedBy: note });
+        const published = check.pass && searchAutoPublishOn() ? await autoPublish(admin, saved.draftId) : false;
+        return { claimId: saved.claimId, published };
+      },
     });
     if (out.cost_usd) await admin.rpc("add_ai_spend", { p_cost_usd: out.cost_usd });
     // "held" tells the person we kept it for the team, so it goes on the team's Requests list too.

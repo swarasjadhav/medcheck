@@ -101,7 +101,7 @@ function BigButton({ onClick, children, busy = false }) {
   );
 }
 
-export default function ResearchSummary({ query, user, aiOn, onGoToAccount, topics = [], onOpenTopic }) {
+export default function ResearchSummary({ query, user, aiOn, onGoToAccount, topics = [], onOpenTopic, onClaimsAdded }) {
   const claim = query.trim();
   const [state, setState] = useState({ step: "idle" });
   useEffect(() => setState({ step: "idle" }), [claim]);
@@ -154,7 +154,7 @@ export default function ResearchSummary({ query, user, aiOn, onGoToAccount, topi
         {/* The checked rating starts at once: the person already asked for it with the big button. */}
         {out.status === "digest" && out.direct_count > 0 && (
           <div style={{ marginBottom: 14 }}>
-            <AiAnswer query={query} user={user} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} autoStart />
+            <AiAnswer query={query} user={user} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} onClaimsAdded={onClaimsAdded} autoStart />
           </div>
         )}
         {out.status === "digest" && out.direct_count === 0 && (

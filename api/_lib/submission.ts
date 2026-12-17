@@ -22,13 +22,15 @@ export const RATINGS: Rating[] = ["strong", "limited", "unclear", "contradicts"]
 export const RATING_WORDS: Record<Rating, string> = { strong: "True", limited: "Possibly true", unclear: "Unclear", contradicts: "False" };
 export const IN_REVIEW_SUBMISSION =
   "Thanks. Your summary matched the page, and the AI found more evidence. A MedCheck team member reviews every claim the AI drafts, including the rating you picked, and it will appear in MedCheck once they approve it.";
+export const ADDED_SUBMISSION =
+  "Thanks! The AI checked your claim against PubMed and your source, it passed every check, and it's now in MedCheck for everyone, labeled \"Summarized by AI\". A MedCheck team member will still look it over.";
 export const MIN_SUMMARY = 40;
 export const MAX_SUMMARY = 1200;
 
 export type Submission = { claim: string; summary: string; url: string; rating: Rating };
 
 export type SubmissionResult = {
-  status: "in_review" | "held" | "team_only" | "not_accepted";
+  status: "in_review" | "added" | "held" | "team_only" | "not_accepted";
   problems: string[];
   message?: string;
   /** The id the claim will have once a team member approves it, so the person can ask to be told. */
@@ -77,7 +79,7 @@ export type SubmissionDeps = {
   verify: (claim: string, d: Draft) => Promise<CheckResult>;
   /** Saves the draft in the team's review queue, with a note of the rating the person picked. */
   /** Saves the draft for the team. Returns the id the claim will have once approved. */
-  save: (claim: string, d: Draft, check: CheckResult, note: string) => Promise<string | null | undefined>;
+  save: (claim: string, d: Draft, check: CheckResult, note: string) => Promise<string | null | undefined | { claimId: string | null; published: boolean }>;
 };
 
 export async function checkSubmission(sub: Submission, deps: SubmissionDeps): Promise<SubmissionResult> {
@@ -114,9 +116,14 @@ export async function checkSubmission(sub: Submission, deps: SubmissionDeps): Pr
   cost += check.cost_usd;
 
   // 4. The team reviews it. The person's rating is noted for them; the AI's rating isn't shown here.
-  const claimId = await deps.save(sub.claim, d, check, `a person's submission; they rated it "${RATING_WORDS[sub.rating]}"`);
+  const saved = await deps.save(sub.claim, d, check, `a person's submission; they rated it "${RATING_WORDS[sub.rating]}"`);
+  const claimId = saved && typeof saved === "object" ? saved.claimId : saved;
+  const published = Boolean(saved && typeof saved === "object" && saved.published && check.pass);
   return {
-    status: "in_review", problems: [], message: IN_REVIEW_SUBMISSION, cost_usd: Math.round(cost * 1e6) / 1e6,
+    ...(published
+      ? { status: "added" as const, message: ADDED_SUBMISSION }
+      : { status: "in_review" as const, message: IN_REVIEW_SUBMISSION }),
+    problems: [], cost_usd: Math.round(cost * 1e6) / 1e6,
     ...(typeof claimId === "string" && /^[a-z0-9-]{1,80}$/.test(claimId) ? { claim_id: claimId } : {}),
   };
 }

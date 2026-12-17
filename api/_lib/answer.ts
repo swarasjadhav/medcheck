@@ -20,7 +20,8 @@ export const AI_ANSWER_LABEL = "Summarized by AI";
 // 4: a team member now reviews every AI draft before it's shown, so the consent text changed.
 // 5: articles are now found by code (PubMed, Europe PMC, ClinicalTrials.gov, MedlinePlus), and a
 //    checked AI summary can be shown right away, labeled as not yet reviewed, so everyone is asked again.
-export const CONSENT_VERSION = 5;
+// 6: the AI no longer picks search words, and a claim that passes every check is added to MedCheck at once.
+export const CONSENT_VERSION = 6;
 // Never pay twice for the same question: a checked answer is reused for 180 days, and a question
 // the AI couldn't answer isn't retried for 30 days (the team has it on their list by then).
 export const CACHE_DAYS = 180;
@@ -50,7 +51,7 @@ export type AnswerDeps = {
   record: (claim: string, normalized: string, stored: StoredAnswer, cost: number) => Promise<string | null>;
   /** Saves the answer as a draft claim in the team's review queue. Never publishes it.
    *  Returns the id the claim will have once a team member approves it. */
-  saveDraft: (claim: string, d: Draft, check: CheckResult) => Promise<string | null | undefined>;
+  saveDraft: (claim: string, d: Draft, check: CheckResult) => Promise<string | null | undefined | SavedClaim>;
   sendToTeam: (claim: string) => Promise<void>;
   /** Show a checked AI summary and rating to the person right away, labeled as not yet reviewed by
    *  the team (Vercel setting AI_SHOW_ANSWERS_NOW, on unless set to "false"). Off: only the waiting
@@ -90,6 +91,11 @@ const answerOf = (show: boolean | undefined, d: StoredAnswer) => {
   return a ? { answer: a } : {};
 };
 
+/** What saving returns when the claim may also have been added to MedCheck straight away. */
+export type SavedClaim = { claimId: string | null; published: boolean };
+export const ADDED =
+  "This claim passed every check, so it's now in MedCheck for everyone, labeled \"Summarized by AI\". A MedCheck team member will still look it over.";
+
 export type StoredAnswer = Draft & { check: { pass: boolean; reasons: string[] }; team_claim_id?: string | null };
 
 export type AnswerResult =
@@ -126,7 +132,9 @@ export async function runAnswer(rawClaim: unknown, deps: AnswerDeps): Promise<An
 
   // The draft goes to the team first, so the private record can keep the id its claim will have
   // (a person can ask to be told when that claim is approved; the id is not a rating).
-  const teamClaimId = d.status === "ai_draft" ? (await deps.saveDraft(g.text, d, check)) ?? null : null;
+  const saved = d.status === "ai_draft" ? (await deps.saveDraft(g.text, d, check)) ?? null : null;
+  const teamClaimId = saved && typeof saved === "object" ? saved.claimId : saved;
+  const published = Boolean(saved && typeof saved === "object" && saved.published && check.pass);
   const stored: StoredAnswer = { ...d, check: { pass: check.pass, reasons: check.reasons }, team_claim_id: teamClaimId };
   const id = await deps.record(g.text, normalized, stored, cost);
 
@@ -136,6 +144,7 @@ export async function runAnswer(rawClaim: unknown, deps: AnswerDeps): Promise<An
     const thin = d.status === "no_evidence" && !d.pubmed_failed;
     return { http: 200, body: { status: "sent_to_team", message: thin ? NOT_ENOUGH_EVIDENCE : TO_TEAM, ...(thin ? { reason: "not_enough_evidence" } : {}), ...claimIdOf(teamClaimId) } };
   }
+  if (published) return { http: 200, body: { status: "added", message: ADDED, id, ...claimIdOf(teamClaimId), ...answerOf(true, stored) } };
   return { http: 200, body: { status: "in_review", message: IN_REVIEW, id, ...claimIdOf(teamClaimId), ...answerOf(deps.showNow, stored) } };
 }
 

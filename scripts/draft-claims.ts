@@ -48,7 +48,7 @@ async function main() {
     if (isKnown(known, g.text)) { console.log(`ALREADY HAVE IT: ${g.text}`); continue; }
     remember(known, g.text);
     try {
-      const draft = await draftClaim(g.text, { ...readers(client), findSites: makeFindSites(client), findDirect: (c) => findDirectEvidence(c) });
+      const draft = await draftClaim(g.text, { ...readers(client), findSites: makeFindSites(null), findDirect: (c) => findDirectEvidence(c), codeSearchOnly: true });
       spent += draft.cost_usd;
       if (draft.status !== "ai_draft") {
         console.log(`NO DRAFT (${draft.status}${draft.category ? `, ${draft.category}` : ""}): ${g.text}`);

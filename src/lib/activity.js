@@ -43,7 +43,7 @@ function write(activity, storage) {
 }
 
 /** Pure: returns a new activity with one event added. kind is "read" or "quiz". */
-export function addEvent(activity, kind, { claimId, correct = false, now = new Date() } = {}) {
+export function addEvent(activity, kind, { claimId = "", correct = false, now = new Date() } = {}) {
   const day = dayKey(now);
   const days = { ...activity.days };
   const today = { read: 0, quiz: 0, correct: 0, ...(days[day] || {}) };

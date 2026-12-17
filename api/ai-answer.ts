@@ -16,7 +16,7 @@ import { makeGen } from "./_lib/gemini.js";
 import { makeFindSites } from "./_lib/sites.js";
 import { CACHE_DAYS, runAnswer, runQuick, type StoredAnswer } from "./_lib/answer.js";
 import { collectSources, findDirectEvidence, findQuickLinks } from "./_lib/quicklinks.js";
-import { saveAgentDraft } from "./_lib/drafts.js";
+import { autoPublish, saveAgentDraft, searchAutoPublishOn } from "./_lib/drafts.js";
 import { adminClient, dailyBudgetUsd, startPost, userFromRequest } from "./_lib/server.js";
 import { verifyDraft } from "./_lib/verify.js";
 
@@ -57,7 +57,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     try {
       const out = await runDigest(req.body?.claim, {
         ...checks,
-        collect: async (claim, wider) => collectSources(claim, undefined, undefined, wider),
+        collect: async (claim) => collectSources(claim),
         budgetOk: async () => {
           const { data, error } = await admin.rpc("take_ai_quota", { p_user: null, p_user_limit: 0, p_budget_usd: dailyBudgetUsd() });
           return !error && data === true;
@@ -104,7 +104,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const { data, error } = await admin.rpc("take_ai_quota", { p_user: user!.id, p_user_limit: limit, p_budget_usd: dailyBudgetUsd() });
         return !error && data === true;
       },
-      draft: (claim) => draftClaim(claim, { ...readers(gen), findSites: makeFindSites(gen), findDirect: (c) => findDirectEvidence(c) }),
+      draft: (claim) => draftClaim(claim, { ...readers(gen), findSites: makeFindSites(null), findDirect: (c) => findDirectEvidence(c), codeSearchOnly: true }),
       verify: (claim, d) => verifyDraft(claim, d, { gen }),
       addSpend: async (usd) => { await admin.rpc("add_ai_spend", { p_cost_usd: usd }); },
       record: async (claim, normalized, stored, cost) => {
@@ -113,8 +113,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           .select("id").single();
         return data?.id ?? null;
       },
-      // Saved for the team to review. Never published by code.
-      saveDraft: async (claim, d, check) => (await saveAgentDraft(admin, claim, d, check, { startedBy: "a person's AI search" })).claimId,
+      // Added to MedCheck at once when it passed every check and both switches allow it.
+      saveDraft: async (claim, d, check) => {
+        const saved = await saveAgentDraft(admin, claim, d, check, { startedBy: "a person's AI search" });
+        const published = check.pass && searchAutoPublishOn() ? await autoPublish(admin, saved.draftId) : false;
+        return { claimId: saved.claimId, published };
+      },
       sendToTeam: async (claim) => { await admin.from("claim_requests").insert({ user_id: user!.id, claim_text: claim }); },
     });
     return res.status(out.http).json(out.body);

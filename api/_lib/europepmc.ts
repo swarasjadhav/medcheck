@@ -39,17 +39,6 @@ export function europePmcQuery(words: string[]): string {
   return `(${clean.map((w) => `"${w}"`).join(" AND ")}) AND SRC:MED AND HAS_ABSTRACT:y AND LANG:eng`;
 }
 
-const SAFE_PHRASE = /^[a-z0-9][a-z0-9 '-]{1,39}$/i;
-/** A wider search: any topic phrase AND any outcome phrase (synonyms included). Pure. */
-export function europePmcGroupsQuery(topic: string[], outcome: string[]): string {
-  const group = (list: string[]) => {
-    const ok = list.map((p) => p.trim().toLowerCase().replace(/'/g, "")).filter((p) => SAFE_PHRASE.test(p)).slice(0, 6);
-    if (!ok.length) throw new Error("No usable search words");
-    return `(${ok.map((p) => `"${p}"`).join(" OR ")})`;
-  };
-  return `${group(topic)} AND ${group(outcome)} AND SRC:MED AND HAS_ABSTRACT:y AND LANG:eng`;
-}
-
 const plain = (s: unknown) => String(s ?? "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
 
 /** Parses a Europe PMC search answer (format=json, resultType=lite). Pure. */
@@ -86,6 +75,3 @@ export async function searchEuropePmc(words: string[], max = 8, query = europePm
   return parseEuropePmc(await res.json()).slice(0, max);
 }
 
-/** The wider search with synonyms: any topic phrase AND any outcome phrase. */
-export const searchEuropePmcGroups = (topic: string[], outcome: string[], max = 8) =>
-  searchEuropePmc([], max, europePmcGroupsQuery(topic, outcome));

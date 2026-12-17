@@ -80,8 +80,8 @@ test("the direct evidence for the AI: PubMed and Europe PMC studies as full reco
   assert.deepEqual(fetched, ["444", "111", "222", "333"]);
   assert.equal(recs.length, 4);
   const many = await findDirectEvidence("Does chewing gum help you focus?", fakeDeps({
-    esearch: async () => ({ count: 30, pmids: Array.from({ length: 6 }, (_, i) => String(100 + i)) }),
-    europepmc: async () => Array.from({ length: 8 }, (_, i) => hit(String(200 + i))),
+    esearch: async () => ({ count: 30, pmids: Array.from({ length: 20 }, (_, i) => String(100 + i)) }),
+    europepmc: async () => Array.from({ length: 12 }, (_, i) => hit(String(200 + i))),
     efetch: async (ids) => ids.map((p) => rec(p)),
   }));
   assert.equal(many.length, MAX_DIRECT_STUDIES);

@@ -20,6 +20,7 @@ import { smallTalk, looksLikeClaim, NOT_A_CLAIM_TEXT } from "../lib/small-talk.j
 import { AnswerBody, ConsentBox, agreeToAi, useAiAnswersOn } from "../AiAnswer.jsx";
 import ScreenshotCheck from "../ScreenshotCheck.jsx";
 import { SAFE_SOURCE_LINK, SourceList } from "../SourceResults.jsx";
+import { DigestView } from "../ResearchSummary.jsx";
 import { COLORS, SANS, ClaimRow, ScreenTitle, Verdict, secondaryButton } from "../ui.jsx";
 
 const STARTERS = ["Hi!", "Tell me a health fact", "Does cracking your knuckles cause arthritis?", "Is sugar bad for kids' behavior?", "Do energy drinks dehydrate you?"];
@@ -52,6 +53,27 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, o
   const askAi = async (question, id, ready = () => {}) => {
     let links = null;
     try {
+      // Every source code found, each summarized by the AI, plus an overall summary (one quick AI call).
+      const digest = await callApi("ai-answer", { claim: question, digest: true });
+      if (digest.status === "digest" || digest.status === "not_enough") {
+        links = [];
+        replace(id, { kind: "links", links, digest, pending: true });
+        ready();
+      } else if (digest.status === "links") {
+        links = (digest.links || []).filter((l) => SAFE_LINK.test(String(l.url)));
+        replace(id, { kind: "links", links, pending: true });
+        ready();
+      } else if (digest.status !== "advice") {
+        replace(id, { kind: "ai", out: digest });
+        return;
+      }
+    } catch (e) {
+      if (e.message === "consent_needed") {
+        replace(id, { kind: "consent" });
+        return;
+      }
+    }
+    if (links === null) try {
       const quick = await callApi("ai-answer", { claim: question, quick: true });
       if (quick.status === "links") {
         links = (quick.links || []).filter((l) => SAFE_LINK.test(String(l.url)));
@@ -265,6 +287,20 @@ function BotReply({ m, topics, onOpenTopic, onGoToAccount, onAgree, onCancel, on
 // labeled as not reviewed. The team's checked rating comes later, once a team member approves it.
 function QuickLinks({ m, topics, onOpenTopic }) {
   const muted = { fontSize: 13, color: COLORS.muted };
+  if (m.digest) {
+    return (
+      <div>
+        {m.digest.status === "digest" ? <DigestView out={m.digest} /> : <p style={{ margin: "0 0 8px" }}>{m.digest.message}</p>}
+        {m.pending && (
+          <p style={{ margin: "8px 0 0", display: "flex", alignItems: "center", gap: 8, ...muted }}>
+            <Bot size={16} aria-hidden="true" /> I'm also working out a checked rating. That takes a few minutes, and you can keep chatting.
+          </p>
+        )}
+        {m.out && <AnswerBody out={m.out} query={m.question} topics={topics} onOpenTopic={onOpenTopic} />}
+        {m.error && <p style={{ margin: 0 }}>{m.error}</p>}
+      </div>
+    );
+  }
   return (
     <div>
       <p style={{ margin: "0 0 8px" }}>

@@ -102,7 +102,7 @@ export default function AiAnswer({ query, user, onGoToAccount, topics = [], onOp
     <div style={box}>
       <button style={primaryButton} onClick={ask} disabled={state.step === "asking"}>
         <Bot size={15} aria-hidden="true" style={{ marginRight: 6, verticalAlign: "-2px" }} />
-        {state.step === "asking" ? "The AI is reading the studies… this can take a few minutes" : "Have the AI summarize these articles and rate the claim"}
+        {state.step === "asking" ? "The AI is reading the studies… this can take a few minutes" : "Rate this claim (a checked rating takes a few minutes)"}
       </button>
       {state.step === "error" && <p role="alert" style={{ color: COLORS.rust, margin: "6px 0 0" }}>{state.error}</p>}
     </div>

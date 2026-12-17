@@ -11,7 +11,7 @@ let fetcher: FetchLike = (url, init) => fetch(url, init);
 /** Tests swap in a fake fetch so nothing reaches ClinicalTrials.gov. */
 export function _setTrialsFetch(f: FetchLike) { fetcher = f; }
 
-export type Trial = { nctId: string; title: string; status: string; hasResults: boolean; url: string };
+export type Trial = { nctId: string; title: string; status: string; hasResults: boolean; url: string; summary?: string };
 
 const STATUS: Record<string, string> = {
   COMPLETED: "Completed", RECRUITING: "Recruiting", ACTIVE_NOT_RECRUITING: "Active, not recruiting",
@@ -30,9 +30,10 @@ export function parseTrials(body: unknown): Trial[] {
     const title = String(id.briefTitle ?? "").replace(/\s+/g, " ").trim();
     if (!/^NCT\d{8}$/.test(nctId) || !title) continue;
     const raw = String(s?.protocolSection?.statusModule?.overallStatus ?? "UNKNOWN");
+    const summary = String(s?.protocolSection?.descriptionModule?.briefSummary ?? "").replace(/\s+/g, " ").trim().slice(0, 1200);
     out.push({
       nctId, title, status: STATUS[raw] ?? "Status unknown", hasResults: s?.hasResults === true,
-      url: `https://clinicaltrials.gov/study/${nctId}`,
+      url: `https://clinicaltrials.gov/study/${nctId}`, ...(summary ? { summary } : {}),
     });
   }
   return out;

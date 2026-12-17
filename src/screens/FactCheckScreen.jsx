@@ -7,7 +7,7 @@ import { COLORS, SANS, SERIF, ClaimRow, ScreenTitle, SectionLabel, secondaryButt
 import { requestClaim } from "../lib/reports.js";
 import AiAnswer, { useAiAnswersOn } from "../AiAnswer.jsx";
 import ScreenshotCheck from "../ScreenshotCheck.jsx";
-import SourceResults from "../SourceResults.jsx";
+import ResearchSummary from "../ResearchSummary.jsx";
 
 // Shown when we haven't reviewed a claim, so people can check it themselves.
 const CHECK_IT_YOURSELF = [
@@ -56,24 +56,19 @@ function NotReviewedCard({ query, closeOnly, aiOn, user, onGoToAccount, topics, 
       }}
     >
       <h2 style={{ fontFamily: SERIF, fontSize: 17, fontWeight: 600, color: COLORS.dark, margin: "0 0 6px" }}>
-        This claim isn't in MedCheck yet
+        What the research says
       </h2>
-      <SourceResults query={query} />
-      {aiOn ? (
-        <>
-          <p style={{ margin: "0 0 10px" }}>
-            The AI can read the studies from PubMed and trusted health sites on this claim, then give you a summary
-            and a rating. It only uses the articles it was given, and every sentence names its source.
-          </p>
-          <div style={{ marginBottom: 14 }}>
-            <AiAnswer query={query} user={user} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} onClaimsAdded={onClaimsAdded} />
-          </div>
-        </>
-      ) : (
+      <p style={{ margin: "0 0 10px", fontSize: 13 }}>The MedCheck team hasn't reviewed this claim yet, so here's what we found in trusted health sources.</p>
+      <ResearchSummary query={query} user={user} aiOn={aiOn} onGoToAccount={onGoToAccount} />
+      {aiOn && user ? (
+        <div style={{ marginBottom: 14 }}>
+          <AiAnswer query={query} user={user} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} onClaimsAdded={onClaimsAdded} />
+        </div>
+      ) : !aiOn ? (
         <p style={{ margin: "0 0 12px" }}>
-          That doesn't mean it's true or false. Searching trusted health sites with AI isn't turned on in this version of the app yet.
+          A summary and rating by AI isn't turned on in this version of the app yet.
         </p>
-      )}
+      ) : null}
       <div style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 600, color: COLORS.dark, marginBottom: 6 }}>
         <Lightbulb size={15} aria-hidden="true" /> Check it yourself
       </div>

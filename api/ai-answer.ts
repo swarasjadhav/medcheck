@@ -9,16 +9,23 @@
 // Every answer is checked by a second AI and saved as a draft for the team. No AI rating is shown:
 // a draft appears in the claims list only after a team member approves it. Order: api/_lib/answer.ts.
 import type { VercelRequest, VercelResponse } from "@vercel/node";
-import { draftClaim, readers } from "./_lib/agent.js";
+import { costUsd, draftClaim, makeAsk, readers } from "./_lib/agent.js";
+import { runDigest } from "./_lib/digest.js";
+import { normalizeClaim } from "./_lib/safety.js";
 import { makeGen } from "./_lib/gemini.js";
 import { makeFindSites } from "./_lib/sites.js";
 import { CACHE_DAYS, runAnswer, runQuick, type StoredAnswer } from "./_lib/answer.js";
-import { findDirectEvidence, findQuickLinks } from "./_lib/quicklinks.js";
+import { collectSources, findDirectEvidence, findQuickLinks } from "./_lib/quicklinks.js";
 import { saveAgentDraft } from "./_lib/drafts.js";
 import { adminClient, dailyBudgetUsd, startPost, userFromRequest } from "./_lib/server.js";
 import { verifyDraft } from "./_lib/verify.js";
 
 export const config = { maxDuration: 300 };
+
+// The source digest is the same for everyone who searches the same words, and holds nothing
+// personal, so a copy of this server function reuses it for 12 hours instead of paying again.
+const digestCache = new Map<string, { at: number; body: Record<string, unknown> }>();
+const DIGEST_CACHE_MS = 12 * 3_600_000;
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!startPost(req, res)) return;
@@ -44,6 +51,34 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return data?.version ?? 0;
     },
   };
+  if (req.body?.digest === true) {
+    // Every source code found, each summarized by the AI from its own text, plus an overall summary.
+    // One AI call. It counts toward the app's daily AI budget, not the person's daily AI answers.
+    try {
+      const out = await runDigest(req.body?.claim, {
+        ...checks,
+        collect: async (claim) => collectSources(claim),
+        budgetOk: async () => {
+          const { data, error } = await admin.rpc("take_ai_quota", { p_user: null, p_user_limit: 0, p_budget_usd: dailyBudgetUsd() });
+          return !error && data === true;
+        },
+        ask: makeAsk(gen),
+        cached: (claim) => {
+          const hit = digestCache.get(normalizeClaim(claim));
+          return hit && Date.now() - hit.at < DIGEST_CACHE_MS ? hit.body : null;
+        },
+        remember: (claim, body) => {
+          if (digestCache.size > 1000) digestCache.clear();
+          digestCache.set(normalizeClaim(claim), { at: Date.now(), body });
+        },
+        cost: (u) => costUsd({ input: u.input_tokens, output: u.output_tokens }),
+        addSpend: async (usd) => { await admin.rpc("add_ai_spend", { p_cost_usd: usd }); },
+      });
+      return res.status(out.http).json(out.body);
+    } catch {
+      return res.status(500).json({ error: "The AI couldn't summarize the sources right now. Please try again later." });
+    }
+  }
   if (req.body?.quick === true) {
     try {
       const out = await runQuick(req.body?.claim, { ...checks, links: (claim) => findQuickLinks(claim) });

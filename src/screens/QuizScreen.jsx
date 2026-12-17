@@ -5,6 +5,7 @@ import { Check, X, RotateCcw, ArrowRight } from "lucide-react";
 import { EVIDENCE_LEVELS, LEVEL_ORDER } from "../evidence-levels.js";
 import { COLORS, SANS, SERIF, ClaimRow, SectionLabel, primaryButton, secondaryButton } from "../ui.jsx";
 import DailyMyth from "../DailyMyth.jsx";
+import { recordActivity } from "../lib/activity.js";
 
 const QUESTIONS_PER_ROUND = 6;
 
@@ -160,7 +161,11 @@ export default function QuizScreen({ topics, onOpenTopic }) {
           return (
             <button
               key={level}
-              onClick={() => !answer && setAnswers((a) => [...a.slice(0, index), level])}
+              onClick={() => {
+                if (answer) return;
+                setAnswers((a) => [...a.slice(0, index), level]);
+                recordActivity("quiz", { correct: level === topic.verdict });
+              }}
               disabled={Boolean(answer)}
               aria-pressed={chosen}
               style={{

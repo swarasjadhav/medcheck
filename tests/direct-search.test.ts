@@ -85,7 +85,7 @@ test("the direct evidence for the AI: PubMed and Europe PMC studies as full reco
     efetch: async (ids) => ids.map((p) => rec(p)),
   }));
   assert.equal(many.length, MAX_DIRECT_STUDIES);
-  assert.deepEqual(await findDirectEvidence("vaccines", fakeDeps()), []);
+  assert.deepEqual(await findDirectEvidence("is it true", fakeDeps()), []);
   assert.deepEqual(await findDirectEvidence("chewing gum focus", fakeDeps({ esearch: async () => { throw new Error("x"); }, europepmc: async () => { throw new Error("x"); } })), []);
 });
 

@@ -68,6 +68,7 @@ export const NOTE_RULES = `How to write each note:
   - A claim about healthy people, or about kids, is tested by studies in those people (or reviews that report them). Studies only in patients with a disease are not about it.
   - A claim that names no group of people is about people in general. A study only in people with a particular disease or condition (for example only people with IBS, sleep apnea or after a course of antibiotics) is still relevant: give its direction as usual and set narrower_group to true.
   - A claim about a product or habit (a tea, a cleanse, a way of sleeping) is tested by studies of that product or habit, not of a related medicine.
+  - A claim about people's bodies (teeth, skin, hair, organs) is tested by studies in people or of natural human tissue. A lab test of a man-made material or device (fillings, composites, crowns, dentures, braces or brackets soaked in a drink, for example) is not about it: relevant false.
   - A claim that people need some amount of something, or that X causes Y, is tested by studies of X and Y even when they don't use the claim's exact words. Example: studies of daily salt intake and health test a claim that people need a teaspoon of salt a day.
 - supports means the study found all of what the claim says. If the claim says "dramatically", "always" or "automatically" and the study found a smaller or less certain effect, it is mixed with small_effect, not supports.
 - humans: true if the study, or the studies a review pooled, were done in people.

@@ -58,9 +58,10 @@ export function digestPrompt(claim: string, items: SourceItem[]): string {
 - relation:
   - direct: it actually studies or discusses what the claim says (its cause or habit AND its outcome). Example, for "coffee stains teeth": a study of how coffee changes tooth color.
   - related: it doesn't test the claim itself, but tests something close that helps answer it: the claim's main ingredient or a very similar treatment for the same outcome, or the same thing for a closely related outcome. Example, for "green tea bags help dark eye circles": a trial of a caffeine or green tea eye cream for dark circles, or of cold compresses for under-eye puffiness.
-  - not_relevant: anything else, including studies that only share a few words with the claim (a dental filling soaked in coffee in a lab, for a claim about coffee and teeth, unless it reports the coffee staining).
+  - not_relevant: anything else, including studies that only share a few words with the claim. A lab test of a man-made material or device (fillings, composites, crowns, dentures, brackets) is not_relevant to a claim about people's own teeth or bodies.
 - finding: what the source found about the claim as written (supports, contradicts, no_effect, mixed or unclear). For a related source, what it found about its own question, judged as evidence for or against the claim.
 - summary: 1 or 2 short sentences saying what this source found, using only its own text. Say who or what was studied (people, teeth in a lab, animals) when the text says. For a related source, say what it tested (for example "This tested a caffeine eye gel, not tea bags."). Leave it empty if not_relevant.
+If the claim is a broad question (like "is sugar bad for you"), sources on the main health effects of that thing are direct.
 Then write overall: 2 to 4 sentences. If no source is direct, start by saying plainly that no study tested this exact claim, then say what the related research suggests and why it is only indirect evidence. Say how strong it looks (many people or few, reviews or single studies, lab or real life) and what is still unknown. Every overall sentence lists the ids it comes from in its ids field. Never write ids like R1 in any summary or overall text: the app adds numbered links itself. Never guess beyond the sources.
 ${NOTE_RULES}
 ${wrap("claim", claim)}

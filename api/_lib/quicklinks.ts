@@ -48,7 +48,11 @@ const STOP = new Set(("the and you your are can for its not too get use how why 
 /** The words that say what the claim is about: 3 letters or more, common words left out. Pure. */
 export function quickWords(claim: string, max = 5): string[] {
   const words = claim.toLowerCase().replace(/[’']/g, "").match(/[a-z][a-z0-9-]{2,}/g) ?? [];
-  return [...new Set(words.filter((w) => !STOP.has(w)))].slice(0, max);
+  const kept = [...new Set(words.filter((w) => !STOP.has(w)))].slice(0, max);
+  // Everyday questions like "is sugar bad for you" or "are vegetables good" leave one real word once
+  // the common words are gone. They're asking about health in general, so search that word with
+  // "health" (sugar AND health) instead of finding nothing.
+  return kept.length === 1 ? [kept[0], "health"] : kept;
 }
 
 /** A page counts only when it names most of the claim's words, so a search on "gum" doesn't bring up gum disease. Pure. */

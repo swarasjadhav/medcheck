@@ -23,6 +23,9 @@ function fake(over: Partial<QuickDeps> = {}) {
 test("quick words keep what the claim is about and drop common words", () => {
   assert.deepEqual(quickWords("Does chewing gum help you focus?"), ["chewing", "gum", "focus"]);
   assert.deepEqual(quickWords("Is it true?"), []);
+  // An everyday question with one real word searches that word with "health".
+  assert.deepEqual(quickWords("is sugar bad for you"), ["sugar", "health"]);
+  assert.deepEqual(quickWords("are vegetables good"), ["vegetables", "health"]);
   assert.ok(quickWords("a b c d e f g h one two three four five six seven").length <= 5);
 });
 
@@ -44,9 +47,9 @@ test("instant links: MedlinePlus pages about the claim first, then PubMed studie
   for (const t of terms) for (const w of ["chewing", "gum", "focus"]) assert.ok(t.includes(`${w}[`), t);
 });
 
-test("instant links: a claim of fewer than 2 words gets none, and a slow or broken lookup is left out", async () => {
+test("instant links: a claim with no real words gets none, and a slow or broken lookup is left out", async () => {
   const { d } = fake();
-  assert.deepEqual(await findQuickLinks("vaccines?", d), []);
+  assert.deepEqual(await findQuickLinks("is it true?", d), []);
   const slow = fake({ medlineplus: () => new Promise(() => {}) }).d;
   const links = await findQuickLinks("Does chewing gum help you focus?", slow, 50);
   assert.deepEqual(links.map((l) => l.source), ["PubMed"]);

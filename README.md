@@ -63,7 +63,7 @@ cp .env.example .env.local   # then fill in the Supabase values (optional)
 npm run dev
 ```
 
-Without the Supabase values the app still runs: sign-in is hidden and saved claims stay on the device. Setup steps for Supabase, the website and the app stores are in our build and launch guide.
+Without the Supabase values the app still runs: sign-in is hidden and saved claims stay on the device. Setup steps for Supabase, the website and the app stores are in our [build and launch guide](docs/launch.md).
 
 Then open the address it prints, usually http://localhost:5173.
 
@@ -83,7 +83,7 @@ npm run app:android   # open Android Studio (any computer)
 npm run app:ios       # open Xcode (Mac with Xcode 26 or newer)
 ```
 
-Run `npm run app:sync` after every change, before building a new release. The home screen widget needs one extra setup step in Xcode: see `docs/widget.md`. If you change the icon or splash screens in `assets/`, run `npm run app:icons` first. Signing, testing and store upload are in our build and launch guide. Signing keys (`.jks`) must never be committed.
+Run `npm run app:sync` after every change, before building a new release. The home screen widget needs one extra setup step in Xcode: see `docs/widget.md`. If you change the icon or splash screens in `assets/`, run `npm run app:icons` first. Signing, testing and store upload are in our [build and launch guide](docs/launch.md). Signing keys (`.jks`) must never be committed.
 
 ## How the code is organized
 

@@ -15,7 +15,8 @@ import { normalizeClaim } from "./_lib/safety.js";
 import { makeGen } from "./_lib/gemini.js";
 import { makeFindSites } from "./_lib/sites.js";
 import { CACHE_DAYS, runAnswer, runQuick, type StoredAnswer } from "./_lib/answer.js";
-import { collectSources, findDirectEvidence, findQuickLinks } from "./_lib/quicklinks.js";
+import { collectSources, findDirectEvidence, findQuickLinks, sourceDeps } from "./_lib/quicklinks.js";
+import { makeBraveSearch, makeWebSiteSearch } from "./_lib/websearch.js";
 import { autoPublish, saveAgentDraft, searchAutoPublishOn } from "./_lib/drafts.js";
 import { adminClient, dailyBudgetUsd, startPost, userFromRequest } from "./_lib/server.js";
 import { verifyDraft } from "./_lib/verify.js";
@@ -57,7 +58,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     try {
       const out = await runDigest(req.body?.claim, {
         ...checks,
-        collect: async (claim) => collectSources(claim),
+        // Code searches; when the databases have little, trusted health websites too (BRAVE_SEARCH_API_KEY).
+        collect: async (claim) => collectSources(claim, sourceDeps()),
         budgetOk: async () => {
           const { data, error } = await admin.rpc("take_ai_quota", { p_user: null, p_user_limit: 0, p_budget_usd: dailyBudgetUsd() });
           return !error && data === true;
@@ -88,6 +90,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
   }
 
+  const brave = makeBraveSearch();
   try {
     const out = await runAnswer(req.body?.claim, {
       ...checks,
@@ -104,7 +107,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const { data, error } = await admin.rpc("take_ai_quota", { p_user: user!.id, p_user_limit: limit, p_budget_usd: dailyBudgetUsd() });
         return !error && data === true;
       },
-      draft: (claim) => draftClaim(claim, { ...readers(gen), findSites: makeFindSites(null), findDirect: (c) => findDirectEvidence(c), codeSearchOnly: true }),
+      draft: (claim) => draftClaim(claim, { ...readers(gen), findSites: makeFindSites(null, { webSearch: brave ? makeWebSiteSearch(brave) : null }), findDirect: (c) => findDirectEvidence(c), codeSearchOnly: true }),
       verify: (claim, d) => verifyDraft(claim, d, { gen }),
       addSpend: async (usd) => { await admin.rpc("add_ai_spend", { p_cost_usd: usd }); },
       record: async (claim, normalized, stored, cost) => {

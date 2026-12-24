@@ -17,8 +17,9 @@ import { Refs } from "./ResearchSummary.jsx";
 export const CONSENT_TEXT =
   "To answer, MedCheck sends what you type, or a screenshot you choose, to Google's Gemini, an AI service. " +
   "It doesn't send your name or email, but a screenshot can show names or faces, so crop those out first. " +
-  "MedCheck's own code finds the articles in PubMed, Europe PMC, MedlinePlus and ClinicalTrials.gov from your words; " +
-  "the AI never searches. It only summarizes those articles and rates the claim, and a second AI checks every sentence against them. " +
+  "MedCheck's own code finds the articles in PubMed, Europe PMC, MedlinePlus and ClinicalTrials.gov from your words, " +
+  "and when those have little, searches trusted health websites through Brave Search, which also gets the words you type. " +
+  "The AI never searches. It only summarizes those articles and rates the claim, and a second AI checks every sentence against them. " +
   "If a general health claim passes every check, your question (never your name) is added to MedCheck for everyone, labeled " +
   "\"Summarized by AI\", and the MedCheck team still looks it over. " +
   "Google may keep what is sent and, on its free service, use it to improve its products, so don't type or " +

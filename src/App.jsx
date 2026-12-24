@@ -35,7 +35,7 @@ const TABS = [
 const PAGE_TITLES = {
   feed: "MedCheck: what the evidence says about health claims",
   check: "Check a claim · MedCheck",
-  ask: "Ask MedCheck · MedCheck",
+  ask: "Ask Sage · MedCheck",
   quiz: "Quiz · MedCheck",
   saved: "Saved claims · MedCheck",
   account: "Account · MedCheck",

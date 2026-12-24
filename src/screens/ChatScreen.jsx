@@ -1,4 +1,4 @@
-// Ask MedCheck: a chat for health claims. One question at a time, and every reply follows the
+// Ask Sage (the name lives in lib/assistant.js): a chat for health claims. One question at a time, and every reply follows the
 // same rules as search:
 //   1. A claim already in MedCheck is shown only when it's really the same claim (sameClaims in
 //      lib/search.js), with its verdict. Free, no AI.
@@ -16,7 +16,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { Bot, Send } from "lucide-react";
 import { callApi } from "../lib/api.js";
 import { sameClaims } from "../lib/search.js";
-import { smallTalk, looksLikeClaim, NOT_A_CLAIM_TEXT } from "../lib/small-talk.js";
+import { smallTalk, claimProblem } from "../lib/small-talk.js";
+import { ASSISTANT_NAME, ASSISTANT_TAGLINE } from "../lib/assistant.js";
 import { AnswerBody, ConsentBox, agreeToAi, useAiAnswersOn } from "../AiAnswer.jsx";
 import ScreenshotCheck from "../ScreenshotCheck.jsx";
 import { SAFE_SOURCE_LINK, SourceList } from "../SourceResults.jsx";
@@ -24,10 +25,10 @@ import { DigestView } from "../ResearchSummary.jsx";
 import { COLORS, SANS, ClaimRow, ScreenTitle, Verdict, secondaryButton } from "../ui.jsx";
 
 const STARTERS = ["Hi!", "Tell me a health fact", "Does cracking your knuckles cause arthritis?", "Is sugar bad for kids' behavior?", "Do energy drinks dehydrate you?"];
-const NOT_COVERED = "The trusted sources didn't give a checked answer for this, so I won't guess.";
+const NOT_COVERED = "The trusted sources didn't give me a checked answer for this one, and I'd rather be honest than guess.";
 // The instant links only ever point at MedlinePlus and PubMed.
 const SAFE_LINK = SAFE_SOURCE_LINK;
-const AI_OFF = "This claim isn't in MedCheck yet. Searching trusted health sites with AI isn't turned on in this version of the app yet, so I can't look it up right now.";
+const AI_OFF = "This claim isn't in MedCheck yet, and AI summaries aren't turned on in this version of the app, so I can't look it up right now. Sorry about that!";
 
 let saved = []; // keeps the conversation while switching screens, until the app is closed
 
@@ -66,6 +67,9 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, o
         links = (digest.links || []).filter((l) => SAFE_LINK.test(String(l.url)));
         replace(id, { kind: "links", links, pending: true });
         ready();
+      } else if (digest.status === "not_a_claim") {
+        replace(id, { kind: "text", text: digest.message });
+        return;
       } else if (digest.status !== "advice") {
         replace(id, { kind: "ai", out: digest });
         return;
@@ -126,7 +130,7 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, o
   const onOffer = (action) => {
     if (action === "fact") send("Tell me a health fact");
     else {
-      add({ from: "bot", kind: "text", text: "Sure! Type a health claim you've heard, like \"Does sugar make kids hyperactive?\", and I'll check it." });
+      add({ from: "bot", kind: "text", text: "Yay, let's do it! Type a health claim you've heard, like \"Does sugar make kids hyperactive?\", and I'll dig into the research." });
       input.current?.focus();
     }
   };
@@ -137,12 +141,15 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, o
       add({ from: "bot", kind: "reviewed", question, results: same });
       return;
     }
-    // "?", one letter or one word isn't a claim: no AI search and no team request.
-    if (!looksLikeClaim(question)) {
-      add({ from: "bot", kind: "text", text: NOT_A_CLAIM_TEXT });
+    // "?", one word, a keyboard mash or just a topic ("what is sugar") isn't a claim: a friendly
+    // nudge with an example built from their words, and no AI search or team request.
+    const problem = claimProblem(question);
+    if (problem) {
+      add({ from: "bot", kind: "text", text: problem.message });
       return;
     }
-    // Not one of MedCheck's claims: the AI searches PubMed and the trusted health sites. Loosely
+    // Not one of MedCheck's claims: our code searches PubMed and the trusted health sites, and the
+    // AI only reads and summarizes what code found. Loosely
     // similar claims aren't listed, because they answer a different question.
     if (!aiOn) {
       add({ from: "bot", kind: "text", text: AI_OFF });
@@ -164,7 +171,7 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, o
   return (
     <div style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0, background: COLORS.bg }}>
       <div style={{ flex: 1, overflowY: "auto", padding: "20px 20px 8px" }}>
-        <ScreenTitle title="Ask MedCheck" subtitle="Say hi, or ask about a health claim. Answers come only from reviewed claims, PubMed and trusted health sites, with links." />
+        <ScreenTitle title={`Ask ${ASSISTANT_NAME}`} subtitle={`${ASSISTANT_NAME} is ${ASSISTANT_TAGLINE}. Say hi, or ask about a health claim you've heard. Answers come only from reviewed claims, research databases and trusted health sites, always with links.`} />
         {messages.length === 0 && (
           <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 12 }}>
             {STARTERS.map((s) => (
@@ -181,8 +188,8 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, o
                 </div>
               ) : (
                 <div style={{ width: "100%", background: COLORS.white, border: `1px solid ${COLORS.border}`, borderRadius: "16px 16px 16px 4px", padding: "12px 14px", fontFamily: SANS, fontSize: 14.5, color: COLORS.dark }}>
-                  <span className="sr-only">MedCheck: </span>
-                  <BotReply m={m} {...{ topics, onOpenTopic, onGoToAccount, busy }} onOffer={onOffer} onAgree={async () => {
+                  <span className="sr-only">{ASSISTANT_NAME}: </span>
+                  <BotReply m={m} {...{ topics, onOpenTopic, onGoToAccount, busy }} onOffer={onOffer} onAsk={send} onAgree={async () => {
                     try {
                       await agreeToAi();
                       replace(m.id, { kind: "waiting" });
@@ -209,7 +216,7 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, o
           ref={input}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="Say hi or ask about a health claim"
+          placeholder={`Say hi to ${ASSISTANT_NAME} or ask about a health claim`}
           maxLength={200}
           autoComplete="off"
           enterKeyHint="send"
@@ -223,7 +230,7 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, o
   );
 }
 
-function BotReply({ m, topics, onOpenTopic, onGoToAccount, onAgree, onCancel, onOffer, busy }) {
+function BotReply({ m, topics, onOpenTopic, onGoToAccount, onAgree, onCancel, onOffer, onAsk, busy }) {
   const rows = (list) => list.map((t) => <ClaimRow key={t.id} topic={t} onOpen={onOpenTopic} />);
   const offers = m.offers?.length ? (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
@@ -255,7 +262,7 @@ function BotReply({ m, topics, onOpenTopic, onGoToAccount, onAgree, onCancel, on
   if (m.kind === "reviewed") {
     return (
       <>
-        <p style={{ margin: "0 0 10px" }}>MedCheck has already checked this claim.</p>
+        <p style={{ margin: "0 0 10px" }}>Good news, our team has already checked this one!</p>
         <Verdict level={m.results[0].verdict} />
         <p style={{ margin: "0 0 10px" }}>{m.results[0].short}</p>
         {rows(m.results)}
@@ -266,7 +273,7 @@ function BotReply({ m, topics, onOpenTopic, onGoToAccount, onAgree, onCancel, on
   if (m.kind === "signin") {
     return (
       <>
-        <p style={{ margin: "0 0 10px" }}>This claim isn't in MedCheck yet. Sign in and I'll search PubMed and trusted health sites for you.</p>
+        <p style={{ margin: "0 0 10px" }}>Ooh, MedCheck hasn't checked this one yet. Sign in and I'll find the research and explain it for you.</p>
         <button style={secondaryButton} onClick={onGoToAccount}>Sign in</button>
       </>
     );
@@ -274,11 +281,11 @@ function BotReply({ m, topics, onOpenTopic, onGoToAccount, onAgree, onCancel, on
   if (m.kind === "waiting") {
     return (
       <p style={{ margin: 0, display: "flex", alignItems: "center", gap: 8 }}>
-        <Bot size={16} aria-hidden="true" /> Looking this up on PubMed, Europe PMC, MedlinePlus and ClinicalTrials.gov…
+        <Bot size={16} aria-hidden="true" /> Good question! Searching PubMed, Europe PMC, MedlinePlus, ClinicalTrials.gov and trusted health sites, then reading what I find…
       </p>
     );
   }
-  if (m.kind === "links") return <QuickLinks m={m} topics={topics} onOpenTopic={onOpenTopic} />;
+  if (m.kind === "links") return <QuickLinks m={m} topics={topics} onOpenTopic={onOpenTopic} onAsk={busy ? null : onAsk} />;
   if (m.kind === "consent") return <ConsentBox onAgree={onAgree} onCancel={onCancel} />;
   if (m.kind === "ai") {
     const out = m.out.status === "sent_to_team" ? { ...m.out, message: `${NOT_COVERED} ${m.out.message}` } : m.out;
@@ -289,12 +296,12 @@ function BotReply({ m, topics, onOpenTopic, onGoToAccount, onAgree, onCancel, on
 
 // The instant answer: no rating and no AI writing, only links to the sources' own pages, clearly
 // labeled as not reviewed. The team's checked rating comes later, once a team member approves it.
-function QuickLinks({ m, topics, onOpenTopic }) {
+function QuickLinks({ m, topics, onOpenTopic, onAsk }) {
   const muted = { fontSize: 13, color: COLORS.muted };
   if (m.digest) {
     return (
       <div>
-        {m.digest.status === "digest" ? <DigestView out={m.digest} /> : <p style={{ margin: "0 0 8px" }}>{m.digest.message}</p>}
+        {m.digest.status === "digest" ? <DigestView out={m.digest} onAsk={onAsk} /> : <p style={{ margin: "0 0 8px" }}>{m.digest.message}</p>}
         {m.pending && (
           <p style={{ margin: "8px 0 0", display: "flex", alignItems: "center", gap: 8, ...muted }}>
             <Bot size={16} aria-hidden="true" /> I'm also working out a checked rating. That takes a few minutes, and you can keep chatting.

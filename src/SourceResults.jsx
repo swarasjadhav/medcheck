@@ -5,15 +5,17 @@ import React, { useEffect, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { callApi } from "./lib/api.js";
 import { COLORS, SANS, SectionLabel } from "./ui.jsx";
+import { isTrustedLink } from "./lib/trusted-sites.js";
 
-// Only links to the sources themselves are ever shown.
-export const SAFE_SOURCE_LINK = /^https:\/\/(medlineplus\.gov|pubmed\.ncbi\.nlm\.nih\.gov|europepmc\.org|clinicaltrials\.gov)\//;
+// Only links to the research databases and the trusted health websites are ever shown.
+export const SAFE_SOURCE_LINK = { test: (url) => isTrustedLink(url) };
 
 const GROUPS = [
   { source: "MedlinePlus", label: "Health pages from MedlinePlus (NIH)" },
   { source: "PubMed", label: "Studies from PubMed" },
   { source: "Europe PMC", label: "More studies from Europe PMC" },
   { source: "ClinicalTrials.gov", label: "Trials testing this, from ClinicalTrials.gov" },
+  { source: "Health website", label: "Trusted health websites" },
 ];
 
 /** Waits until typing stops, then asks the server once. */

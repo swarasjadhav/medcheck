@@ -6,7 +6,9 @@ import React, { useEffect, useState } from "react";
 import { Sparkles } from "lucide-react";
 import { callApi } from "./lib/api.js";
 import AiAnswer, { ConsentBox, agreeToAi } from "./AiAnswer.jsx";
-import SourceResults, { SAFE_SOURCE_LINK } from "./SourceResults.jsx";
+import SourceResults from "./SourceResults.jsx";
+import { isTrustedLink } from "./lib/trusted-sites.js";
+import { ASSISTANT_NAME } from "./lib/assistant.js";
 import { COLORS, SANS, SectionLabel, bigActionButton } from "./ui.jsx";
 
 export const FINDING_LABELS = {
@@ -17,7 +19,7 @@ export const FINDING_LABELS = {
   unclear: { text: "Doesn't say clearly", color: "#6F675C" },
 };
 
-const SOURCE_NAMES = { PubMed: "PubMed", "Europe PMC": "Europe PMC", MedlinePlus: "MedlinePlus (NIH)", "ClinicalTrials.gov": "ClinicalTrials.gov" };
+const SOURCE_NAMES = { PubMed: "PubMed", "Europe PMC": "Europe PMC", MedlinePlus: "MedlinePlus (NIH)", "ClinicalTrials.gov": "ClinicalTrials.gov", "Health website": "Trusted health website" };
 /** Numbered citations that jump to the source in the list below. */
 export function Refs({ refs, prefix = "src" }) {
   if (!refs?.length) return null;
@@ -45,9 +47,13 @@ function SourceItems({ list, start }) {
       {list.map((s, i) => {
         const f = FINDING_LABELS[s.finding];
         return (
-          <li key={s.url} id={`src-${start + i}`} style={{ marginBottom: 12, scrollMarginTop: 80 }}>
-            <a href={s.url} target="_blank" rel="noreferrer" style={{ color: COLORS.teal, fontWeight: 600 }}>{s.title}</a>
-            <span className="sr-only"> (opens in a new window)</span>
+          <li key={`${s.url}-${i}`} id={`src-${start + i}`} style={{ marginBottom: 12, scrollMarginTop: 80 }}>
+            {s.url ? (
+              <>
+                <a href={s.url} target="_blank" rel="noreferrer" style={{ color: COLORS.teal, fontWeight: 600 }}>{s.title}</a>
+                <span className="sr-only"> (opens in a new window)</span>
+              </>
+            ) : <span style={{ fontWeight: 600 }}>{s.title}</span>}
             <div style={{ fontSize: 12, color: COLORS.muted }}>{[SOURCE_NAMES[s.source], s.detail].filter(Boolean).join(" · ")}</div>
             {f && <div style={{ fontSize: 12, fontWeight: 700, color: f.color, margin: "2px 0" }}>{f.text}</div>}
             {s.summary && <p style={{ margin: 0 }}>{s.summary}</p>}
@@ -58,10 +64,21 @@ function SourceItems({ list, start }) {
   );
 }
 
-export function DigestView({ out }) {
-  const sources = (out.sources || []).filter((s) => SAFE_SOURCE_LINK.test(String(s.url)));
+/** onAsk(claim): when given, a vague question gets a button to ask the clearer version instead. */
+export function DigestView({ out, onAsk = null }) {
+  // Numbering must match the server's, so a link that isn't trusted is hidden but keeps its number.
+  const sources = (out.sources || []).map((s) => (isTrustedLink(s.url) ? s : { ...s, url: null }));
   return (
     <div role="status">
+      {out.intro && <p style={{ margin: "0 0 8px", fontWeight: 600 }}>{out.intro}</p>}
+      {out.better_claim && (
+        <div style={{ margin: "0 0 10px", padding: "10px 12px", background: "#FFF6E5", borderRadius: 10, fontSize: 14 }}>
+          <strong>Tip:</strong> your question is pretty broad, so I'm answering it in general. For a sharper answer, try: "{out.better_claim}"
+          {onAsk && (
+            <div><button onClick={() => onAsk(out.better_claim)} style={{ marginTop: 6, border: "none", background: COLORS.teal, color: COLORS.white, borderRadius: 999, padding: "6px 14px", fontWeight: 700, cursor: "pointer" }}>Ask that instead</button></div>
+          )}
+        </div>
+      )}
       {out.overall?.length > 0 && (
         <>
           <SectionLabel>Summary of the research</SectionLabel>
@@ -86,7 +103,7 @@ export function DigestView({ out }) {
         </p>
       )}
       <p style={{ margin: 0, fontSize: 11, color: COLORS.muted }}>
-        Sources found by searching the databases directly. Courtesy of the U.S. National Library of Medicine; health topic summaries from MedlinePlus.gov; search results from Europe PMC. AI can be wrong. For education only, not medical advice.
+        Sources found by MedCheck's own code, searching the databases directly and, when they have little, trusted health websites (web results from Brave Search). Courtesy of the U.S. National Library of Medicine; health topic summaries from MedlinePlus.gov; search results from Europe PMC. Summaries by {ASSISTANT_NAME}, MedCheck's AI guide. AI can be wrong. For education only, not medical advice.
       </p>
     </div>
   );
@@ -122,20 +139,20 @@ export default function ResearchSummary({ query, user, aiOn, onGoToAccount, topi
   if (aiOn && long && !user) {
     action = (
       <div style={top}>
-        <BigButton onClick={onGoToAccount}>Sign in to get the AI summary and rating</BigButton>
+        <BigButton onClick={onGoToAccount}>Sign in so {ASSISTANT_NAME} can summarize and rate this</BigButton>
         <p style={{ margin: "6px 0 0", fontSize: 13, color: COLORS.muted }}>The AI reads every source below, explains what each one found, and rates the claim.</p>
       </div>
     );
   } else if (aiOn && long && (state.step === "idle" || state.step === "error")) {
     action = (
       <div style={top}>
-        <BigButton onClick={summarize}>Summarize these sources with AI and rate the claim</BigButton>
+        <BigButton onClick={summarize}>Ask {ASSISTANT_NAME} to summarize these sources and rate the claim</BigButton>
         <p style={{ margin: "6px 0 0", fontSize: 13, color: COLORS.muted }}>The AI reads every source below, explains what each one found, and leaves out the ones that aren't about this claim.</p>
         {state.step === "error" && <p role="alert" style={{ color: COLORS.rust, margin: "6px 0 0" }}>{state.error}</p>}
       </div>
     );
   } else if (state.step === "loading") {
-    action = <div style={top}><BigButton busy>Reading every source… about 20 seconds</BigButton></div>;
+    action = <div style={top}><BigButton busy>{ASSISTANT_NAME} is reading every source… about 15 seconds</BigButton></div>;
   } else if (state.step === "consent") {
     action = (
       <div style={top}>

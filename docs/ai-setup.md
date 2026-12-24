@@ -50,6 +50,7 @@ The app keeps the built-in 20 as a backup, so it still works offline or if Supab
 | `AI_DAILY_LIMIT_PER_USER` | AI answers and screenshot checks per person per day. Start with 3. |
 | `AI_CRON_ENABLED` | Leave `false` until the accuracy test passes. See "The nightly AI job" below. |
 | `AI_SHOW_ANSWERS_NOW` | Optional. Leave empty (on): a checked AI summary and rating is shown to the person right away, labeled "not yet reviewed by the MedCheck team", and still goes to the team's review queue. Set `false` to hide it until a team member approves it. |
+| `BRAVE_SEARCH_API_KEY` | Optional. When PubMed and the other databases find fewer than 5 studies on a claim, MedCheck's own code searches the web for pages on the trusted health sites in `src/lib/trusted-sites.js` (CDC, NIH, Mayo Clinic, NHS, Harvard Health and others) and the AI summarizes them with the studies. Get a key at https://brave.com/search/api/ (Search plan). Brave gives $5 of free credit a month, about 1,000 searches, then charges $5 per 1,000 (checked Dec 24, 2026). Each thin claim uses 1 or 2 searches, and summaries are cached for 12 hours. Leave it empty to turn the web search off. Google's own search API can't be used: it's closed to new customers and shuts down on January 1, 2027. |
 | `AI_SEARCH_AUTO_PUBLISH` | Optional. Leave empty (on): a claim a person searches or submits is added to MedCheck at once when it passes every check (general health claim, AI double-check passed, database switch on with a passed accuracy test), labeled "Summarized by AI", and pauses after 2 reports. The team still sees it. Set `false` to make every one wait for a team member. |
 | `AI_CRON_DAILY_CLAIMS` | New claims the nightly job finds and drafts a night. Default 25. |
 | `AI_CRON_DAILY_IDEAS` | Ideas from the idea list the nightly job drafts a night, before it looks for new claims. Default 25, at most 50. Set 0 to skip the idea list at night. |
@@ -111,7 +112,7 @@ Free tier or paid: on Google's free tier there's no bill, but there are daily li
 
 ### Google search of trusted sites (optional)
 
-With `GEMINI_SITE_SEARCH=on`, Gemini searches Google for pages on CDC, NIH, WHO, FDA, Mayo Clinic, Cleveland Clinic, NHS and Cochrane. Code throws away any result not on that list, opens each page itself, and copies the quotes from the page, so the AI's own words never become a source. Google's pricing page (checked Dec 12, 2026) lists free daily searches that differ by model and tier; check its current numbers for Gemini 3.1 Flash-Lite before turning this on. Google has extra terms for search results (for example about showing its search suggestions and storing results). A parent should read the Gemini API terms before turning this on. It's off by default.
+`GEMINI_SITE_SEARCH=on` is the older option and lets the AI run the search, so leave it off and use `BRAVE_SEARCH_API_KEY` instead, where our code searches. With `GEMINI_SITE_SEARCH=on`, Gemini searches Google for pages on CDC, NIH, WHO, FDA, Mayo Clinic, Cleveland Clinic, NHS and Cochrane. Code throws away any result not on that list, opens each page itself, and copies the quotes from the page, so the AI's own words never become a source. Google's pricing page (checked Dec 12, 2026) lists free daily searches that differ by model and tier; check its current numbers for Gemini 3.1 Flash-Lite before turning this on. Google has extra terms for search results (for example about showing its search suggestions and storing results). A parent should read the Gemini API terms before turning this on. It's off by default.
 
 ## 4. Run the tests (free, no keys needed)
 
@@ -247,3 +248,11 @@ Google no longer publishes the free tier's limits; AI Studio shows them for your
 ## Which claims the AI answers
 
 The AI answers general claims and common myths, including ones about vitamins, supplements, food, exercise, vaccines and whether a medicine works for a condition in general. These always go to the team instead: a person's own diagnosis, symptoms or test results, choosing, stopping or comparing treatments, medicines for children, doses, and emergencies. Code catches the clearest personal ones first (api/_lib/safety.ts); the AI sorts the rest, and the checker sorts again on its own.
+
+## The AI guide's name and voice
+
+The AI guide is called Sage. The name is in `src/lib/assistant.js`: change it there and the chat,
+buttons and the AI's own instructions all follow. Sage talks like a friendly, curious friend, but
+the rules stay the same: it only summarizes sources our code found, never searches, never gives a
+dose or personal advice, and says when a question isn't a clear health claim (with a suggestion of
+how to ask it). The trusted website list is in `src/lib/trusted-sites.js`.

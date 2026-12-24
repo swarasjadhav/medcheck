@@ -22,8 +22,16 @@ import { ASSISTANT_NAME } from "../../src/lib/assistant.js";
 
 export const DIGEST_LABEL =
   "AI summaries of each source's own abstract or page, not yet reviewed by the MedCheck team. Open a source to read it yourself.";
-export const NOTHING_ABOUT_IT =
-  "I searched PubMed (including its own synonyms for your words), Europe PMC, MedlinePlus, ClinicalTrials.gov and trusted health websites, but found nothing on this claim or anything close to it. That doesn't mean it's true or false, only that I couldn't find research on it. Try different or simpler words?";
+const DATABASES = "PubMed (including its own synonyms for your words), Europe PMC, MedlinePlus and ClinicalTrials.gov";
+const searchedWhere = (web: boolean) => (web ? DATABASES.replace(" and ClinicalTrials.gov", ", ClinicalTrials.gov and trusted health websites") : DATABASES);
+/** Nothing found at all. Names only the places that really were searched. */
+export const nothingFound = (web = false) =>
+  `I searched ${searchedWhere(web)}, but found nothing on this claim or anything close to it. That doesn't mean it's true or false, only that I couldn't find research on it. Try different or simpler words?`;
+/** Results came back, but none were about the claim. */
+export const nothingRelevant = (n: number, web = false) =>
+  `I found ${n} ${n === 1 ? "result" : "results"} in ${searchedWhere(web)}, but none of them were really about this claim, so I left them out instead of showing you something off-topic. Try asking it a different way?`;
+/** Kept for older callers and tests: the message when nothing was found and the web wasn't searched. */
+export const NOTHING_ABOUT_IT = nothingFound(false);
 export const NOT_HEALTH =
   "Hmm, that doesn't sound like a health claim to me. I check things people say about health, like \"Does sugar make kids hyperactive?\" or \"Is cracking your knuckles bad for you?\" What have you heard?";
 
@@ -159,6 +167,8 @@ export type DigestDeps = {
   /** A digest made earlier for the same words, reused at no cost. */
   cached?: (claim: string) => Record<string, unknown> | null;
   remember?: (claim: string, body: Record<string, unknown>) => void;
+  /** Whether the trusted-website search really ran and answered for this claim. */
+  webSearched?: () => boolean;
 };
 
 const err = (http: number, error: string): AnswerResult => ({ http, body: { error } });
@@ -178,7 +188,8 @@ export async function runDigest(rawClaim: unknown, deps: DigestDeps): Promise<An
   const links = (list: SourceItem[]) => list.map(({ title, url, source, detail }) => ({ title, url, source, detail }));
   // Code alone searches, from the person's own words. The AI only reads what was found.
   const items = await deps.collect(g.text).catch(() => [] as SourceItem[]);
-  if (items.length === 0) return { http: 200, body: { status: "not_enough", message: NOTHING_ABOUT_IT, sources: [], overall: [] } };
+  const web = Boolean(deps.webSearched?.());
+  if (items.length === 0) return { http: 200, body: { status: "not_enough", message: nothingFound(web), sources: [], overall: [] } };
   if (!(await deps.budgetOk())) return { http: 200, body: { status: "links", links: links(items), message: "Today's AI budget is used up, so here are the sources without summaries." } };
 
   let digest: Digest;
@@ -192,8 +203,9 @@ export async function runDigest(rawClaim: unknown, deps: DigestDeps): Promise<An
   const body = digest.claim_check === "not_health" && digest.direct_count === 0
     ? { status: "not_a_claim", message: NOT_HEALTH }
     : digest.sources.length === 0
-      ? { status: "not_enough", message: digest.better_claim ? `${NOTHING_ABOUT_IT} You could try: "${digest.better_claim}"` : NOTHING_ABOUT_IT, better_claim: digest.better_claim, sources: [], overall: [], left_out: digest.left_out }
+      ? { status: "not_enough", message: `${nothingRelevant(items.length, web)}${digest.better_claim ? ` You could try: "${digest.better_claim}"` : ""}`, better_claim: digest.better_claim, sources: [], overall: [], left_out: digest.left_out }
       : { status: "digest", label: DIGEST_LABEL, ...digest };
-  deps.remember?.(g.text, body);
+  // Only a real summary is reused. A miss may come from a search that failed for a moment.
+  if (body.status === "digest") deps.remember?.(g.text, body);
   return { http: 200, body };
 }

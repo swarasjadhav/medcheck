@@ -54,9 +54,19 @@ const STOP = new Set(("the and you your are can for its not too get use how why 
   "say says said hear heard someone everyone actually ever never just very than then there they them what when which " +
   "while would could should into over been being").split(" "));
 
+// Everyday words research papers don't use. "kids" finds parenting programs; "children" finds the
+// studies. Each is swapped for the word papers use before any search.
+const PAPER_WORDS: Record<string, string> = {
+  kids: "children", kid: "child", kiddos: "children", toddlers: "toddlers", teens: "adolescents", teen: "adolescent",
+  teenagers: "adolescents", teenager: "adolescent", babies: "infants", baby: "infant", moms: "mothers", mom: "mother",
+  tummy: "abdominal", belly: "abdominal", pimples: "acne", zits: "acne", veggies: "vegetables", carbs: "carbohydrates",
+  meds: "medications", shots: "vaccines", vax: "vaccines", weed: "cannabis", vaping: "e-cigarettes", vapes: "e-cigarettes",
+  booze: "alcohol", workout: "exercise", workouts: "exercise", hyper: "hyperactivity",
+};
+
 /** The words that say what the claim is about: 3 letters or more, common words left out. Pure. */
 export function quickWords(claim: string, max = 5): string[] {
-  const words = claim.toLowerCase().replace(/[’']/g, "").match(/[a-z][a-z0-9-]{2,}/g) ?? [];
+  const words = (claim.toLowerCase().replace(/[’']/g, "").match(/[a-z][a-z0-9-]{2,}/g) ?? []).map((w) => PAPER_WORDS[w] ?? w);
   const kept = [...new Set(words.filter((w) => !STOP.has(w)))].slice(0, max);
   // Everyday questions like "is sugar bad for you" or "are vegetables good" leave one real word once
   // the common words are gone. They're asking about health in general, so search that word with
@@ -186,8 +196,7 @@ export type SourceItem = QuickLink & { id: string; text: string };
 export const MAX_READ = { medlineplus: 3, pubmed: 10, wider: 10, europepmc: 6, trials: 3, web: 4 } as const;
 /** Most sources the AI reads in all. Fewer, better-matched sources make the summary faster and sharper. */
 export const MAX_SOURCES = 24;
-/** With fewer studies than this, the trusted health websites are searched too. */
-export const THIN_EVIDENCE = 5;
+
 /** How many of the claim's words the wider searches use. */
 const WIDE_WORDS = 6;
 const MAX_TEXT = 1200;
@@ -236,6 +245,9 @@ export async function collectSources(claim: string, deps: QuickDeps = realDeps, 
   // can find nothing. The wider search (relaxedPubMedIds) lets PubMed add its own synonyms and drops
   // one word at a time, so related research is found too. The AI then sorts direct from related.
   // Every search starts at once, including MedlinePlus with fewer words, so nothing waits on another.
+  // The trusted-website search runs alongside, every time it's switched on: a database can return
+  // plenty of studies that turn out to be off-topic, so their number says little.
+  const webPages = deps.web ? withTimeout(deps.web(claim, words), ms, [] as WebPage[]) : Promise.resolve([] as WebPage[]);
   const [topicsFull, topicsShort, pm, ep, trials, widePm] = await Promise.all([
     withTimeout(deps.medlineplus(words.join(" "), 5), ms, [] as Topic[]),
     words.length > 2 ? withTimeout(deps.medlineplus(words.slice(-2).join(" "), 5), ms, [] as Topic[]) : none<Topic>(),
@@ -273,16 +285,12 @@ export async function collectSources(claim: string, deps: QuickDeps = realDeps, 
       text: (t.summary ?? t.title).slice(0, MAX_TEXT),
     });
   }
-  // Too few studies: search the trusted health websites too (code writes the search, never the AI).
-  const studyCount = out.filter((x) => x.source === "PubMed" || x.source === "Europe PMC").length;
-  if (deps.web && studyCount < THIN_EVIDENCE) {
-    const pages = await withTimeout(deps.web(claim, words), ms, [] as WebPage[]);
-    const have = new Set(out.map((x) => x.url));
-    for (const p of pages.filter((x) => !have.has(x.url)).slice(0, MAX_READ.web)) {
-      out.push({ title: p.title, url: p.url, source: "Health website", detail: p.site, text: p.text.slice(0, MAX_TEXT) });
-    }
-  }
-  return capSources(out, words).map((x, i) => ({ ...x, id: `R${i + 1}` }));
+  // Pages from trusted health websites (code wrote the search, never the AI). Always kept: the cap
+  // below only trims the database results.
+  const have = new Set(out.map((x) => x.url));
+  const web: Omit<SourceItem, "id">[] = (await webPages).filter((x) => !have.has(x.url)).slice(0, MAX_READ.web)
+    .map((p) => ({ title: p.title, url: p.url, source: "Health website" as const, detail: p.site, text: p.text.slice(0, MAX_TEXT) }));
+  return [...capSources(out, words, MAX_SOURCES - web.length), ...web].map((x, i) => ({ ...x, id: `R${i + 1}` }));
 }
 
 /** At most MAX_SOURCES: the closest title matches are kept, in their original order. Pure. */

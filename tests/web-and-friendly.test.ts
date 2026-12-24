@@ -90,18 +90,38 @@ test("trusted pages: a wider search only when the limited one finds nothing, and
 
 const rec = (pmid: string, title: string): PubMedRecord => ({ pmid, title, abstract: `${title} abstract.`, journal: "J", year: "2020", publicationTypes: ["Journal Article"], meshTerms: [] } as unknown as PubMedRecord);
 
-test("trusted websites are searched only when the databases find few studies", async () => {
+test("trusted websites are searched every time, alongside the databases, and their pages are never cut", async () => {
   let webCalls = 0;
   const web = async () => { webCalls++; return [{ title: "Tea bags for eyes", url: "https://www.nhs.uk/tea", site: "NHS", text: "Cold tea bags can ease puffy eyes." }]; };
   const thin: QuickDeps = { esearch: async () => ({ count: 0, pmids: [] }), efetch: async () => [], medlineplus: async () => [], web };
   const list = await collectSources("Do green tea bags help dark circles", thin, 1000);
   assert.deepEqual(list.map((s) => [s.id, s.source, s.detail]), [["R1", "Health website", "NHS"]]);
 
-  const many = Array.from({ length: 8 }, (_, i) => String(100 + i));
-  const rich: QuickDeps = { esearch: async () => ({ count: 8, pmids: many }), efetch: async (ids) => ids.map((id) => rec(id, "Green tea and dark circles")), medlineplus: async () => [], web };
+  // Plenty of studies (they may all be off-topic): the websites are still searched and kept.
+  const many = Array.from({ length: 30 }, (_, i) => String(100 + i));
+  const rich: QuickDeps = { esearch: async () => ({ count: 30, pmids: many }), efetch: async (ids) => ids.map((id) => rec(id, "Green tea and dark circles")), medlineplus: async () => [], web };
   webCalls = 0;
-  await collectSources("Do green tea bags help dark circles", rich, 1000);
-  assert.equal(webCalls, 0);
+  const all = await collectSources("Do green tea bags help dark circles", rich, 1000);
+  assert.equal(webCalls, 1);
+  assert.ok(all.length > 5);
+  assert.equal(all[all.length - 1].source, "Health website");
+});
+
+test("everyday words are swapped for the words research papers use", async () => {
+  const { quickWords } = await import("../api/_lib/quicklinks.js");
+  assert.deepEqual(quickWords("Is sugar bad for kids' behavior?"), ["sugar", "children", "behavior"]);
+  assert.deepEqual(quickWords("do veggies help teens with pimples"), ["vegetables", "adolescents", "acne"]);
+});
+
+test("the message names only the places really searched", async () => {
+  const { nothingFound, nothingRelevant } = await import("../api/_lib/digest.js");
+  assert.doesNotMatch(nothingFound(false), /websites/);
+  assert.match(nothingFound(true), /ClinicalTrials\.gov and trusted health websites/);
+  assert.match(nothingRelevant(12, true), /^I found 12 results in .*trusted health websites, but none/);
+});
+
+test("the web search is given the person's whole question", () => {
+  assert.equal(webQuery(["sugar", "children", "behavior"], true, "Is sugar bad for kids' behavior?"), "Is sugar bad for kids' behavior?");
 });
 
 test("the AI reads at most 24 sources, the closest matches", () => {

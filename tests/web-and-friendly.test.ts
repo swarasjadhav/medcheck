@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { CONSENT_VERSION } from "../api/_lib/answer.js";
 import { checkDigest, NOT_HEALTH, runDigest, type DigestDeps } from "../api/_lib/digest.js";
 import { capSources, collectSources, type QuickDeps, type SourceItem } from "../api/_lib/quicklinks.js";
-import { findTrustedPages, makeBraveSearch, parseBrave, relevantText, trustedHits, webQuery, type WebHit } from "../api/_lib/websearch.js";
+import { findTrustedPages, makeBraveSearch, makeTavilySearch, parseBrave, parseTavily, relevantText, resetWebPause, SEARCH_SITES, trustedHits, webQuery, type WebHit } from "../api/_lib/websearch.js";
 import { gate } from "../api/_lib/safety.js";
 import type { PubMedRecord } from "../api/_lib/pubmed.js";
 import { fakeAsk } from "./helpers.js";
@@ -36,11 +36,37 @@ test("Brave's answer is read safely, and no key means no search", () => {
   assert.equal(makeBraveSearch(null), null);
 });
 
-test("the web search words come from the person's own words, limited to the trusted sites", () => {
-  const q = webQuery(["green", "tea", "dark", "circles", "bad;drop"], true);
-  assert.match(q, /^green tea dark circles \(site:cdc\.gov OR /);
-  assert.ok(q.includes("site:mayoclinic.org"));
-  assert.equal(webQuery(["sugar", "health"], false), "sugar health health");
+test("the web search words come from the person's own words", () => {
+  assert.equal(webQuery(["green", "tea", "dark", "circles", "bad;drop"], true), "green tea dark circles");
+  assert.equal(webQuery(["sugar", "health"], false), "sugar health");
+  assert.equal(webQuery(["coffee", "teeth"], false), "coffee teeth health");
+  assert.ok(SEARCH_SITES.includes("mayoclinic.org") && !SEARCH_SITES.includes("medlineplus.gov"));
+});
+
+test("Tavily: free plan, limited to the trusted sites, and when the free searches run out it stops asking for an hour", async () => {
+  resetWebPause();
+  const sent: { url: string; body: Record<string, unknown> }[] = [];
+  let status = 200;
+  const fetchImpl = (async (url: string, init?: RequestInit) => {
+    sent.push({ url, body: JSON.parse(String(init?.body)) });
+    return new Response(JSON.stringify({ results: [{ title: " Dark  circles ", url: "https://www.nhs.uk/x", content: "c" }] }), { status });
+  }) as never;
+  let t = 0;
+  const search = makeTavilySearch("tvly-test", fetchImpl, () => t)!;
+  assert.deepEqual(await search("dark circles", 20, ["nhs.uk"]), [{ title: "Dark circles", url: "https://www.nhs.uk/x", description: "c" }]);
+  assert.equal(sent[0].url, "https://api.tavily.com/search");
+  assert.deepEqual(sent[0].body.include_domains, ["nhs.uk"]);
+  assert.equal(sent[0].body.search_depth, "basic");
+  status = 432; // Tavily: plan limit reached
+  assert.deepEqual(await search("dark circles", 20), []);
+  status = 200;
+  assert.deepEqual(await search("dark circles", 20), []);
+  assert.equal(sent.length, 2);
+  t += 3_600_001;
+  assert.equal((await search("dark circles", 20)).length, 1);
+  assert.deepEqual(parseTavily({ results: [{ url: 1 }] }), []);
+  assert.equal(makeTavilySearch(null), null);
+  resetWebPause();
 });
 
 test("the AI reads only the page's own sentences that are about the claim", () => {
@@ -51,11 +77,11 @@ test("the AI reads only the page's own sentences that are about the claim", () =
   assert.equal(relevantText("Nothing about it here at all, just opening hours and parking.", "green tea dark circles"), "");
 });
 
-test("trusted pages: a wider search only when the limited one finds too little, and every page is read by our code", async () => {
+test("trusted pages: a wider search only when the limited one finds nothing, and every page is read by our code", async () => {
   const queries: string[] = [];
-  const search = async (q: string) => {
+  const search = async (q: string, _n: number, domains?: string[]) => {
     queries.push(q);
-    return q.includes("site:") ? [] : [{ title: "Dark circles under eyes", url: "https://www.mayoclinic.org/dark-circles", description: "" }, { title: "x", url: "https://example.com/x", description: "" }];
+    return domains?.length ? [] : [{ title: "Dark circles under eyes", url: "https://www.mayoclinic.org/dark-circles", description: "" }, { title: "x", url: "https://example.com/x", description: "" }];
   };
   const pages = await findTrustedPages("Do green tea bags help dark circles", ["green", "tea", "bags", "dark", "circles"], { search, read: async () => PAGE });
   assert.equal(queries.length, 2);

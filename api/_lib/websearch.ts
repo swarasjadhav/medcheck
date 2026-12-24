@@ -4,30 +4,87 @@
 // keeps only results on the allow-list, and reads each page itself. The AI only summarizes the text
 // code copied from those pages.
 //
-// Search provider: Brave Search API (https://brave.com/search/api/). Google's own Custom Search JSON
-// API is closed to new customers and shuts down on January 1, 2027, so it can't be used. Brave gives
-// $5 of free credit a month (about 1,000 searches), then $5 per 1,000 (Brave's pricing page, Dec 2026).
-// Off unless BRAVE_SEARCH_API_KEY is set in Vercel. Each search for a claim makes one or two calls,
-// only when the databases found too little, and the summary is cached for 12 hours.
+// Search provider: Tavily (https://tavily.com), whose free plan gives 1,000 searches a month with no
+// credit card, so it can never charge anything: when the month's searches run out, Tavily refuses
+// and the app carries on with the research databases alone. Brave Search also works
+// (BRAVE_SEARCH_API_KEY), but it needs a card. Google's own Custom Search JSON API is closed to new
+// customers and shuts down on January 1, 2027, so it can't be used.
+// Off unless TAVILY_API_KEY (or BRAVE_SEARCH_API_KEY) is set in Vercel. A claim uses one search,
+// sometimes two, only when the databases found too little, and the summary is cached for 12 hours.
+
 import { HEALTH_SITES, keyWords, readPage, siteFor, titleFrom, pickQuotes, type FetchLike, type SitePage, type SiteSearchFn } from "./sites.js";
 
-export const webSearchKey = () => process.env.BRAVE_SEARCH_API_KEY?.trim() || null;
+export const webSearchKey = () => process.env.TAVILY_API_KEY?.trim() || process.env.BRAVE_SEARCH_API_KEY?.trim() || null;
 
 export type WebHit = { title: string; url: string; description: string };
-export type WebSearchFn = (query: string, count: number) => Promise<WebHit[]>;
+/** domains: only search these sites (each covers its subdomains). */
+export type WebSearchFn = (query: string, count: number, domains?: string[]) => Promise<WebHit[]>;
 
 /** A page on a trusted site, with the parts of its text that are about the claim. */
 export type WebPage = { title: string; url: string; site: string; text: string };
 
 const SEARCH_TIMEOUT_MS = 6000;
 const BRAVE_URL = "https://api.search.brave.com/res/v1/web/search";
+const TAVILY_URL = "https://api.tavily.com/search";
+/** After the free searches run out (or the key is refused), stop asking for an hour. */
+const PAUSE_MS = 3_600_000;
+let pausedUntil = 0;
+export const resetWebPause = () => { pausedUntil = 0; };
+
+/** The web search to use: Tavily when TAVILY_API_KEY is set, else Brave, else none. */
+export function makeWebSearch(fetchImpl: FetchLike = fetch): WebSearchFn | null {
+  const tavily = process.env.TAVILY_API_KEY?.trim();
+  if (tavily) return makeTavilySearch(tavily, fetchImpl);
+  return makeBraveSearch(process.env.BRAVE_SEARCH_API_KEY?.trim() || null, fetchImpl);
+}
+
+/**
+ * One Tavily search (basic depth: 1 of the free plan's 1,000 monthly credits). Returns [] on any
+ * error. When Tavily says the free searches are used up, or refuses the key, the web search pauses
+ * for an hour so searches stay fast, and the app uses the research databases alone.
+ */
+export function makeTavilySearch(key: string | null, fetchImpl: FetchLike = fetch, now: () => number = Date.now): WebSearchFn | null {
+  if (!key) return null;
+  return async (query, count, domains) => {
+    if (now() < pausedUntil) return [];
+    try {
+      const res = await fetchImpl(TAVILY_URL, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
+        body: JSON.stringify({
+          query: query.slice(0, 380), search_depth: "basic", max_results: Math.min(count, 20),
+          topic: "general", include_answer: false, include_raw_content: false,
+          ...(domains?.length ? { include_domains: domains } : {}),
+        }),
+        signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
+      });
+      if ([401, 403, 429, 432, 433].includes(res.status)) { pausedUntil = now() + PAUSE_MS; return []; }
+      if (!res.ok) return [];
+      return parseTavily(await res.json());
+    } catch {
+      return [];
+    }
+  };
+}
+
+/** Tavily's answer as plain hits. Pure. */
+export function parseTavily(body: unknown): WebHit[] {
+  const results = (body as { results?: unknown[] } | null)?.results;
+  if (!Array.isArray(results)) return [];
+  return results.flatMap((r) => {
+    const x = r as { title?: unknown; url?: unknown; content?: unknown };
+    if (typeof x.url !== "string" || typeof x.title !== "string") return [];
+    return [{ title: x.title.replace(/\s+/g, " ").trim(), url: x.url, description: typeof x.content === "string" ? x.content : "" }];
+  });
+}
 
 /** One Brave Search call. Returns [] on any error. */
-export function makeBraveSearch(key: string | null = webSearchKey(), fetchImpl: FetchLike = fetch): WebSearchFn | null {
+export function makeBraveSearch(key: string | null, fetchImpl: FetchLike = fetch): WebSearchFn | null {
   if (!key) return null;
-  return async (query, count) => {
+  return async (query, count, domains) => {
     try {
-      const url = `${BRAVE_URL}?${new URLSearchParams({ q: query.slice(0, 380), count: String(Math.min(count, 20)), safesearch: "strict", country: "us", search_lang: "en" })}`;
+      const q = domains?.length ? `${query} (${domains.map((d) => `site:${d}`).join(" OR ")})` : query;
+      const url = `${BRAVE_URL}?${new URLSearchParams({ q: q.slice(0, 380), count: String(Math.min(count, 20)), safesearch: "strict", country: "us", search_lang: "en" })}`;
       const res = await fetchImpl(url, {
         headers: { accept: "application/json", "x-subscription-token": key },
         signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
@@ -52,12 +109,13 @@ export function parseBrave(body: unknown): WebHit[] {
   });
 }
 
-const SITE_FILTER = HEALTH_SITES.filter((s) => s.via === "search").map((s) => `site:${s.domain}`).join(" OR ");
+/** The trusted sites the web search is limited to. */
+export const SEARCH_SITES = HEALTH_SITES.filter((s) => s.via === "search").map((s) => s.domain);
 
 /** The search words, from the person's own claim. Pure. */
 export function webQuery(words: string[], restricted: boolean): string {
   const safe = words.filter((w) => /^[a-z0-9-]+$/.test(w)).join(" ");
-  return restricted ? `${safe} (${SITE_FILTER})` : `${safe} health`;
+  return restricted || safe.endsWith(" health") ? safe : `${safe} health`;
 }
 
 /** Links on the allow-list only, each page once (no #part), in the search's order. Pure. */
@@ -108,17 +166,14 @@ export type TrustedWebDeps = {
 
 /**
  * Pages about the claim on trusted health websites. First one search limited to the trusted sites;
- * if that finds fewer than two, one wider search whose results are still filtered to the list. Each
- * page is read by our own server. Never throws: [] when nothing is found.
+ * only if that finds none, one wider search whose results are still filtered to the list. Each page
+ * is read by our own server. Never throws: [] when nothing is found.
  */
 export async function findTrustedPages(claim: string, words: string[], deps: TrustedWebDeps, max = 4): Promise<WebPage[]> {
   if (words.length < 1) return [];
   const read = deps.read ?? ((u: string) => readPage(u));
-  let hits = trustedHits(await deps.search(webQuery(words, true), 20).catch(() => []));
-  if (hits.length < 2) {
-    const more = trustedHits(await deps.search(webQuery(words, false), 20).catch(() => []));
-    hits = trustedHits([...hits, ...more]);
-  }
+  let hits = trustedHits(await deps.search(webQuery(words, true), 20, SEARCH_SITES).catch(() => []));
+  if (hits.length === 0) hits = trustedHits(await deps.search(webQuery(words, false), 20).catch(() => []));
   const tried = hits.slice(0, max + 2);
   const texts = await Promise.all(tried.map((h) => read(h.url).catch(() => null)));
   const pages: WebPage[] = [];

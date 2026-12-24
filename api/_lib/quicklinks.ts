@@ -15,7 +15,7 @@ import { FILTERS, esearch, efetch, pubmedUrl, studyTypeFromPubMed, type PubMedRe
 import { searchMedlinePlus, type Topic } from "./medlineplus.js";
 import { searchEuropePmc, type EuropePmcHit } from "./europepmc.js";
 import { searchTrials, type Trial } from "./clinicaltrials.js";
-import { findTrustedPages, makeBraveSearch, type WebPage } from "./websearch.js";
+import { findTrustedPages, makeWebSearch, type WebPage } from "./websearch.js";
 
 export type QuickLink = {
   title: string; url: string;
@@ -36,9 +36,9 @@ export type QuickDeps = {
 
 const realDeps: QuickDeps = { esearch, efetch, medlineplus: searchMedlinePlus, europepmc: searchEuropePmc, trials: searchTrials };
 
-/** The real searches, plus the trusted-website search when BRAVE_SEARCH_API_KEY is set. */
+/** The real searches, plus the trusted-website search when TAVILY_API_KEY (or Brave's key) is set. */
 export function sourceDeps(): QuickDeps {
-  const search = makeBraveSearch();
+  const search = makeWebSearch();
   return search ? { ...realDeps, web: (claim, words) => findTrustedPages(claim, words, { search }) } : realDeps;
 }
 

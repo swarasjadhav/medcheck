@@ -5,8 +5,8 @@
 //
 // How pages are found, cheapest first:
 //   - Free: MedlinePlus (NIH) through its free official web service (medlineplus.ts).
-//   - Optional: the web search (websearch.ts, Brave Search), run by our own code from the person's
-//     words, never by the AI. On only when BRAVE_SEARCH_API_KEY is set. Code throws away every
+//   - Optional: the web search (websearch.ts, Tavily), run by our own code from the person's
+//     words, never by the AI. On only when TAVILY_API_KEY is set. Code throws away every
 //     result not on the allow-list.
 //   - Optional, older: Gemini's Grounding with Google Search, off unless GEMINI_SITE_SEARCH=on.
 //

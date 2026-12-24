@@ -103,7 +103,7 @@ export function DigestView({ out, onAsk = null }) {
         </p>
       )}
       <p style={{ margin: 0, fontSize: 11, color: COLORS.muted }}>
-        Sources found by MedCheck's own code, searching the databases directly and, when they have little, trusted health websites (web results from Brave Search). Courtesy of the U.S. National Library of Medicine; health topic summaries from MedlinePlus.gov; search results from Europe PMC. Summaries by {ASSISTANT_NAME}, MedCheck's AI guide. AI can be wrong. For education only, not medical advice.
+        Sources found by MedCheck's own code, searching the databases directly and, when they have little, trusted health websites (web results from Tavily). Courtesy of the U.S. National Library of Medicine; health topic summaries from MedlinePlus.gov; search results from Europe PMC. Summaries by {ASSISTANT_NAME}, MedCheck's AI guide. AI can be wrong. For education only, not medical advice.
       </p>
     </div>
   );

@@ -156,7 +156,7 @@ test("our internal source ids never reach the text people read", async () => {
   assert.equal(stripIds("As sources R2 and R3 show, sleep suffers."), "As these studies show, sleep suffers.");
   assert.equal(stripIds("Studies R1-R3 agree."), "These studies agree.");
   assert.equal(stripIds("Rated R movies and R&B"), "Rated R movies and R&B");
-  const d = checkDigest(items, { sources: [{ id: "R1", relation: "direct", finding: "supports", summary: "It found more (R1)." }], overall: [{ text: "One study found this (R1).", ids: ["R1"] }] });
+  const d = checkDigest(items, { sources: [{ id: "R1", relation: "direct", finding: "supports", summary: "It found more (R1)." }], overall: [{ text: "One study found this (R1).", ids: ["R1"] }] } as never);
   assert.equal(d.sources[0].summary, "It found more.");
   assert.deepEqual(d.overall, [{ text: "One study found this.", refs: [1] }]);
 });

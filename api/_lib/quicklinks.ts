@@ -15,10 +15,11 @@ import { FILTERS, esearch, efetch, pubmedUrl, studyTypeFromPubMed, type PubMedRe
 import { searchMedlinePlus, type Topic } from "./medlineplus.js";
 import { searchEuropePmc, type EuropePmcHit } from "./europepmc.js";
 import { searchTrials, type Trial } from "./clinicaltrials.js";
+import { findTrustedPages, makeWebSearch, type WebPage } from "./websearch.js";
 
 export type QuickLink = {
   title: string; url: string;
-  source: "MedlinePlus" | "PubMed" | "Europe PMC" | "ClinicalTrials.gov";
+  source: "MedlinePlus" | "PubMed" | "Europe PMC" | "ClinicalTrials.gov" | "Health website";
   detail?: string;
 };
 
@@ -29,9 +30,17 @@ export type QuickDeps = {
   /** Left out (as in some tests), that source is skipped. */
   europepmc?: (words: string[], max: number) => Promise<EuropePmcHit[]>;
   trials?: (words: string[], max: number) => Promise<Trial[]>;
+  /** The web search of trusted health websites (websearch.ts). Left out or null: skipped. */
+  web?: ((claim: string, words: string[]) => Promise<WebPage[]>) | null;
 };
 
 const realDeps: QuickDeps = { esearch, efetch, medlineplus: searchMedlinePlus, europepmc: searchEuropePmc, trials: searchTrials };
+
+/** The real searches, plus the trusted-website search when TAVILY_API_KEY (or Brave's key) is set. */
+export function sourceDeps(): QuickDeps {
+  const search = makeWebSearch();
+  return search ? { ...realDeps, web: (claim, words) => findTrustedPages(claim, words, { search }) } : realDeps;
+}
 
 /** Most links from each source. */
 export const MAX_LINKS = { medlineplus: 2, pubmed: 6, europepmc: 4, trials: 3 } as const;
@@ -174,7 +183,11 @@ export async function findDirectEvidence(claim: string, deps: QuickDeps = realDe
 export type SourceItem = QuickLink & { id: string; text: string };
 
 /** Most sources of each kind the AI reads for the per-source summaries. */
-export const MAX_READ = { medlineplus: 3, pubmed: 10, wider: 10, europepmc: 6, trials: 3 } as const;
+export const MAX_READ = { medlineplus: 3, pubmed: 10, wider: 10, europepmc: 6, trials: 3, web: 4 } as const;
+/** Most sources the AI reads in all. Fewer, better-matched sources make the summary faster and sharper. */
+export const MAX_SOURCES = 24;
+/** With fewer studies than this, the trusted health websites are searched too. */
+export const THIN_EVIDENCE = 5;
 /** How many of the claim's words the wider searches use. */
 const WIDE_WORDS = 6;
 const MAX_TEXT = 1200;
@@ -214,7 +227,7 @@ const titleHits = (title: string, words: string[]) => {
  * one by one (digest.ts). Wider than the instant list: the AI, not a word match, then decides which
  * ones are really about the claim. Code still does all the searching. Never throws.
  */
-export async function collectSources(claim: string, deps: QuickDeps = realDeps, ms = 12_000): Promise<SourceItem[]> {
+export async function collectSources(claim: string, deps: QuickDeps = realDeps, ms = 9_000): Promise<SourceItem[]> {
   const words = quickWords(claim);
   if (words.length < 2) return [];
   const wideWords = quickWords(claim, WIDE_WORDS);
@@ -222,17 +235,17 @@ export async function collectSources(claim: string, deps: QuickDeps = realDeps, 
   // The literal search needs every word of the claim, so a claim with an unusual word ("tea bags")
   // can find nothing. The wider search (relaxedPubMedIds) lets PubMed add its own synonyms and drops
   // one word at a time, so related research is found too. The AI then sorts direct from related.
-  const [topics, pm, ep, trials, widePm] = await Promise.all([
+  // Every search starts at once, including MedlinePlus with fewer words, so nothing waits on another.
+  const [topicsFull, topicsShort, pm, ep, trials, widePm] = await Promise.all([
     withTimeout(deps.medlineplus(words.join(" "), 5), ms, [] as Topic[]),
+    words.length > 2 ? withTimeout(deps.medlineplus(words.slice(-2).join(" "), 5), ms, [] as Topic[]) : none<Topic>(),
     withTimeout(directPubMedIds(words, deps, MAX_READ.pubmed), ms, [] as string[]),
     deps.europepmc ? withTimeout(deps.europepmc(words, 10), ms, [] as EuropePmcHit[]) : none<EuropePmcHit>(),
     deps.trials ? withTimeout(deps.trials(words, MAX_READ.trials), ms, [] as Trial[]) : none<Trial>(),
     withTimeout(relaxedPubMedIds(wideWords, deps), ms, [] as string[]),
   ]);
-  // MedlinePlus with fewer words, when the full set found no page.
-  if (topics.length === 0 && words.length > 2) {
-    topics.push(...await withTimeout(deps.medlineplus(words.slice(-2).join(" "), 5), ms, [] as Topic[]));
-  }
+  // MedlinePlus with fewer words only when the full set found no page.
+  const topics = topicsFull.length ? topicsFull : topicsShort;
   const pmAll = [...new Set([...pm, ...widePm])];
   const allEp = ep;
   const extra = [...allEp.filter((h) => h.cochrane), ...allEp.filter((h) => !h.cochrane)]
@@ -260,5 +273,22 @@ export async function collectSources(claim: string, deps: QuickDeps = realDeps, 
       text: (t.summary ?? t.title).slice(0, MAX_TEXT),
     });
   }
-  return out.map((x, i) => ({ ...x, id: `R${i + 1}` }));
+  // Too few studies: search the trusted health websites too (code writes the search, never the AI).
+  const studyCount = out.filter((x) => x.source === "PubMed" || x.source === "Europe PMC").length;
+  if (deps.web && studyCount < THIN_EVIDENCE) {
+    const pages = await withTimeout(deps.web(claim, words), ms, [] as WebPage[]);
+    const have = new Set(out.map((x) => x.url));
+    for (const p of pages.filter((x) => !have.has(x.url)).slice(0, MAX_READ.web)) {
+      out.push({ title: p.title, url: p.url, source: "Health website", detail: p.site, text: p.text.slice(0, MAX_TEXT) });
+    }
+  }
+  return capSources(out, words).map((x, i) => ({ ...x, id: `R${i + 1}` }));
+}
+
+/** At most MAX_SOURCES: the closest title matches are kept, in their original order. Pure. */
+export function capSources<T extends { title: string }>(list: T[], words: string[], max = MAX_SOURCES): T[] {
+  if (list.length <= max) return list;
+  const keep = new Set(list.map((x, i) => ({ i, hits: titleHits(x.title, words) }))
+    .sort((a, b) => b.hits - a.hits || a.i - b.i).slice(0, max).map((x) => x.i));
+  return list.filter((_, i) => keep.has(i));
 }

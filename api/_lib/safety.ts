@@ -2,6 +2,8 @@
 // The word lists will miss things; the AI's sorting step and human review come after.
 // Add to the lists whenever a report shows something slipped through.
 
+import { claimProblem } from "../../src/lib/claim-check.js";
+
 export type Gate =
   | { ok: true; text: string }
   | { ok: false; kind: "emergency" | "dosing" | "too_long" | "empty" | "not_a_claim"; message: string };
@@ -20,11 +22,10 @@ export const DOSING_MESSAGE = "MedCheck doesn't answer questions about doses. Pl
 export const NOT_A_CLAIM_MESSAGE =
   'Type the whole health claim you\'ve heard, like "Does sugar make kids hyperactive?", and I\'ll check it.';
 
-/** A claim needs at least two words with letters in them. "?", "k" or "vaccines" alone isn't one. Pure. */
+/** A claim needs at least two readable words, and not just a topic ("what is sugar").
+ *  "?", "k", "vaccines" or "asdfgh" alone isn't one. Shared with the app (src/lib/claim-check.js). Pure. */
 export function looksLikeClaim(text: string): boolean {
-  const words = text.split(/\s+/).filter((w) => /\p{L}/u.test(w));
-  const letters = (text.match(/\p{L}/gu) ?? []).length;
-  return words.length >= 2 && letters >= 6;
+  return claimProblem(text) === null;
 }
 
 export function gate(raw: unknown): Gate {
@@ -42,7 +43,8 @@ export function gate(raw: unknown): Gate {
   if (EMERGENCY.test(text)) return { ok: false, kind: "emergency", message: EMERGENCY_MESSAGE };
   if (DOSING.test(text)) return { ok: false, kind: "dosing", message: DOSING_MESSAGE };
   // Punctuation, one letter or one word: no AI, no team request.
-  if (!looksLikeClaim(text)) return { ok: false, kind: "not_a_claim", message: NOT_A_CLAIM_MESSAGE };
+  const problem = claimProblem(text);
+  if (problem) return { ok: false, kind: "not_a_claim", message: problem.message };
   return { ok: true, text };
 }
 

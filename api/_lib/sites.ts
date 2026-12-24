@@ -1,30 +1,20 @@
 // Credible health websites the AI may use, alongside PubMed.
 //
-// THE ALLOW-LIST: edit HEALTH_SITES below to add or remove a site. Use the bare domain, no
-// https://. A domain also covers its subdomains (cdc.gov covers www.cdc.gov). Plain ASCII only.
+// THE ALLOW-LIST lives in src/lib/trusted-sites.js, shared with the app: edit it there.
 // Code checks every link against this list before a page is read, saved or checked.
 //
 // How pages are found, cheapest first:
 //   - Free: MedlinePlus (NIH) through its free official web service (medlineplus.ts).
-//   - Optional: Gemini's Grounding with Google Search, asked to search only the sites marked
-//     "search" below. It's off unless GEMINI_SITE_SEARCH=on (read docs/ai-setup.md first: Google
-//     has its own terms for search results). Code throws away every result not on the allow-list.
+//   - Optional: the web search (websearch.ts, Tavily), run by our own code from the person's
+//     words, never by the AI. On only when TAVILY_API_KEY is set. Code throws away every
+//     result not on the allow-list.
+//   - Optional, older: Gemini's Grounding with Google Search, off unless GEMINI_SITE_SEARCH=on.
 //
 // How pages are read: MedLinePlus through its web service; every other page with a plain web
 // request from our own server (free, no AI). The quotes the AI sees are sentences code copied from
 // the page itself, so every quote is the page's own words. The checker re-opens each page fresh.
-// via: "api" = read through a free official web service; "search" = found by the optional site search.
-export const HEALTH_SITES: { domain: string; name: string; via: "api" | "search" }[] = [
-  { domain: "medlineplus.gov", name: "MedlinePlus", via: "api" },
-  { domain: "cdc.gov", name: "CDC", via: "search" },
-  { domain: "nih.gov", name: "NIH", via: "search" },
-  { domain: "who.int", name: "WHO", via: "search" },
-  { domain: "fda.gov", name: "FDA", via: "search" },
-  { domain: "mayoclinic.org", name: "Mayo Clinic", via: "search" },
-  { domain: "clevelandclinic.org", name: "Cleveland Clinic", via: "search" },
-  { domain: "nhs.uk", name: "NHS", via: "search" },
-  { domain: "cochrane.org", name: "Cochrane", via: "search" },
-];
+import { TRUSTED_SITES } from "../../src/lib/trusted-sites.js";
+export const HEALTH_SITES: { domain: string; name: string; via: "api" | "search" }[] = TRUSTED_SITES as { domain: string; name: string; via: "api" | "search" }[];
 const SEARCH_DOMAINS = HEALTH_SITES.filter((s) => s.via === "search").map((s) => s.domain);
 
 // Pages under an allowed domain that we don't use as website sources. PubMed records come

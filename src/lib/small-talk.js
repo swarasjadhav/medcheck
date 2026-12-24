@@ -1,8 +1,11 @@
 // Small talk for Ask MedCheck. Greetings, thanks, "what can you do" and "tell me a fact" are
 // answered here in the app, with fixed friendly replies and no AI call, so they never use the
 // daily AI limit and can never produce a rating or advice. A fact is always a claim the team
-// already approved, shown with its real verdict.
+// already approved, shown with its real verdict. The guide has a name (assistant.js) and talks
+// like a friendly, curious friend.
 // Anything that isn't plainly small talk returns null and goes through the normal claim check.
+
+import { ASSISTANT_NAME as NAME_ } from "./assistant.js";
 
 // Kept narrow on purpose: these get the emergency numbers before anything else.
 const CRISIS = /\b(suicid\w*|kill (my|him|her|them)sel(f|ves)|end my life|want to die|self[- ]?harm|hurt(ing)? myself|cutting myself|can'?t breathe)/i;
@@ -14,7 +17,7 @@ export const CRISIS_MESSAGE =
 const ONE_GREETING = "(?:hi+|hello+|hey+|heya|hiya|howdy|yo|sup|wh?at'?s up|wassup|hola|greetings|good (?:morning|afternoon|evening|day))";
 // One or more greetings in a row: "hey", "hey hi", "hello what's up".
 const GREETING = `(${ONE_GREETING}(?: ${ONE_GREETING})*)`;
-const NAME = "(?: (?:there|medcheck|bot|friend|buddy|everyone|guys))*";
+const NAME = `(?: (?:there|medcheck|bot|friend|buddy|everyone|guys|${NAME_.toLowerCase()}))*`;
 const HOW = "(how are (you|u)( doing| today)?|how r u|how('?s| is) it going|how (are )?you doing|how('?s| is) (your|ur) day( going)?|you good|how have you been)";
 
 const RULES = [
@@ -23,7 +26,7 @@ const RULES = [
   ["greet", new RegExp(`^${GREETING}${NAME}$`)],
   ["thanks", /^(thanks?( you)?( so much| a lot)?|thank u|thx|ty|tysm|appreciate (it|that)|thanks medcheck)$/],
   ["bye", /^(bye+|goodbye|good night|gn|see (you|ya)( later)?|cya|later|talk (to you )?later|ttyl)$/],
-  ["who", /^(who are (you|u)|what are (you|u)|what('?s| is) (medcheck|this( app)?)|what('?s| is) your name|what can (you|u) do|what do (you|u) do|how does (this|it|medcheck) work|help|help me|what should i ask)$/],
+  ["who", new RegExp(`^(who are (you|u)|what are (you|u)|what('?s| is) (medcheck|this( app)?)|what('?s| is) your name|who('?s| is) ${NAME_.toLowerCase()}|what can (you|u) do|what do (you|u) do|how does (this|it|medcheck) work|help|help me|what should i ask)$`)],
   ["fact", /^((tell|give|show) me (a |another |one more )?(health |fun |random )?fact|(a |another |one more )?(health |fun |random )?fact( please)?|another( one)?|one more|more facts?|surprise me|tell me something( interesting| cool)?|i want (a|to know a) fact|i('?d| would) like a fact|teach me something)$/],
   ["yes", /^(yes+|yeah+|yep|yup|ya|ye|sure|ok sure|okay sure|yes please|sure why not|why not|definitely|of course|go ahead|i do)$/],
   ["no", /^(no+|nah|nope|no thanks|no thank you|not really|not now|maybe later|im good|i'?m good)$/],
@@ -37,17 +40,11 @@ const OFFERS = [
   { label: "Check a claim", action: "check" },
 ];
 
-/** Lowercase, keep letters, digits, spaces and apostrophes, and drop a closing "please". */
-// Mirrors looksLikeClaim in api/_lib/safety.ts: a claim needs at least two words with letters.
-// "?", "k" or one word alone gets a friendly nudge, with no AI search and no team request.
+// A claim check with a friendly nudge, shared with the server (claim-check.js).
+export { looksLikeClaim, claimProblem } from "./claim-check.js";
 export const NOT_A_CLAIM_TEXT = 'Type the whole health claim you\'ve heard, like "Does sugar make kids hyperactive?", and I\'ll check it.';
-export function looksLikeClaim(raw) {
-  const text = String(raw || "").trim();
-  const words = text.split(/\s+/).filter((w) => /\p{L}/u.test(w));
-  const letters = (text.match(/\p{L}/gu) || []).length;
-  return words.length >= 2 && letters >= 6;
-}
 
+/** Lowercase, keep letters, digits, spaces and apostrophes, and drop a closing "please". */
 export function normalizeTalk(raw) {
   return String(raw || "")
     .toLowerCase()
@@ -107,24 +104,24 @@ export function smallTalk(raw, { topics = [], seen = [], lastOffered = false, no
     case "greet":
       return {
         kind: "chat",
-        text: `${hello(now)} I'm MedCheck. I can check a health claim you've heard against research and trusted health sites, or share a health fact our team has checked. Want to hear a fact?`,
+        text: `${hello(now)} I'm ${NAME_}, your friendly health myth-buster here at MedCheck. Heard something about health and wondering if it's true? Tell me and I'll dig into the research with you. Or I can share a fun fact our team has checked. What sounds good?`,
         offers: OFFERS,
       };
     case "greet_how":
     case "how":
       return {
         kind: "chat",
-        text: `${kind === "greet_how" ? `${hello(now)} ` : ""}I'm doing great, thanks for asking! I'm here to help you sort health facts from myths. Want to hear a fact, or is there a claim you'd like me to check?`,
+        text: `${kind === "greet_how" ? `${hello(now)} ` : ""}I'm doing great, thanks for asking! I've been reading studies all day, which is my favorite thing. Want to hear a fact, or is there something you've heard that I can check for you?`,
         offers: OFFERS,
       };
     case "thanks":
-      return { kind: "chat", text: pick(["You're welcome! Want another fact, or is there a claim you'd like me to check?", "Happy to help! Anything else you've heard that you want checked?"], rand), offers: OFFERS };
+      return { kind: "chat", text: pick(["You're welcome! Want another fact, or is there a claim you'd like me to check?", "Happy to help! Anything else you've heard that you want checked?", "Anytime! I love this stuff. Got another one for me?"], rand), offers: OFFERS };
     case "bye":
-      return { kind: "chat", text: "Bye for now! Come back any time you hear a health claim you're not sure about.", offers: [] };
+      return { kind: "chat", text: "Bye for now! Come back any time you hear a health claim that sounds a little too good (or too scary) to be true.", offers: [] };
     case "who":
       return {
         kind: "chat",
-        text: "I'm MedCheck. Tell me a health claim you've heard, like \"Does cracking your knuckles cause arthritis?\", and I'll show what our team found. If we haven't checked it yet, I can search PubMed and trusted health sites, and our team reviews it before any rating is shown. I can also share a fact our team has already checked. I can't diagnose anything or give medical advice, so for that please talk to a doctor.",
+        text: `I'm ${NAME_}, MedCheck's AI guide. Tell me a health claim you've heard, like "Does cracking your knuckles cause arthritis?", and I'll show you what the research says. MedCheck's own code finds real studies on PubMed and pages from trusted health sites like the CDC and Mayo Clinic, then I read them and explain what they found in plain words, with links so you can check me. I never make up sources. I can't diagnose anything or give medical advice, so for that please talk to a doctor.`,
         offers: OFFERS,
       };
     case "fact":
@@ -136,11 +133,11 @@ export function smallTalk(raw, { topics = [], seen = [], lastOffered = false, no
     case "ack":
       return { kind: "chat", text: pick(["Right? Want another fact, or is there a claim you'd like me to check?", "Glad that was useful! Want another fact, or something to check?"], rand), offers: OFFERS };
     case "nice":
-      return { kind: "chat", text: "Thank you, that's really kind! Want to hear a fact, or check a claim?", offers: OFFERS };
+      return { kind: "chat", text: "Aw, thank you, that made my day! Want to hear a fact, or check a claim?", offers: OFFERS };
     case "down":
       return {
         kind: "chat",
-        text: "I'm sorry you're feeling that way. I'm only a health claim checker, so talking with a friend, family member or someone you trust can help more than I can. If you ever feel unsafe, you can call or text 988 any time.",
+        text: "I'm sorry you're feeling that way, and I'm glad you told me. I'm just a health claim checker, so talking with a friend, family member or someone you trust can help much more than I can. If you ever feel unsafe, you can call or text 988 any time.",
         offers: [],
       };
     default:
@@ -153,7 +150,7 @@ export function smallTalk(raw, { topics = [], seen = [], lastOffered = false, no
     const words = String(raw).trim().split(/\s+/);
     const greetWords = text.split(" ").length - lead[lead.length - 1].split(" ").length;
     const rest = words.slice(greetWords).join(" ").replace(/^[^A-Za-z0-9]+/, "");
-    if (rest.split(/\s+/).length >= 3) return { kind: "greet_then", text: `${hello(now)} Let me check that for you.`, rest };
+    if (rest.split(/\s+/).length >= 3) return { kind: "greet_then", text: `${hello(now)} Ooh, good question. Let me look into that for you.`, rest };
   }
   return null;
 }

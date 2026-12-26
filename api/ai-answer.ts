@@ -16,7 +16,7 @@ import { makeGen } from "./_lib/gemini.js";
 import { makeFindSites } from "./_lib/sites.js";
 import { CACHE_DAYS, runAnswer, runQuick, type StoredAnswer } from "./_lib/answer.js";
 import { collectSources, findDirectEvidence, findQuickLinks, sourceDeps } from "./_lib/quicklinks.js";
-import { makeWebSearch, makeWebSiteSearch } from "./_lib/websearch.js";
+import { lastWebSearchOk, makeWebSearch, makeWebSiteSearch } from "./_lib/websearch.js";
 import { autoPublish, saveAgentDraft, searchAutoPublishOn } from "./_lib/drafts.js";
 import { adminClient, dailyBudgetUsd, startPost, userFromRequest } from "./_lib/server.js";
 import { verifyDraft } from "./_lib/verify.js";
@@ -60,6 +60,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         ...checks,
         // Code searches; when the databases have little, trusted health websites too (TAVILY_API_KEY).
         collect: async (claim) => collectSources(claim, sourceDeps()),
+        webSearched: () => Boolean(makeWebSearch()) && lastWebSearchOk(),
         budgetOk: async () => {
           const { data, error } = await admin.rpc("take_ai_quota", { p_user: null, p_user_limit: 0, p_budget_usd: dailyBudgetUsd() });
           return !error && data === true;

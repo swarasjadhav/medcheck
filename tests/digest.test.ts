@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CONSENT_VERSION } from "../api/_lib/answer.js";
-import { checkDigest, digestPrompt, DIGEST_LABEL, NOTHING_ABOUT_IT, runDigest, type DigestDeps } from "../api/_lib/digest.js";
+import { checkDigest, digestPrompt, DIGEST_LABEL, NOTHING_ABOUT_IT, nothingRelevant, runDigest, type DigestDeps } from "../api/_lib/digest.js";
 import { collectSources, type QuickDeps, type SourceItem } from "../api/_lib/quicklinks.js";
 import type { PubMedRecord } from "../api/_lib/pubmed.js";
 import { fakeAsk } from "./helpers.js";
@@ -87,7 +87,9 @@ test("same checks as the AI answer, and personal questions or doses get no diges
 test("nothing about the claim says so plainly; budget or AI trouble still shows the sources", async () => {
   const none = await runDigest("Does coffee stain teeth", deps({ ask: fakeAsk({ digest: { sources: answer.sources.map((s) => ({ ...s, relation: "not_relevant" })), overall: [] } }) }).d);
   assert.equal(none.body.status, "not_enough");
-  assert.equal(none.body.message, NOTHING_ABOUT_IT);
+  assert.equal(none.body.message, nothingRelevant(3));
+  assert.match(String(none.body.message), /none of them were really about this claim/);
+  assert.doesNotMatch(String(none.body.message), /trusted health websites/);
   const empty = await runDigest("Does coffee stain teeth", deps({ collect: async () => [] }).d);
   assert.equal(empty.body.status, "not_enough");
   const broke = await runDigest("Does coffee stain teeth", deps({ budgetOk: async () => false }).d);

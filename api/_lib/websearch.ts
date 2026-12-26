@@ -30,6 +30,11 @@ const TAVILY_URL = "https://api.tavily.com/search";
 const PAUSE_MS = 3_600_000;
 let pausedUntil = 0;
 export const resetWebPause = () => { pausedUntil = 0; };
+/** False while the web search is paused (free searches used up or key refused). */
+export const webSearchReady = (now = Date.now()) => now >= pausedUntil;
+/** Whether the latest web search got an answer. The app only says it searched the web when it did. */
+let lastOk = false;
+export const lastWebSearchOk = () => lastOk;
 
 /** The web search to use: Tavily when TAVILY_API_KEY is set, else Brave, else none. */
 export function makeWebSearch(fetchImpl: FetchLike = fetch): WebSearchFn | null {
@@ -46,6 +51,7 @@ export function makeWebSearch(fetchImpl: FetchLike = fetch): WebSearchFn | null 
 export function makeTavilySearch(key: string | null, fetchImpl: FetchLike = fetch, now: () => number = Date.now): WebSearchFn | null {
   if (!key) return null;
   return async (query, count, domains) => {
+    lastOk = false;
     if (now() < pausedUntil) return [];
     try {
       const res = await fetchImpl(TAVILY_URL, {
@@ -58,10 +64,17 @@ export function makeTavilySearch(key: string | null, fetchImpl: FetchLike = fetc
         }),
         signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
       });
-      if ([401, 403, 429, 432, 433].includes(res.status)) { pausedUntil = now() + PAUSE_MS; return []; }
-      if (!res.ok) return [];
-      return parseTavily(await res.json());
-    } catch {
+      if ([401, 403, 429, 432, 433].includes(res.status)) {
+        pausedUntil = now() + PAUSE_MS;
+        console.warn(`Web search: Tavily answered ${res.status} (key refused or free searches used up). Paused for an hour.`);
+        return [];
+      }
+      if (!res.ok) { console.warn(`Web search: Tavily answered ${res.status}.`); return []; }
+      const hits = parseTavily(await res.json());
+      lastOk = true;
+      return hits;
+    } catch (e) {
+      console.warn(`Web search: Tavily call failed (${(e as Error)?.name ?? "error"}).`);
       return [];
     }
   };
@@ -82,6 +95,7 @@ export function parseTavily(body: unknown): WebHit[] {
 export function makeBraveSearch(key: string | null, fetchImpl: FetchLike = fetch): WebSearchFn | null {
   if (!key) return null;
   return async (query, count, domains) => {
+    lastOk = false;
     try {
       const q = domains?.length ? `${query} (${domains.map((d) => `site:${d}`).join(" OR ")})` : query;
       const url = `${BRAVE_URL}?${new URLSearchParams({ q: q.slice(0, 380), count: String(Math.min(count, 20)), safesearch: "strict", country: "us", search_lang: "en" })}`;
@@ -90,7 +104,9 @@ export function makeBraveSearch(key: string | null, fetchImpl: FetchLike = fetch
         signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
       });
       if (!res.ok) return [];
-      return parseBrave(await res.json());
+      const hits = parseBrave(await res.json());
+      lastOk = true;
+      return hits;
     } catch {
       return [];
     }
@@ -112,8 +128,11 @@ export function parseBrave(body: unknown): WebHit[] {
 /** The trusted sites the web search is limited to. */
 export const SEARCH_SITES = HEALTH_SITES.filter((s) => s.via === "search").map((s) => s.domain);
 
-/** The search words, from the person's own claim. Pure. */
-export function webQuery(words: string[], restricted: boolean): string {
+/** The search words, from the person's own claim: the whole question when restricted to the trusted
+ *  sites (web searches understand a plain question best), else its key words plus "health". Pure. */
+export function webQuery(words: string[], restricted: boolean, claim = ""): string {
+  const question = claim.replace(/[^\p{L}\p{N}' ?-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 200);
+  if (restricted && question.split(" ").length >= 2) return question;
   const safe = words.filter((w) => /^[a-z0-9-]+$/.test(w)).join(" ");
   return restricted || safe.endsWith(" health") ? safe : `${safe} health`;
 }
@@ -172,7 +191,7 @@ export type TrustedWebDeps = {
 export async function findTrustedPages(claim: string, words: string[], deps: TrustedWebDeps, max = 4): Promise<WebPage[]> {
   if (words.length < 1) return [];
   const read = deps.read ?? ((u: string) => readPage(u));
-  let hits = trustedHits(await deps.search(webQuery(words, true), 20, SEARCH_SITES).catch(() => []));
+  let hits = trustedHits(await deps.search(webQuery(words, true, claim), 20, SEARCH_SITES).catch(() => []));
   if (hits.length === 0) hits = trustedHits(await deps.search(webQuery(words, false), 20).catch(() => []));
   const tried = hits.slice(0, max + 2);
   const texts = await Promise.all(tried.map((h) => read(h.url).catch(() => null)));

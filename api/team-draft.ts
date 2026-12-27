@@ -8,10 +8,8 @@
 // default $6, all days together) instead of the app's daily AI budget, so it never uses up
 // people's searches. Its records: api/_lib/draftjob.ts.
 import type { VercelRequest, VercelResponse } from "@vercel/node";
-import { draftClaim, readers } from "./_lib/agent.js";
-import { findDirectEvidence } from "./_lib/quicklinks.js";
+import { draftFromEvidence } from "./_lib/evidence-draft.js";
 import { makeGen } from "./_lib/gemini.js";
-import { makeFindSites } from "./_lib/sites.js";
 import { saveAgentDraft } from "./_lib/drafts.js";
 import { checkAndFix } from "./_lib/repair.js";
 import { gate, normalizeClaim } from "./_lib/safety.js";
@@ -48,9 +46,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   const started = Date.now();
   const gen = makeGen();
-  const drafted = await draftClaim(g.text, { ...readers(gen), findSites: makeFindSites(null), findDirect: (c) => findDirectEvidence(c), codeSearchOnly: true });
+  const drafted = await draftFromEvidence(g.text, { gen, admin });
   await admin.rpc("add_ai_spend", { p_cost_usd: drafted.cost_usd });
 
+  if (drafted.status === "incomplete_search") return res.status(503).json({ error: drafted.problems?.join(" "), reason: "incomplete_search" });
   if (drafted.status !== "ai_draft") {
     if (drafted.status === "team_only") await admin.from("claim_requests").insert({ user_id: user.id, claim_text: g.text });
     return res.status(200).json({ status: drafted.status, category: drafted.category, problems: drafted.problems ?? [] });

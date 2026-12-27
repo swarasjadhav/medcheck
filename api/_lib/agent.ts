@@ -22,10 +22,12 @@ export { summaryContradictsRating };
 import { checkerModel, DECLINED, draftModel, geminiCostUsd, toGeminiSchema, type GenFn } from "./gemini.js";
 import { designFromPubMed, findEvidence as realFindEvidence, pubmedUrl, studyTypeFromPubMed, type PubMedRecord } from "./pubmed.js";
 import { combineNotes, enoughToRate, isLinkClaim, noteLine, opposite, rate, weight, type Rating, type StudyNote } from "./rubric.js";
+import { abstractFor } from "./abstracts.js";
+import { strayNumbers } from "./numbers.js";
 import { DOSE_OR_ADVICE_TEXT, adviceKind } from "./safety.js";
 import { noDashes } from "./text.js";
 import type { SitePage, SiteSearchFn } from "./sites.js";
-import { quickWords } from "./quicklinks.js";
+import { quickWords } from "./words.js";
 
 
 const RULES = `You help a student team check health claims against published research.
@@ -126,7 +128,7 @@ export const SummarySchema = z.object({
 export type Usage = { input_tokens: number; output_tokens: number };
 /** One structured AI call. Tests pass a fake; the server uses makeAsk(makeGen()). */
 export type AskFn = <T extends z.ZodType>(
-  step: "sort" | "words" | "notes" | "site_notes" | "summary" | "check_notes" | "check" | "screenshot" | "rewrite" | "rewrite_check" | "digest" | "fix",
+  step: "sort" | "words" | "notes" | "site_notes" | "summary" | "check_notes" | "check" | "screenshot" | "rewrite" | "rewrite_check" | "digest" | "fix" | "terms",
   schema: T, system: string, prompt: string, maxTokens: number,
 ) => Promise<{ data: z.infer<T>; usage: Usage }>;
 
@@ -189,7 +191,7 @@ const SHORT_PROBLEM = "The one-line summary is missing or too long";
 
 /** Abstracts for a prompt, each wrapped as untrusted text. */
 export const abstractText = (records: PubMedRecord[]) => records
-  .map((r) => wrap("abstract", `PMID ${r.pmid} (${r.year ?? "year unknown"}, ${r.publicationTypes.join("; ")}): ${r.title}\n${r.abstract}`))
+  .map((r) => wrap("abstract", `PMID ${r.pmid} (${r.year ?? "year unknown"}, ${r.publicationTypes.join("; ")}): ${r.title}\n${abstractFor(r)}`))
   .join("\n");
 
 /** Code check on a summary: every line cites only what was retrieved, and nothing reads as a dose or advice. */
@@ -209,8 +211,20 @@ export function checkSummary(s: { short: string; sentences: CitedLine[]; limitat
   return problems;
 }
 
+/** Lines with a number their cited sources don't have. Pure. */
+export function numberProblems(s: { short: string; sentences: CitedLine[]; limitations: CitedLine[] }, records: PubMedRecord[], pages: { id: string; quotes: string[] }[], claim: string): string[] {
+  const all = [...s.sentences, ...s.limitations];
+  const textOf = (l: CitedLine) => [...records.filter((r) => l.pmids.includes(r.pmid)).map((r) => `${r.title} ${r.abstract} ${r.fullText ?? ""}`),
+    ...pages.filter((p) => l.sites?.includes(p.id)).map((p) => p.quotes.join(" "))].join(" ");
+  const line = (text: string, source: string, name: string) => {
+    const stray = strayNumbers(text, source, claim);
+    return stray.length ? [`${name} has a number its sources don't give: ${stray.join(", ")}`] : [];
+  };
+  return [...all.flatMap((l, i) => line(l.text, textOf(l), `Line ${i + 1}`)), ...line(s.short, all.map(textOf).join(" "), "The one-line summary")];
+}
+
 export type Draft = {
-  status: "ai_draft" | "team_only" | "no_evidence" | "failed_validation" | "refused";
+  status: "ai_draft" | "team_only" | "no_evidence" | "failed_validation" | "refused" | "incomplete_search";
   category?: z.infer<typeof SortSchema>["category"];
   rating?: Rating;
   short?: string;
@@ -299,7 +313,7 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
         `Give 1-5 short plain search phrases for the main topic and 1-5 for the outcome.\n${wrap("claim", claim)}`, 2000);
     add(words.usage);
 
-    let pubmedError = "";
+    let pubmedError = "", searchFailed = false;
     const searchPubMed = (topic: string[], outcome: string[], o?: { subjectHeadings?: boolean }) => find(topic, outcome, o).catch((e) => {
       pubmedError = e instanceof Error ? e.message : "PubMed search failed";
       return [] as PubMedRecord[];
@@ -308,9 +322,11 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
     const [firstRecords, siteSearch, direct] = await Promise.all([
       codeOnly ? Promise.resolve([] as PubMedRecord[]) : searchPubMed(words.data.topic, words.data.outcome),
       deps.findSites ? deps.findSites(claim, words.data.topic).catch(() => ({ pages: [], cost_usd: 0 })) : Promise.resolve({ pages: [], cost_usd: 0 }),
-      useDirect ? deps.findDirect!(claim).catch(() => [] as PubMedRecord[]) : Promise.resolve([] as PubMedRecord[]),
+      useDirect ? deps.findDirect!(claim).catch((e) => { if ((e as Error)?.name === "IncompleteSearch") searchFailed = true; return [] as PubMedRecord[]; }) : Promise.resolve([] as PubMedRecord[]),
     ]);
     extraUsd += siteSearch.cost_usd;
+    // A database that didn't answer isn't "no studies", so nothing is rated from half a search.
+    if (searchFailed) return done({ status: "incomplete_search", category, problems: ["A research database didn't answer, so the search didn't finish."] });
     const pages = siteSearch.pages.filter((p) => p.quotes.length > 0);
     // Exact phrases can miss: PubMed matches them word for word. With few results, try once more
     // with shorter, everyday search words before giving up.
@@ -468,7 +484,7 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
         limitations: s.data.limitations.map(fix),
       };
       const ids = new Set(useRecords.map((r) => r.pmid)), siteIds = new Set(usePages.map((p) => p.id));
-      problems = checkSummary({ ...clean, would_change: WOULD_CHANGE }, ids, siteIds);
+      problems = [...checkSummary({ ...clean, would_change: WOULD_CHANGE }, ids, siteIds), ...numberProblems(clean, useRecords, usePages, claim)];
       lastTry = clean;
       // A summary that doesn't fit a Limited or Unclear rating is rewritten, not published. (Strong or
       // Contradicts with such a summary isn't rewritten to match: the notes are probably wrong, so it fails below.)
@@ -544,7 +560,7 @@ export function websiteText(pages: SitePage[]): string {
 }
 
 /** Turn an agent draft into the claim_drafts.content shape the review screen and publish_draft() use. */
-export function draftToContent(claimText: string, d: Draft, id: string, check?: unknown) {
+export function draftToContent(claimText: string, d: Draft & { assessment?: unknown; research?: unknown }, id: string, check?: unknown) {
   if (d.status !== "ai_draft" || !d.rating) throw new Error("Only finished AI drafts can be saved for review");
   return {
     id,
@@ -560,6 +576,7 @@ export function draftToContent(claimText: string, d: Draft, id: string, check?: 
       title: s.title, publisher: s.journal, year: s.year, url: s.url, pmid: s.pmid, study_type: s.study_type,
     })),
     ai: {
+      ...(d.assessment ? { assessment: d.assessment } : {}), ...(d.research ? { research: d.research } : {}),
       trace: d.trace, check: check ?? null, cited: { sentences: d.sentences, limitations: d.limitations },
       websites: (d.sites ?? []).map((p) => ({ id: p.id, site: p.site, title: p.title, url: p.url, quotes: p.quotes })),
     },

@@ -17,7 +17,9 @@ import { NOTE_RULES, wrap, type AskFn, type Usage } from "./agent.js";
 import { adviceKind, DOSE_OR_ADVICE_TEXT, gate } from "./safety.js";
 import { noDashes } from "./text.js";
 import { CONSENT_VERSION, type AnswerResult } from "./answer.js";
+import { incompleteMessage, type PublicEvidence } from "./evidence.js";
 import type { SourceItem } from "./quicklinks.js";
+import { strayNumbers } from "./numbers.js";
 import { ASSISTANT_NAME } from "../../src/lib/assistant.js";
 
 export const DIGEST_LABEL =
@@ -87,7 +89,7 @@ export function digestPrompt(claim: string, items: SourceItem[]): string {
   - related: it doesn't test the claim itself, but tests something close that helps answer it: the claim's main ingredient or a very similar treatment for the same outcome, or the same thing for a closely related outcome. Example, for "green tea bags help dark eye circles": a trial of a caffeine or green tea eye cream for dark circles, or of cold compresses for under-eye puffiness.
   - not_relevant: anything else, including studies that only share a few words with the claim. A lab test of a man-made material or device (fillings, composites, crowns, dentures, brackets) is not_relevant to a claim about people's own teeth or bodies.
 - finding: what the source found about the claim as written (supports, contradicts, no_effect, mixed or unclear). For a related source, what it found about its own question, judged as evidence for or against the claim.
-- summary: 1 or 2 short sentences saying what this source found, using only its own text. Say who or what was studied (people, teeth in a lab, animals) when the text says. For a related source, say what it tested (for example "This tested a caffeine eye gel, not tea bags."). A "Health website" source is a page from a trusted health organization, not a study: say what the organization says.
+- summary: 1 or 2 short sentences saying what this source found, using only its own text. Say who or what was studied (people, teeth in a lab, animals) when the text says. For a related source, say what it tested (for example "This tested a caffeine eye gel, not tea bags."). A preprint hasn't been checked by other scientists: say so. A registered trial with no results found nothing yet: only say what it is testing. A "Health website" source is a page from a trusted health organization, not a study: say what the organization says.
 In sources, list ONLY the direct and related ones. Leave every not_relevant source out of the list completely, so the answer stays short.
 If the claim is a broad question (like "is sugar bad for you"), sources on the main health effects of that thing are direct.
 Then write overall: 2 to 4 sentences, like a friend explaining it simply. Weigh the evidence the way a careful scientist would: reviews and large human trials count more than single small studies, and human studies count more than lab or animal studies. If no source is direct, start by saying plainly that no study tested this exact claim, then say what the related research suggests and why it is only indirect evidence. Say how strong it looks (many people or few, reviews or single studies, lab or real life) and what is still unknown. Every overall sentence lists the ids it comes from in its ids field. Never write ids like R1 in any summary or overall text: the app adds numbered links itself. Never guess beyond the sources.
@@ -121,7 +123,7 @@ const safe = (t: string) => t.length > 0 && t.length <= 450 && !DOSE_OR_ADVICE_T
 
 /** Code checks on the AI's answer: only sources code found, summaries only for sources about the
  *  claim, nothing that reads as a dose or advice, and every overall line cites a kept source. Pure. */
-export function checkDigest(items: SourceItem[], data: z.infer<typeof DigestSchema>): Digest {
+export function checkDigest(items: SourceItem[], data: z.infer<typeof DigestSchema>, claim = ""): Digest {
   const notes = new Map<string, (typeof data.sources)[number]>();
   for (const n of data.sources) {
     const id = n.id.trim().toUpperCase();
@@ -133,13 +135,17 @@ export function checkDigest(items: SourceItem[], data: z.infer<typeof DigestSche
   const sources: DigestSource[] = kept.map((s) => {
     const n = notes.get(s.id)!;
     const text = clean(n.summary);
-    return { title: s.title, url: s.url, source: s.source, detail: s.detail, direct: n.relation === "direct", finding: n.finding, summary: safe(text) ? text : null };
+    const known = strayNumbers(text, `${s.title} ${s.text} ${s.detail ?? ""}`, claim).length === 0;
+    return { title: s.title, url: s.url, source: s.source, detail: s.detail, direct: n.relation === "direct", finding: n.finding, summary: safe(text) && known ? text : null };
   });
   const number = new Map(kept.map((s, i) => [s.id, i + 1]));
   const overall = kept.length === 0 ? [] : data.overall.flatMap((l) => {
     const text = clean(l.text);
     const refs = [...new Set(l.ids.map((id) => number.get(id.trim().toUpperCase())))];
     if (!safe(text) || refs.length === 0 || refs.some((r) => r === undefined)) return [];
+    // A number no cited source gives was made up or mixed up, so the line is dropped.
+    const cited = refs.map((r) => `${kept[r! - 1].title} ${kept[r! - 1].text}`).join(" ");
+    if (strayNumbers(text, cited, claim).length) return [];
     return [{ text, refs: refs as number[] }];
   });
   const intro = clean(data.intro ?? "");
@@ -159,6 +165,8 @@ export type DigestDeps = {
   isBlocked: () => Promise<boolean>;
   consentVersion: () => Promise<number>;
   collect: (claim: string) => Promise<SourceItem[]>;
+  /** The public part of the evidence record the sources came from, once collected. */
+  research?: () => PublicEvidence | null;
   /** The app's daily AI budget isn't used up. Doesn't use one of the person's daily AI answers. */
   budgetOk: () => Promise<boolean>;
   ask: AskFn;
@@ -189,23 +197,27 @@ export async function runDigest(rawClaim: unknown, deps: DigestDeps): Promise<An
   // Code alone searches, from the person's own words. The AI only reads what was found.
   const items = await deps.collect(g.text).catch(() => [] as SourceItem[]);
   const web = Boolean(deps.webSearched?.());
-  if (items.length === 0) return { http: 200, body: { status: "not_enough", message: nothingFound(web), sources: [], overall: [] } };
-  if (!(await deps.budgetOk())) return { http: 200, body: { status: "links", links: links(items), message: "Today's AI budget is used up, so here are the sources without summaries." } };
+  const found = deps.research?.() ?? null;
+  const extra = found ? { research: found, ...(found.complete ? {} : { incomplete: incompleteMessage(found) }) } : {};
+  // A database that didn't answer is never shown as "nothing found".
+  if (items.length === 0 && found && !found.complete) return { http: 200, body: { status: "incomplete_search", message: incompleteMessage(found), sources: [], overall: [], ...extra } };
+  if (items.length === 0) return { http: 200, body: { ...extra, status: "not_enough", message: nothingFound(web), sources: [], overall: [] } };
+  if (!(await deps.budgetOk())) return { http: 200, body: { ...extra, status: "links", links: links(items), message: "Today's AI budget is used up, so here are the sources without summaries." } };
 
   let digest: Digest;
   try {
-    const out = await deps.ask("digest", DigestSchema, RULES, digestPrompt(g.text, items), 10000);
+    const out = await deps.ask("digest", DigestSchema, RULES, digestPrompt(g.text, items), 16000);
     await deps.addSpend(deps.cost(out.usage));
-    digest = checkDigest(items, out.data);
+    digest = checkDigest(items, out.data, g.text);
   } catch {
-    return { http: 200, body: { status: "links", links: links(items), message: "The AI couldn't summarize these right now, so here are the sources without summaries." } };
+    return { http: 200, body: { ...extra, status: "links", links: links(items), message: "The AI couldn't summarize these right now, so here are the sources without summaries." } };
   }
   const body = digest.claim_check === "not_health" && digest.direct_count === 0
     ? { status: "not_a_claim", message: NOT_HEALTH }
     : digest.sources.length === 0
-      ? { status: "not_enough", message: `${nothingRelevant(items.length, web)}${digest.better_claim ? ` You could try: "${digest.better_claim}"` : ""}`, better_claim: digest.better_claim, sources: [], overall: [], left_out: digest.left_out }
-      : { status: "digest", label: DIGEST_LABEL, ...digest };
+      ? { ...extra, status: "not_enough", message: `${nothingRelevant(items.length, web)}${digest.better_claim ? ` You could try: "${digest.better_claim}"` : ""}`, better_claim: digest.better_claim, sources: [], overall: [], left_out: digest.left_out }
+      : { ...extra, status: "digest", label: DIGEST_LABEL, ...digest };
   // Only a real summary is reused. A miss may come from a search that failed for a moment.
-  if (body.status === "digest") deps.remember?.(g.text, body);
+  if (body.status === "digest" && found?.complete !== false) deps.remember?.(g.text, body);
   return { http: 200, body };
 }

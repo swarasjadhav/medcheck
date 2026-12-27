@@ -111,6 +111,8 @@ export async function checkSubmission(sub: Submission, deps: SubmissionDeps): Pr
   if (d.status === "team_only" || (d.category && d.category !== "general_health_claim")) {
     return { status: "team_only", problems: ["This kind of claim is checked by our team, not the AI. We've sent it to them."], cost_usd: Math.round(cost * 1e6) / 1e6 };
   }
+  // A database didn't answer: ask again later. Nothing was judged, so it isn't held against the claim.
+  if (d.status === "incomplete_search") return { status: "not_accepted", problems: d.problems ?? ["The search didn't finish. Please try again in a few minutes."], cost_usd: Math.round(cost * 1e6) / 1e6 };
   if (d.status !== "ai_draft" || !d.rating) return held(["We couldn't find enough evidence on PubMed and the trusted sites to rate this claim yet."]);
   const check = await deps.verify(sub.claim, d);
   cost += check.cost_usd;

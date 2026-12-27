@@ -11,7 +11,7 @@
 // call, so nobody else can start it. Vercel runs cron jobs on Production only, never on previews.
 // Every draft goes to the team's review queue; none is published until a team member approves it,
 // unless AI_CRON_AUTO_PUBLISH=true AND the database allows auto_publish_ai_draft (both off by
-// default): then a general health claim that passes the AI double-check is published at once,
+// default): then a general health claim that passes the AI double-check the first time is published at once,
 // labeled "Summarized by AI", and paused automatically after 2 reports (migration 0006).
 // Two runs never work at the same time, and a claim cut off by the time limit twice is skipped
 // (the "started" rows in api/_lib/draftjob.ts).
@@ -22,9 +22,11 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { makeGen } from "./_lib/gemini.js";
-import { envSettings, filterNewClaims, pickTopics, runNightly, type Existing } from "./_lib/autodraft.js";
-import { FINDING, NIGHTLY_RUN, IDEA_LIST_RUN, makeDraftJob, utcMidnight } from "./_lib/draftjob.js";
+import { envSettings, filterNewClaims, pickTopics, pickWellStudied, runNightly, type Existing } from "./_lib/autodraft.js";
+import { FINDING, NIGHTLY_RUN, IDEA_LIST_RUN, makeDraftJob, THIN, utcMidnight } from "./_lib/draftjob.js";
 import { brainstormClaims, findPopularClaims, pagesForToday, parsePageList } from "./_lib/popular.js";
+import { countGoodStudies } from "./_lib/concepts.js";
+import { esearch } from "./_lib/pubmed.js";
 import { adminClient } from "./_lib/server.js";
 
 export const config = { maxDuration: 300 };
@@ -49,7 +51,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const started = Date.now();
   // Vercel Hobby starts each cron at any minute in its hour, so two runs can meet. Let the first finish.
   if ((await job.busy()) || (await ideaRun.busy())) return res.status(200).json({ ran: false, reason: "Another run is still working. This one stops." });
-  const opts = { nightly: true, autoPublish: settings.autoPublish };
+  const timeLeftMs = () => 280_000 - (Date.now() - started);
+  const opts = { nightly: true, autoPublish: settings.autoPublish, timeLeftMs };
 
   const out = await runNightly({
     ideas: {
@@ -65,7 +68,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     },
     dailyClaims: settings.dailyClaims,
     dailyBudgetUsd: settings.dailyBudgetUsd,
-    timeLeftMs: () => 280_000 - (Date.now() - started),
+    timeLeftMs,
     today: async () => {
       const t = await job.totals(utcMidnight());
       return { tried: t.tried, spent_usd: t.spent_usd };
@@ -97,7 +100,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         claims_ = filterNewClaims([...claims_, ...more.claims], known, existing, want);
       }
       if (cost) await job.log("(finding new claims)", FINDING, cost);
-      return { claims: claims_, cost_usd: cost };
+      // 3. The best-studied claims first. Those with too few studies are remembered and never tried.
+      const { keep, thin } = await pickWellStudied(claims_, (c) => countGoodStudies(c, esearch));
+      for (const c of thin) await job.log(c, THIN, 0);
+      return { claims: keep, cost_usd: cost };
     },
     draft: (claim) => job.draftOne(claim, null, opts),
   });

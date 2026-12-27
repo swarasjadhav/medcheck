@@ -161,12 +161,31 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, o
     }
     const id = `${Date.now()}-ai`;
     setMessages((list) => [...list, { id, from: "bot", kind: "waiting", question }]);
+    await research(question, id);
+  };
+
+  // Fills in the reply `id` with the research on the question.
+  const research = async (question, id) => {
     setBusy(true);
     // Free the box as soon as the links show, so the person can ask something else meanwhile.
     let freed = false;
     await askAi(question, id, () => { freed = true; setBusy(false); });
     if (!freed) setBusy(false);
   };
+
+  // Signed in since a "Sign in and I'll find the research" reply: keep that promise for the newest
+  // one, without the person typing it again. Older ones get a button, so signing in never spends
+  // more than one of the day's AI answers. The first time, the AI agreement still comes first.
+  useEffect(() => {
+    if (!user || !aiOn || busy) return;
+    const waiting = messages.filter((m) => m.kind === "signin" && !m.askAgain);
+    if (!waiting.length) return;
+    const newest = waiting[waiting.length - 1];
+    setMessages((list) => list.map((m) => (m.kind !== "signin" ? m
+      : m.id === newest.id ? { ...m, kind: "waiting" } : { ...m, askAgain: true })));
+    research(newest.question, newest.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, aiOn, busy, messages]);
 
   return (
     <div style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0, background: COLORS.bg }}>
@@ -189,7 +208,7 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, o
               ) : (
                 <div style={{ width: "100%", background: COLORS.white, border: `1px solid ${COLORS.border}`, borderRadius: "16px 16px 16px 4px", padding: "12px 14px", fontFamily: SANS, fontSize: 14.5, color: COLORS.dark }}>
                   <span className="sr-only">{ASSISTANT_NAME}: </span>
-                  <BotReply m={m} {...{ topics, onOpenTopic, onGoToAccount, busy }} onOffer={onOffer} onAsk={send} onAgree={async () => {
+                  <BotReply m={m} {...{ topics, user, onOpenTopic, onGoToAccount, busy }} onOffer={onOffer} onAsk={send} onAgree={async () => {
                     try {
                       await agreeToAi();
                       replace(m.id, { kind: "waiting" });
@@ -230,7 +249,7 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, o
   );
 }
 
-function BotReply({ m, topics, onOpenTopic, onGoToAccount, onAgree, onCancel, onOffer, onAsk, busy }) {
+function BotReply({ m, topics, user, onOpenTopic, onGoToAccount, onAgree, onCancel, onOffer, onAsk, busy }) {
   const rows = (list) => list.map((t) => <ClaimRow key={t.id} topic={t} onOpen={onOpenTopic} />);
   const offers = m.offers?.length ? (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
@@ -267,6 +286,14 @@ function BotReply({ m, topics, onOpenTopic, onGoToAccount, onAgree, onCancel, on
         <p style={{ margin: "0 0 10px" }}>{m.results[0].short}</p>
         {rows(m.results)}
         <p style={{ margin: "6px 0 0", fontSize: 13, color: COLORS.muted }}>Tap the claim to see the evidence and sources.</p>
+      </>
+    );
+  }
+  if (m.kind === "signin" && user) {
+    return (
+      <>
+        <p style={{ margin: "0 0 10px" }}>You're signed in now, so I can look this one up.</p>
+        <button style={secondaryButton} disabled={busy} onClick={() => onAsk(m.question)}>Find the research</button>
       </>
     );
   }

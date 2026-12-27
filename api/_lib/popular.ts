@@ -66,6 +66,8 @@ const BRAINSTORM_RULES = `You help a student health fact-checking app find claim
 List common health claims that ordinary people in the United States actually hear from friends, family,
 school, social media or ads: popular beliefs, myths and wellness trends, some true and some false.
 Write each as a short plain claim the way people say it, like "Cracking your knuckles causes arthritis".
+Pick claims that researchers have tested in people many times, in trials or reviews, so there is enough evidence for a clear answer.
+Leave out claims too odd or too specific to have been studied.
 Only general claims about food, drink, sleep, exercise, the body, the mind, hygiene, the outdoors or everyday habits.
 Leave out anything about a specific medicine or supplement dose, a diagnosis, a treatment choice, a person's own symptoms,
 an emergency, or a named brand or product.

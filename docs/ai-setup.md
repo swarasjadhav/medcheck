@@ -81,6 +81,10 @@ have no free search API, so they're only reached through the optional Google sea
 **The AI never searches (Dec 17).** Code writes every search from the person's own words: the
 literal search, then a wider one that gives PubMed the words with no field tags (so PubMed's own
 Automatic Term Mapping adds its subject headings and synonyms) and leaves out one word at a time.
+A third search uses the other names papers have for the same thing, from a fixed list in
+`api/_lib/concepts.ts` ("strength training" is also "resistance training"). The best matches are kept,
+and studies of an unrelated patient group (cancer patients, for a claim about teenagers) are left out
+when enough others remain. When a claim finds off-topic studies, add its other names to that list.
 The drafter runs with `codeSearchOnly`, so no AI step picks search words, and the optional Google
 site search is not used. The AI's jobs are only: sort the claim (to keep diagnosis, dose and
 treatment questions away from the AI), read the studies code found, summarize them, and note each
@@ -198,6 +202,8 @@ On the other nights, together they find up to `AI_CRON_DAILY_CLAIMS` (default 25
 
 Where new claims come from: first the myth-and-fact pages on the trusted sites (`data/myth-pages.txt`), where Gemini lists the beliefs the page says people hold; then Gemini lists common health beliefs people hear, and is given the claims MedCheck already has so it suggests new ones. Either way it only suggests what to check: each claim is researched from scratch on PubMed and the trusted sites.
 
+Before drafting, code asks PubMed how many reviews, guidelines and trials each new claim has (free, no AI). The best studied are drafted first, and a claim with fewer than 3 is skipped for good ("skipped: not enough studies").
+
 How repeats and junk are kept out, before any money is spent on a claim: a new claim is dropped when it's already a claim, an alias, a draft, an idea on the list or a claim a job already tried, or a close rewording of one (word matching, so a reworded claim with different words can still get through; the team can reject it in Review). It's also dropped when it's about a dose, a diagnosis, a treatment choice, a person's own symptoms or an emergency, when it isn't a real claim, or when it's longer than 120 characters.
 
 It runs only when all of these are true:
@@ -213,7 +219,7 @@ Off by default. Swara chose on Dec 14 to turn it on for the nightly job (it repl
 1. In Supabase, run `supabase/migrations/0010_nightly_auto_publish.sql` (one `grant` line).
 2. In Vercel for Production: `AI_CRON_AUTO_PUBLISH=true`, then redeploy.
 
-Then a nightly claim is published at once only when it's a general health claim (never treatments, medicines or doses) and it passed the AI double-check. It shows "Summarized by AI", and 2 reports pause it until someone looks. Everything else still waits in Drafts. To turn it off, set `AI_CRON_AUTO_PUBLISH=false` and redeploy, or `revoke execute on function public.auto_publish_ai_draft(uuid) from service_role;` (takes effect at once).
+Then a nightly claim is published at once only when it's a general health claim (never treatments, medicines or doses) and it passed the AI double-check the first time (one the AI had to fix waits in Drafts). It shows "Summarized by AI", and 2 reports pause it until someone looks. Everything else still waits in Drafts. To turn it off, set `AI_CRON_AUTO_PUBLISH=false` and redeploy, or `revoke execute on function public.auto_publish_ai_draft(uuid) from service_role;` (takes effect at once).
 
 To pause it at once: Vercel → Project → Settings → Cron Jobs → Disable. To stop it for good, set `AI_CRON_ENABLED=false` and redeploy (a changed variable only applies to a new deployment). Vercel → Project → Cron Jobs shows each run and lets you run it once by hand.
 

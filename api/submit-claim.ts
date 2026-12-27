@@ -7,7 +7,7 @@ import { draftFromEvidence } from "./_lib/evidence-draft.js";
 import { CONSENT_VERSION } from "./_lib/answer.js";
 import { autoPublish, saveAgentDraft, searchAutoPublishOn } from "./_lib/drafts.js";
 import { isKnown, knownClaims } from "./_lib/dedupe.js";
-import { makeGen } from "./_lib/gemini.js";
+import { geminiReady, makeGen } from "./_lib/gemini.js";
 import { adminClient, dailyBudgetUsd, startPost, userFromRequest } from "./_lib/server.js";
 import { makeFindSites, MAX_SITE_PAGES, readPage } from "./_lib/sites.js";
 import { checkSubmission, precheck } from "./_lib/submission.js";
@@ -19,7 +19,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!startPost(req, res)) return;
   if (process.env.AI_ANSWERS_ENABLED !== "true") return res.status(503).json({ error: "AI features are turned off right now." });
   const admin = adminClient();
-  if (!admin || !process.env.GEMINI_API_KEY) return res.status(503).json({ error: "AI features aren't set up yet." });
+  if (!admin || !geminiReady()) return res.status(503).json({ error: "AI features aren't set up yet." });
   const user = await userFromRequest(admin, req);
   if (!user) return res.status(401).json({ error: "Please sign in to add a claim." });
   const { data: on } = await admin.rpc("ai_answers_enabled");

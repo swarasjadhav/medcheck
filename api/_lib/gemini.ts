@@ -16,6 +16,12 @@
 // page. On Google's free tier these calls cost nothing (within its daily limits), but the spending
 // caps still count these prices, so the caps keep working if the team moves to the paid tier.
 // On the free tier Google may use what is sent to improve its products.
+//
+// PAUSED since Dec 27, 2026. Google's Gemini API terms (https://ai.google.dev/gemini-api/terms) don't
+// allow apps that people under 18 are likely to use, and MedCheck is for teens too. So no Gemini call is
+// made unless GEMINI_ENABLED=true is set, on top of the key and the other AI switches. This covers
+// everything, including the team-only tools that AI_ANSWERS_ENABLED and AI_CRON_ENABLED don't stop.
+// Don't turn it back on unless Google's terms change. A new AI service should replace this file.
 import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import { z } from "zod";
 
@@ -190,7 +196,12 @@ export function paced(inner: GenFn, opts: PaceOptions = {}): GenFn {
   };
 }
 
+/** True only when Gemini is deliberately switched on and has a key. Off by default; see the top of this file. */
+export const geminiReady = () => process.env.GEMINI_ENABLED === "true" && Boolean(process.env.GEMINI_API_KEY);
+export const GEMINI_PAUSED = "MedCheck's AI is paused while the team chooses a new AI service.";
+
 export function makeGen(apiKey = process.env.GEMINI_API_KEY, pace: PaceOptions = {}): GenFn {
+  if (process.env.GEMINI_ENABLED !== "true") throw new Error(GEMINI_PAUSED);
   if (!apiKey) throw new Error("GEMINI_API_KEY isn't set.");
   return paced(rawGen(apiKey), pace);
 }

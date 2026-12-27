@@ -39,6 +39,7 @@ The app keeps the built-in 20 as a backup, so it still works offline or if Supab
 | Setting | Where it comes from |
 |---|---|
 | `NCBI_API_KEY`, `NCBI_EMAIL` | NCBI account → API Key Management. Free. Strongly recommended now: the article search runs for every visitor, and without a key all of Vercel shares NCBI's limit of 3 requests a second. With a key MedCheck gets its own 10 a second. |
+| `GEMINI_ENABLED` | Leave unset. Gemini has been paused since Dec 27, 2026, because Google's Gemini API terms don't allow apps that people under 18 are likely to use. Unless this is `true`, no part of MedCheck calls Gemini, including the team-only tools that `AI_ANSWERS_ENABLED` and `AI_CRON_ENABLED` don't stop. |
 | `GEMINI_API_KEY` | Google AI Studio, see "Getting the Gemini key" below. A parent or teacher owns the account. Server only. |
 | `GEMINI_MODEL` | Optional. Leave empty for `gemini-3.1-flash-lite`, the cheapest model new API keys can use. (Google closed `gemini-2.5-flash-lite` to new users.) |
 | `GEMINI_CHECKER_MODEL` | Optional. Leave empty for `gemini-3.5-flash-lite`. See docs/ai-double-check.md. |

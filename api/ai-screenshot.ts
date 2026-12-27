@@ -7,7 +7,7 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { CONSENT_VERSION } from "./_lib/answer.js";
 import { readScreenshot } from "./_lib/extras.js";
-import { makeGen } from "./_lib/gemini.js";
+import { geminiReady, makeGen } from "./_lib/gemini.js";
 import { adminClient, dailyBudgetUsd, startPost, userFromRequest } from "./_lib/server.js";
 
 export const config = { maxDuration: 60 };
@@ -16,7 +16,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!startPost(req, res)) return;
   if (process.env.AI_ANSWERS_ENABLED !== "true") return res.status(503).json({ error: "AI features are turned off right now." });
   const admin = adminClient();
-  if (!admin || !process.env.GEMINI_API_KEY) return res.status(503).json({ error: "AI features aren't set up yet." });
+  if (!admin || !geminiReady()) return res.status(503).json({ error: "AI features aren't set up yet." });
   const user = await userFromRequest(admin, req);
   if (!user) return res.status(401).json({ error: "Please sign in to check a screenshot." });
   const { data: on } = await admin.rpc("ai_answers_enabled");

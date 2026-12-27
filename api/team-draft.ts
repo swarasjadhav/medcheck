@@ -9,7 +9,7 @@
 // people's searches. Its records: api/_lib/draftjob.ts.
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { draftFromEvidence } from "./_lib/evidence-draft.js";
-import { makeGen } from "./_lib/gemini.js";
+import { GEMINI_PAUSED, geminiReady, makeGen } from "./_lib/gemini.js";
 import { saveAgentDraft } from "./_lib/drafts.js";
 import { checkAndFix } from "./_lib/repair.js";
 import { gate, normalizeClaim } from "./_lib/safety.js";
@@ -26,7 +26,7 @@ export const config = { maxDuration: 300 };
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!startPost(req, res)) return;
   const admin = adminClient();
-  if (!admin || !process.env.GEMINI_API_KEY) return res.status(500).json({ error: "The AI isn't set up yet." });
+  if (!admin || !geminiReady()) return res.status(503).json({ error: GEMINI_PAUSED });
   const user = await userFromRequest(admin, req);
   if (!user || !(await isTeamMember(admin, user.id))) return res.status(403).json({ error: "Team only." });
 

@@ -21,6 +21,7 @@ type FetchLike = (url: string | URL, init?: RequestInit) => Promise<Response>;
 let fetcher: FetchLike = (url, init) => fetch(url, init);
 /** Tests swap in a fake fetch so nothing reaches Europe PMC. */
 export function _setEuropePmcFetch(f: FetchLike) { fetcher = f; }
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 export type EuropePmcHit = {
   pmid: string;
@@ -81,6 +82,20 @@ export function parseWide(body: unknown): WideHit[] {
   });
 }
 
+/** Nothing is rated without Europe PMC, so one dropped connection or busy answer gets a second try. */
+async function askTwice(u: URL): Promise<Response> {
+  const ask = () => fetcher(u, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(12_000) });
+  try {
+    const first = await ask();
+    if (first.status !== 429 && first.status < 500) return first;
+  } catch (e) {
+    // A timeout has already used the time a second try would need.
+    if ((e as Error).name === "TimeoutError") throw e;
+  }
+  await sleep(1000);
+  return ask();
+}
+
 /** Up to `max` papers of any kind, a page at a time. Throws if Europe PMC fails. */
 export async function searchEuropePmcWide(query: string, max = 100): Promise<{ count: number; hits: WideHit[] }> {
   const hits: WideHit[] = [];
@@ -88,7 +103,7 @@ export async function searchEuropePmcWide(query: string, max = 100): Promise<{ c
   while (hits.length < max) {
     const u = new URL(BASE);
     for (const [k, v] of Object.entries({ query, format: "json", resultType: "core", pageSize: String(Math.min(100, max - hits.length)), cursorMark: cursor })) u.searchParams.set(k, v);
-    const res = await fetcher(u, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(12_000) });
+    const res = await askTwice(u);
     if (!res.ok) throw new SearchError(res.status === 429 ? "rate_limited" : res.status === 400 ? "bad_query" : "unavailable", `Europe PMC answered ${res.status}`);
     const body = await res.json() as { hitCount?: number; nextCursorMark?: string; resultList?: { result?: unknown[] }; errMsg?: string };
     if (!body.resultList) throw new SearchError("unavailable", `Europe PMC sent no results list${body.errMsg ? `: ${body.errMsg.slice(0, 80)}` : ""}`);

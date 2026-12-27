@@ -4,8 +4,10 @@ import App from './App.jsx'
 import { isNativeApp } from './config.js'
 import './index.css'
 import { applyTextSize } from './lib/text-size.js'
+import { applyDarkMode, isDarkMode } from './lib/theme.js'
 
 applyTextSize()
+applyDarkMode(isDarkMode())
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

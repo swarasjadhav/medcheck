@@ -88,7 +88,7 @@ export default function ScreenshotCheck({ user, onGoToAccount, onPick, compact =
         {state.step === "done" && state.out.status !== "claims" && <p role="status" style={{ margin: "8px 0 0" }}>{state.out.message}</p>}
         {state.step === "done" && state.out.status === "claims" && (
           <div style={{ marginTop: 10 }}>
-            <p style={{ display: "inline-flex", alignItems: "center", gap: 6, margin: "0 0 6px", padding: "3px 10px", borderRadius: 999, background: "#F1ECE2", fontSize: 12, fontWeight: 700 }}>
+            <p style={{ display: "inline-flex", alignItems: "center", gap: 6, margin: "0 0 6px", padding: "3px 10px", borderRadius: 999, background: COLORS.chip, fontSize: 12, fontWeight: 700 }}>
               <Bot size={13} aria-hidden="true" /> {state.out.label}
             </p>
             <p style={{ margin: "0 0 8px" }}>The post seems to claim this. Pick one to check:</p>

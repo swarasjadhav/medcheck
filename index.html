@@ -7,6 +7,12 @@
     <title>MedCheck: what the evidence says about health claims</title>
     <meta name="description" content="Check whether a health claim is backed by evidence." />
     <!-- seo:end -->
+    <script>
+      // Dark mode (src/lib/theme.js), set before anything shows so the screen doesn't flash white.
+      try {
+        if (localStorage.getItem("medcheck.theme") === "dark") document.documentElement.dataset.theme = "dark";
+      } catch {}
+    </script>
     <meta name="theme-color" content="#1A2E35" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />

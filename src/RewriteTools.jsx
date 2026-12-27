@@ -85,7 +85,7 @@ function RewritePanel({ out, title, onClose }) {
       aria-label={title}
       lang={out.lang}
       dir={rtl ? "rtl" : "ltr"}
-      style={{ marginTop: 10, background: "#F3F7F6", border: "1px solid #C9DDD8", borderRadius: 12, padding: "12px 14px", fontFamily: SANS, color: COLORS.dark }}
+      style={{ marginTop: 10, background: COLORS.rewriteBg, border: `1px solid ${COLORS.rewriteLine}`, borderRadius: 12, padding: "12px 14px", fontFamily: SANS, color: COLORS.dark }}
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 8 }} dir="ltr">
         <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 10px", borderRadius: 999, background: COLORS.white, fontSize: 12, fontWeight: 700 }}>

@@ -28,6 +28,7 @@ We were inspired by how often we saw health claims online that sounded convincin
 - **Saved claims:** tap Save on any claim. Saves stay on the device, or sync to an optional account.
 - **Account (optional):** email and password sign-in, password reset, and in-app account deletion.
 - **How we rate evidence:** a page explaining the four ratings and how claims are reviewed.
+- **Dark mode:** a switch on the Account screen that turns the light parts of the app dark. Off by default, saved on the device.
 - **Text size:** a setting on the Account screen for larger text, plus stronger color contrast and bigger tap targets.
 - **Home screen widget:** the claim of the day and a Search button, for iPhone and Android (built, not yet tested on a phone; see `docs/widget.md`).
 - **Works offline** on the website, and is built to be wrapped as iPhone and Android apps with Capacitor.

@@ -10,7 +10,7 @@ import { EVAL_CASES, MIN_PASSED, TEAM_CASES, scoreEval } from "../lib/accuracy-s
 import { summaryContradictsRating } from "../lib/rating-check.js";
 import { sortForPublishAll } from "../lib/publish-all.js";
 import { clearProgress, loadLastRun, loadProgress, needsRetest, resultsText, retestAccuracy, runAccuracy, saveLastRun, saveProgress } from "../lib/accuracy-run.js";
-import { COLORS, SANS, SERIF, ScreenTitle, primaryButton, secondaryButton } from "../ui.jsx";
+import { COLORS, LEVEL_COLORS, SANS, SERIF, ScreenTitle, primaryButton, secondaryButton } from "../ui.jsx";
 
 const TABS = [
   { id: "add", label: "Add claims" },
@@ -98,7 +98,7 @@ function DraftCard({ draft, me, onChanged }) {
         {draft.origin === "ai" ? "AI draft" : draft.origin === "volunteer" ? "Volunteer draft (you can approve it; the volunteer can't)" : "Team draft"} · {new Date(draft.created_at).toLocaleDateString()} · {approvals} approval{approvals === 1 ? "" : "s"}
       </div>
       <h3 style={{ fontFamily: SERIF, fontSize: 17, margin: "6px 0" }}>"{c.claim}"</h3>
-      <div style={{ fontWeight: 700, color: level?.text || COLORS.dark }}>{level?.label || c.verdict}</div>
+      <div style={{ fontWeight: 700, color: LEVEL_COLORS[c.verdict]?.text || COLORS.dark }}>{level?.label || c.verdict}</div>
       <p style={{ margin: "6px 0" }}>{c.short}</p>
       <details>
         <summary style={{ cursor: "pointer", color: COLORS.teal, fontWeight: 600 }}>Read the whole draft and its sources</summary>
@@ -767,7 +767,7 @@ function AccuracyTest() {
       )}
       {run && <Message>{run.note}</Message>}
       {score && score.complete && (
-        <div style={{ ...card, background: score.ok ? "#E6F3EF" : "#FDF1EA" }}>
+        <div style={{ ...card, background: score.ok ? COLORS.goodBg : COLORS.warnBg }}>
           <p style={{ margin: "0 0 6px", fontWeight: 700, color: COLORS.dark }}>{score.ok ? "Passed" : "Not passed"}</p>
           <ul style={{ margin: "0 0 8px", paddingLeft: 20 }}>
             <li>Strong and Contradicts mixed up: {score.flips} (must be 0)</li>

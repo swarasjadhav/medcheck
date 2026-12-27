@@ -46,7 +46,7 @@ function NotReviewedCard({ query, closeOnly, aiOn, user, onGoToAccount, topics, 
       style={{
         padding: "20px 18px",
         fontFamily: SANS,
-        color: "#5C574F",
+        color: COLORS.muted,
         fontSize: 14,
         lineHeight: 1.6,
         background: COLORS.white,

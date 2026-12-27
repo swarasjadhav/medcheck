@@ -10,7 +10,7 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { draftClaim, readers } from "./_lib/agent.js";
 import { findDirectEvidence } from "./_lib/quicklinks.js";
-import { makeGen } from "./_lib/gemini.js";
+import { GEMINI_PAUSED, geminiReady, makeGen } from "./_lib/gemini.js";
 import { makeFindSites } from "./_lib/sites.js";
 import { saveAgentDraft } from "./_lib/drafts.js";
 import { checkAndFix } from "./_lib/repair.js";
@@ -28,7 +28,7 @@ export const config = { maxDuration: 300 };
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!startPost(req, res)) return;
   const admin = adminClient();
-  if (!admin || !process.env.GEMINI_API_KEY) return res.status(500).json({ error: "The AI isn't set up yet." });
+  if (!admin || !geminiReady()) return res.status(503).json({ error: GEMINI_PAUSED });
   const user = await userFromRequest(admin, req);
   if (!user || !(await isTeamMember(admin, user.id))) return res.status(403).json({ error: "Team only." });
 

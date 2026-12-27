@@ -9,6 +9,7 @@
 // (One file for both because Vercel's free Hobby plan allows at most 12 functions.)
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { CONSENT_VERSION } from "./_lib/answer.js";
+import { geminiReady } from "./_lib/gemini.js";
 import { adminClient, allowCors, startPost, userFromRequest } from "./_lib/server.js";
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -31,7 +32,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 async function status(req: VercelRequest, res: VercelResponse) {
   allowCors(req, res);
   let on = false;
-  if (process.env.AI_ANSWERS_ENABLED === "true" && process.env.GEMINI_API_KEY) {
+  if (process.env.AI_ANSWERS_ENABLED === "true" && geminiReady()) {
     const admin = adminClient();
     if (admin) {
       const { data } = await admin.rpc("ai_answers_enabled");

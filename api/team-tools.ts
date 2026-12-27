@@ -26,7 +26,8 @@ import { PubMedBusy, runEvalCase } from "./_lib/accuracy.js";
 import { envSettings, pickTopics } from "./_lib/autodraft.js";
 import { IDEA_LIST_RUN, makeDraftJob } from "./_lib/draftjob.js";
 import { knownClaims } from "./_lib/dedupe.js";
-import { friendlyGeminiError, isDailyLimit, isGoogleServerError, isRateLimit, isTimeout, makeGen } from "./_lib/gemini.js";
+import { GEMINI_PAUSED, teamAiReady, friendlyGeminiError, isDailyLimit, isGoogleServerError, isRateLimit, isTimeout, makeGen } from "./_lib/gemini.js";
+import { claudeReady } from "./_lib/claude.js";
 import { findPopularClaims, pagesForToday, parsePageList } from "./_lib/popular.js";
 import { adminClient, dailyBudgetUsd, isTeamMember, startPost, userFromRequest } from "./_lib/server.js";
 import { EVAL_CASES } from "../src/lib/accuracy-score.js";
@@ -41,8 +42,8 @@ const lines = async (file: string) =>
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!startPost(req, res)) return;
   const admin = adminClient();
-  if (!admin || !process.env.GEMINI_API_KEY) {
-    return res.status(500).json({ error: "The AI isn't set up yet: GEMINI_API_KEY is missing on this deployment." });
+  if (!admin || !teamAiReady()) {
+    return res.status(503).json({ error: GEMINI_PAUSED });
   }
   const user = await userFromRequest(admin, req);
   if (!user || !(await isTeamMember(admin, user.id))) return res.status(403).json({ error: "Team only." });
@@ -59,7 +60,8 @@ async function batch(admin: SupabaseClient, req: VercelRequest, res: VercelRespo
     knownClaims(admin),
     lines("claim-ideas.txt"),
   ]);
-  const requests = (reqRows ?? []).map((r) => r.claim_text as string);
+  // Visitors' own words are never sent to Claude (api/_lib/claude.ts), so their requests are left out.
+  const requests = (claudeReady() ? [] : reqRows ?? []).map((r) => r.claim_text as string);
 
   let popular: string[] = [];
   if (pickTopics(requests, [], known, count).length < count) {

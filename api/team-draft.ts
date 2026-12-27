@@ -10,10 +10,11 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { draftClaim, readers } from "./_lib/agent.js";
 import { findDirectEvidence } from "./_lib/quicklinks.js";
-import { makeGen } from "./_lib/gemini.js";
+import { GEMINI_PAUSED, makeGen, teamAiReady } from "./_lib/gemini.js";
 import { makeFindSites } from "./_lib/sites.js";
 import { saveAgentDraft } from "./_lib/drafts.js";
 import { checkAndFix } from "./_lib/repair.js";
+import { claudeReady, isVisitorsText, VISITORS_TEXT } from "./_lib/claude.js";
 import { gate, normalizeClaim } from "./_lib/safety.js";
 import { envSettings, ROOM_PER_CLAIM_USD } from "./_lib/autodraft.js";
 import { IDEA_LIST_RUN, ideaErrorResponse, makeDraftJob } from "./_lib/draftjob.js";
@@ -28,7 +29,7 @@ export const config = { maxDuration: 300 };
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!startPost(req, res)) return;
   const admin = adminClient();
-  if (!admin || !process.env.GEMINI_API_KEY) return res.status(500).json({ error: "The AI isn't set up yet." });
+  if (!admin || !teamAiReady()) return res.status(503).json({ error: GEMINI_PAUSED });
   const user = await userFromRequest(admin, req);
   if (!user || !(await isTeamMember(admin, user.id))) return res.status(403).json({ error: "Team only." });
 
@@ -38,6 +39,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     ? req.body.claim_id : undefined;
 
   if (req.body?.run === IDEA_LIST_RUN) return ideaListClaim(admin, user.id, g.text, res);
+
+  // What a visitor typed is never sent to Claude, only a claim in the team's own words.
+  if (claudeReady()) {
+    const { data: asked, error } = await admin.from("claim_requests").select("claim_text").neq("user_id", user.id).limit(10000);
+    if (error) return res.status(500).json({ error: "Couldn't check whether a visitor sent this claim. Please try again." });
+    if (isVisitorsText(g.text, (asked ?? []).map((r) => String(r.claim_text)))) return res.status(400).json({ error: VISITORS_TEXT, kind: "visitor_text" });
+  }
 
   // Team runs count against the app's daily budget, not a person's limit.
   const { data: allowed, error: qErr } = await admin.rpc("take_ai_quota", {

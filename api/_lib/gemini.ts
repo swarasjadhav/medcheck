@@ -16,8 +16,16 @@
 // page. On Google's free tier these calls cost nothing (within its daily limits), but the spending
 // caps still count these prices, so the caps keep working if the team moves to the paid tier.
 // On the free tier Google may use what is sent to improve its products.
+//
+// PAUSED since Dec 27, 2026. Google's Gemini API terms (https://ai.google.dev/gemini-api/terms) don't
+// allow apps that people under 18 are likely to use, and MedCheck is for teens too. So no Gemini call is
+// made unless GEMINI_ENABLED=true is set, on top of the key and the other AI switches. This covers
+// everything, including the team-only tools that AI_ANSWERS_ENABLED and AI_CRON_ENABLED don't stop.
+// Don't turn it back on unless Google's terms change. The team's drafting tools can use Claude instead
+// (claude.ts): makeGen(), draftModel() and checkerModel() pick it when CLAUDE_TEAM_DRAFTS=true.
 import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import { z } from "zod";
+import { CLAUDE_CHECKER_MODEL, CLAUDE_DRAFT_MODEL, claudeCostUsd, claudeReady, friendlyClaudeError, makeClaudeGen } from "./claude.js";
 
 /** US dollars per million tokens: [input, output]. Thinking tokens are billed as output. */
 export const GEMINI_PRICES: Record<string, [number, number]> = {
@@ -34,8 +42,8 @@ const pick = (name: string, fallback: string) => {
   const m = (process.env[name] ?? "").trim();
   return m in GEMINI_PRICES ? m : fallback;
 };
-export const draftModel = () => pick("GEMINI_MODEL", DEFAULT_DRAFT_MODEL);
-export const checkerModel = () => pick("GEMINI_CHECKER_MODEL", DEFAULT_CHECKER_MODEL);
+export const draftModel = () => claudeReady() ? CLAUDE_DRAFT_MODEL : pick("GEMINI_MODEL", DEFAULT_DRAFT_MODEL);
+export const checkerModel = () => claudeReady() ? CLAUDE_CHECKER_MODEL : pick("GEMINI_CHECKER_MODEL", DEFAULT_CHECKER_MODEL);
 
 /** The call ran past its time limit (Gemini slow, or the connection to Google stalled). */
 export function isTimeout(e: unknown): boolean {
@@ -53,6 +61,8 @@ export function isGoogleServerError(e: unknown): boolean {
 
 /** A short, plain sentence for a failed Gemini call, instead of Google's raw JSON. */
 export function friendlyGeminiError(e: unknown): string {
+  const claude = friendlyClaudeError(e);
+  if (claude) return claude;
   const err = e as { status?: number; name?: string; message?: string } | null;
   const msg = String(err?.message ?? "");
   const code = Number(err?.status) || Number((msg.match(/"code"\s*:\s*(\d{3})/) ?? [])[1]) || 0;
@@ -73,6 +83,8 @@ export function friendlyGeminiError(e: unknown): string {
 export type TokenUsage = { input_tokens: number; output_tokens: number };
 
 export function geminiCostUsd(model: string, u: { input: number; output: number }): number {
+  const claude = claudeCostUsd(model, u);
+  if (claude !== null) return claude;
   const [pin, pout] = GEMINI_PRICES[model] ?? GEMINI_PRICES["gemini-3.8-flash"];
   return Math.round((u.input * pin / 1e6 + u.output * pout / 1e6) * 1e6) / 1e6;
 }
@@ -190,7 +202,16 @@ export function paced(inner: GenFn, opts: PaceOptions = {}): GenFn {
   };
 }
 
+/** True only when Gemini is deliberately switched on and has a key. Off by default; see the top of this file.
+ *  Also false while Claude is on for the team, so a visitor feature can never reach Claude through makeGen(). */
+export const geminiReady = () => !claudeReady() && process.env.GEMINI_ENABLED === "true" && Boolean(process.env.GEMINI_API_KEY);
+/** For the team-only tools: whichever AI service is switched on. */
+export const teamAiReady = () => claudeReady() || geminiReady();
+export const GEMINI_PAUSED = "MedCheck's AI is paused while the team chooses a new AI service.";
+
 export function makeGen(apiKey = process.env.GEMINI_API_KEY, pace: PaceOptions = {}): GenFn {
+  if (claudeReady()) return makeClaudeGen();
+  if (process.env.GEMINI_ENABLED !== "true") throw new Error(GEMINI_PAUSED);
   if (!apiKey) throw new Error("GEMINI_API_KEY isn't set.");
   return paced(rawGen(apiKey), pace);
 }

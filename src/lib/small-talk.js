@@ -124,7 +124,7 @@ export function smallTalk(raw, { topics = [], seen = [], lastOffered = false, no
     case "who":
       return {
         kind: "chat",
-        text: `I'm ${NAME_}, MedCheck's AI guide. Tell me a health claim you've heard, like "Does cracking your knuckles cause arthritis?", and I'll show you what the research says. MedCheck's own code finds real studies on PubMed and pages from trusted health sites like the CDC and Mayo Clinic, then I read them and explain what they found in plain words, with links so you can check me. I never make up sources. I can't diagnose anything or give medical advice, so for that please talk to a doctor.`,
+        text: `I'm ${NAME_}, MedCheck's guide. Tell me a health claim you've heard, like "Does cracking your knuckles cause arthritis?", and I'll show you our rating if MedCheck has already checked it. If not, MedCheck's own code finds real studies on PubMed and health pages from MedlinePlus, with links so you can read them yourself. I never make up sources. I can't diagnose anything or give medical advice, so for that please talk to a doctor.`,
         offers: OFFERS,
       };
     case "fact":

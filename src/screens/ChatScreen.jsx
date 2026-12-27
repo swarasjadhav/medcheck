@@ -28,7 +28,8 @@ const STARTERS = ["Hi!", "Tell me a health fact", "Does cracking your knuckles c
 const NOT_COVERED = "The trusted sources didn't give me a checked answer for this one, and I'd rather be honest than guess.";
 // The instant links only ever point at MedlinePlus and PubMed.
 const SAFE_LINK = SAFE_SOURCE_LINK;
-const AI_OFF = "This claim isn't in MedCheck yet, and AI summaries aren't turned on in this version of the app, so I can't look it up right now. Sorry about that!";
+
+const ABOUT_YOU = "This sounds like a question about your own health, so I don't search for it. Please ask a doctor or pharmacist.";
 
 let saved = []; // keeps the conversation while switching screens, until the app is closed
 
@@ -152,7 +153,7 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, o
     // AI only reads and summarizes what code found. Loosely
     // similar claims aren't listed, because they answer a different question.
     if (!aiOn) {
-      add({ from: "bot", kind: "text", text: AI_OFF });
+      await showSources(question);
       return;
     }
     if (!user) {
@@ -162,6 +163,25 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, o
     const id = `${Date.now()}-ai`;
     setMessages((list) => [...list, { id, from: "bot", kind: "waiting", question }]);
     await research(question, id);
+  };
+
+  // AI answers are off: our code still searches the databases and shows the sources, with no AI, no
+  // rating and no sign-in.
+  const showSources = async (question) => {
+    const id = `${Date.now()}-sources`;
+    setMessages((list) => [...list, { id, from: "bot", kind: "waiting", question }]);
+    setBusy(true);
+    try {
+      const out = await callApi("check-sources", { claim: question });
+      if (out.status === "links") {
+        replace(id, { kind: "links", links: (out.links || []).filter((l) => SAFE_LINK.test(String(l.url))) });
+      } else {
+        replace(id, { kind: "text", text: out.message || ABOUT_YOU });
+      }
+    } catch (e) {
+      replace(id, { kind: "text", text: e.message });
+    }
+    setBusy(false);
   };
 
   // Fills in the reply `id` with the research on the question.
@@ -308,7 +328,7 @@ function BotReply({ m, topics, user, onOpenTopic, onGoToAccount, onAgree, onCanc
   if (m.kind === "waiting") {
     return (
       <p style={{ margin: 0, display: "flex", alignItems: "center", gap: 8 }}>
-        <Bot size={16} aria-hidden="true" /> Good question! Searching PubMed, Europe PMC, MedlinePlus, ClinicalTrials.gov and trusted health sites, then reading what I find…
+        <Bot size={16} aria-hidden="true" /> Good question! Searching PubMed, Europe PMC, MedlinePlus and ClinicalTrials.gov…
       </p>
     );
   }

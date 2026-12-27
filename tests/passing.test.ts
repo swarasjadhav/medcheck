@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { draftClaim, type Draft } from "../api/_lib/agent.js";
 import { pickWellStudied } from "../api/_lib/autodraft.js";
-import { claimIdeas, countGoodStudies, ideasTerm, rankStudies } from "../api/_lib/concepts.js";
+import { claimIdeas, countGoodStudies, ideasTerm } from "../api/_lib/concepts.js";
 import { CUT_OFF, sumRows, THIN } from "../api/_lib/draftjob.js";
 import { FILTERS, type PubMedRecord } from "../api/_lib/pubmed.js";
 import { applyFixes, checkAndFix } from "../api/_lib/repair.js";
@@ -36,17 +36,6 @@ test("a claim's ideas are searched under the names papers use", () => {
   // Words about how a claim is phrased aren't searched for.
   assert.deepEqual(claimIdeas("Drinking pickle juice stops muscle cramps instantly").map((i) => i[0]), ["pickle juice", "muscle", "cramps"]);
   assert.equal(claimIdeas("Energy drinks are bad for you").length, 2);
-});
-
-test("studies about the claim come first, and other patients' studies are left out when enough remain", () => {
-  const r = (pmid: string, title: string, type = "Journal Article"): PubMedRecord => ({ pmid, title, journal: "J", year: 2020, publicationTypes: [type], abstract: "" });
-  const cancer = r("1", "Exercise guidelines for cancer survivors: resistance training safety", "Practice Guideline");
-  const own = [r("2", "Diet in adults"), r("3", "Resistance training in youth"), r("4", "Safety of resistance training in adolescents", "Systematic Review"), r("5", "Youth sport")];
-  assert.deepEqual(rankStudies([cancer, ...own], "Strength training is safe for teenagers", 15).map((x) => x.pmid), ["4", "3", "5", "2"]);
-  // With too few others, it is kept, but last.
-  assert.deepEqual(rankStudies([cancer, own[2]], "Strength training is safe for teenagers", 15).map((x) => x.pmid), ["4", "1"]);
-  // A claim about cancer keeps cancer studies.
-  assert.ok(rankStudies([cancer, ...own], "Strength training is safe for people with cancer", 15).some((x) => x.pmid === "1"));
 });
 
 const note = (over: Partial<StudyNote>): StudyNote => ({ pmid: "1", design: "systematic_review_meta_analysis", humans: true, sample_size: null, direction: "mixed", relevant: true, ...over });

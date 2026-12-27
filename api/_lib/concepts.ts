@@ -169,25 +169,6 @@ export const ideasNamed = (text: string, ideas: string[][]): number[] => {
   return ideas.flatMap((names, i) => (names.some((n) => t.includes(` ${n.toLowerCase().replace(/s$/, "")}`)) ? [i] : []));
 };
 
-/** Enough studies left over to drop the ones about other patients. */
-const ENOUGH_LEFT = 4;
-
-/** The best studies for a claim first: the ones naming most of its ideas, then the stronger designs.
- *  Studies of an unrelated patient group go last, and are left out when enough others remain. Pure. */
-export function rankStudies(records: PubMedRecord[], claim: string, max: number): PubMedRecord[] {
-  const ideas = claimIdeas(claim);
-  const score = (r: PubMedRecord) => {
-    const types = r.publicationTypes.join(" ").toLowerCase();
-    const design = /meta-analysis|systematic review|guideline/.test(types) ? 2 : /randomized controlled trial/.test(types) ? 1 : 0;
-    return 2 * ideasIn(r.title, ideas) + 2 * ideasIn(`${r.title} ${r.abstract}`, ideas) + design;
-  };
-  const byScore = (list: PubMedRecord[]) => list.map((r, i) => ({ r, i, s: score(r) }))
-    .sort((a, b) => b.s - a.s || a.i - b.i).map((x) => x.r);
-  const own = byScore(records.filter((r) => !otherPatients(r.title, claim)));
-  const others = byScore(records.filter((r) => otherPatients(r.title, claim)));
-  return (own.length >= ENOUGH_LEFT ? own : [...own, ...others]).slice(0, max);
-}
-
 /** How many reviews, guidelines and trials PubMed has on a claim. One free request, no AI. */
 export async function countGoodStudies(claim: string, search: (term: string, retmax: number) => Promise<{ count: number }>): Promise<number> {
   const ideas = claimIdeas(claim);

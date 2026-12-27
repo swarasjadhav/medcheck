@@ -57,13 +57,6 @@ export function parseTrials(body: unknown): Trial[] {
   return out;
 }
 
-/** Up to `max` registered trials for these words, ones with posted results first. Throws if the API fails. */
-export async function searchTrials(words: string[], max = 3): Promise<Trial[]> {
-  const term = words.map((w) => w.replace(/[^\p{L}\p{N} -]/gu, " ").trim()).filter(Boolean).join(" ");
-  if (!term) return [];
-  return trialsFor(term, max);
-}
-
 /** The registry's search for the claim's ideas under any of their names (its Essie syntax). Pure. */
 export const trialsTerm = (ideas: string[][]) => ideas
   .map((names) => names.map((n) => n.replace(/[^\p{L}\p{N} -]/gu, " ").trim()).filter(Boolean))

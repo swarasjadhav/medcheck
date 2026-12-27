@@ -79,6 +79,3 @@ export function sourcesFrom(e: Evidence): SourceItem[] {
   for (const p of e.pages.filter((x) => x.site !== "MedlinePlus").slice(0, 4)) out.push({ title: p.title, url: p.url, source: "Health website", detail: p.site, text: p.text.slice(0, 3000) });
   return out.map((x, i) => ({ ...x, id: `R${i + 1}` }));
 }
-
-/** True when a claim names something to search for. */
-export const searchable = (claim: string) => quickWords(claim).length >= 2;

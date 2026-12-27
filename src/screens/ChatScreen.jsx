@@ -22,7 +22,7 @@ import { AnswerBody, ConsentBox, agreeToAi, useAiAnswersOn } from "../AiAnswer.j
 import ScreenshotCheck from "../ScreenshotCheck.jsx";
 import { SAFE_SOURCE_LINK, SourceList } from "../SourceResults.jsx";
 import { DigestView } from "../ResearchSummary.jsx";
-import { COLORS, SANS, ClaimRow, ScreenTitle, Verdict, secondaryButton } from "../ui.jsx";
+import { COLORS, CREAM, SANS, ClaimRow, ScreenTitle, Verdict, secondaryButton } from "../ui.jsx";
 
 const STARTERS = ["Hi!", "Tell me a health fact", "Does cracking your knuckles cause arthritis?", "Is sugar bad for kids' behavior?", "Do energy drinks dehydrate you?"];
 const NOT_COVERED = "The trusted sources didn't give me a checked answer for this one, and I'd rather be honest than guess.";
@@ -202,7 +202,7 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, o
           {messages.map((m) => (
             <li key={m.id} style={{ display: "flex", justifyContent: m.from === "you" ? "flex-end" : "flex-start", marginBottom: 12 }}>
               {m.from === "you" ? (
-                <div style={{ maxWidth: "85%", background: COLORS.dark, color: COLORS.bg, borderRadius: "16px 16px 4px 16px", padding: "10px 14px", fontFamily: SANS, fontSize: 15 }}>
+                <div style={{ maxWidth: "85%", background: COLORS.bubble, color: CREAM, borderRadius: "16px 16px 4px 16px", padding: "10px 14px", fontFamily: SANS, fontSize: 15 }}>
                   <span className="sr-only">You asked: </span>{m.text}
                 </div>
               ) : (
@@ -239,9 +239,9 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, o
           maxLength={200}
           autoComplete="off"
           enterKeyHint="send"
-          style={{ flex: 1, minHeight: 44, border: `1px solid ${COLORS.border}`, borderRadius: 999, padding: "0 16px", fontFamily: SANS, fontSize: 16, color: COLORS.dark, background: COLORS.bg }}
+          style={{ flex: 1, minWidth: 0, minHeight: 44, border: `1px solid ${COLORS.border}`, borderRadius: 999, padding: "0 16px", fontFamily: SANS, fontSize: 16, color: COLORS.dark, background: COLORS.bg }}
         />
-        <button type="submit" aria-label="Send" disabled={busy || !text.trim()} style={{ width: 44, height: 44, borderRadius: 999, border: "none", background: COLORS.teal, color: COLORS.white, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", opacity: busy || !text.trim() ? 0.6 : 1 }}>
+        <button type="submit" aria-label="Send" disabled={busy || !text.trim()} style={{ width: 44, height: 44, flexShrink: 0, borderRadius: 999, border: "none", background: COLORS.teal, color: COLORS.white, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", opacity: busy || !text.trim() ? 0.6 : 1 }}>
           <Send size={18} aria-hidden="true" />
         </button>
       </form>

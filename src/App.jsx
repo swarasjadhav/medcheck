@@ -10,7 +10,7 @@ import { parseAppLink } from "./lib/deep-link.js";
 import { isNativeApp } from "./config.js";
 import { useAuth } from "./lib/useAuth.js";
 import { useSavedClaims } from "./lib/useSavedClaims.js";
-import { COLORS, SANS, SERIF, Logo } from "./ui.jsx";
+import { COLORS, CREAM, INK, SANS, SERIF, Logo } from "./ui.jsx";
 import FeedScreen from "./screens/FeedScreen.jsx";
 import FactCheckScreen from "./screens/FactCheckScreen.jsx";
 import VolunteerScreen from "./screens/VolunteerScreen.jsx";
@@ -193,14 +193,14 @@ export default function App() {
       <a href="#main" className="skip-link">
         Skip to content
       </a>
-      <header className="app-header" style={{ background: dark ? COLORS.dark : COLORS.bg }}>
+      <header className="app-header" style={{ background: dark ? INK : COLORS.bg }}>
         <button
           onClick={() => go("feed")}
           aria-label="MedCheck home"
           style={{ display: "flex", alignItems: "center", gap: 8, background: "none", border: "none", padding: 0, cursor: "pointer" }}
         >
           <Logo size={24} />
-          <span style={{ fontFamily: SERIF, fontWeight: 700, fontSize: 16, color: dark ? COLORS.bg : COLORS.dark }}>
+          <span style={{ fontFamily: SERIF, fontWeight: 700, fontSize: 16, color: dark ? CREAM : COLORS.dark }}>
             MedCheck
           </span>
         </button>
@@ -217,7 +217,7 @@ export default function App() {
             borderRadius: 999,
             border: `1px solid ${dark ? "rgba(250,248,244,0.35)" : COLORS.border}`,
             background: auth.user ? COLORS.teal : "none",
-            color: auth.user || dark ? COLORS.bg : COLORS.dark,
+            color: auth.user ? COLORS.bg : dark ? CREAM : COLORS.dark,
             cursor: "pointer",
           }}
         >

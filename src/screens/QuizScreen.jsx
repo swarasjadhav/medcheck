@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Check, X, RotateCcw, ArrowRight } from "lucide-react";
 import { EVIDENCE_LEVELS, LEVEL_ORDER } from "../evidence-levels.js";
-import { COLORS, SANS, SERIF, ClaimRow, SectionLabel, primaryButton, secondaryButton } from "../ui.jsx";
+import { COLORS, LEVEL_COLORS, SANS, SERIF, ClaimRow, SectionLabel, primaryButton, secondaryButton } from "../ui.jsx";
 import DailyMyth from "../DailyMyth.jsx";
 import { recordActivity } from "../lib/activity.js";
 
@@ -37,7 +37,7 @@ function Feedback({ answer, correct }) {
   const isRight = answer === correct;
   const distance = Math.abs(LEVEL_ORDER.indexOf(answer) - LEVEL_ORDER.indexOf(correct));
   const close = !isRight && distance === 1;
-  const color = isRight ? COLORS.teal : close ? "#4A6FA5" : COLORS.rust;
+  const { text: color, tint } = LEVEL_COLORS[isRight ? "strong" : close ? "limited" : "contradicts"];
   const heading = isRight ? "Correct!" : close ? "Close!" : "Not quite";
   return (
     <div
@@ -47,7 +47,7 @@ function Feedback({ answer, correct }) {
         gap: 8,
         padding: "10px 14px",
         borderRadius: 10,
-        background: `${color}1A`,
+        background: tint,
         marginBottom: 14,
         fontFamily: SANS,
         fontSize: 14,
@@ -156,6 +156,7 @@ export default function QuizScreen({ topics, onOpenTopic }) {
       <div role="group" aria-label="Pick a rating" style={{ display: "grid", gap: 10, marginBottom: 18 }}>
         {LEVEL_ORDER.map((level) => {
           const info = EVIDENCE_LEVELS[level];
+          const colors = LEVEL_COLORS[level];
           const chosen = answer === level;
           const isCorrect = answer && level === topic.verdict;
           return (
@@ -174,9 +175,9 @@ export default function QuizScreen({ topics, onOpenTopic }) {
                 justifyContent: "space-between",
                 padding: "13px 16px",
                 borderRadius: 12,
-                border: `1.5px solid ${isCorrect ? info.color : chosen ? COLORS.dark : COLORS.border}`,
-                background: isCorrect ? `${info.color}14` : COLORS.white,
-                color: info.text,
+                border: `1.5px solid ${isCorrect ? colors.color : chosen ? COLORS.dark : COLORS.border}`,
+                background: isCorrect ? colors.tint : COLORS.white,
+                color: colors.text,
                 fontFamily: SANS,
                 fontSize: 15,
                 fontWeight: 700,
@@ -194,7 +195,7 @@ export default function QuizScreen({ topics, onOpenTopic }) {
                       height: 16 - i * 3,
                       alignSelf: "flex-end",
                       borderRadius: 2,
-                      background: i < info.value ? info.color : COLORS.border,
+                      background: i < info.value ? colors.color : COLORS.border,
                     }}
                   />
                 ))}

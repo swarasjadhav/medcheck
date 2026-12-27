@@ -61,6 +61,17 @@ test("crisis words get the emergency numbers before anything else", () => {
   }
 });
 
+test("a medical emergency gets 911 in the app, before any sign-in prompt", () => {
+  for (const q of ["I have chest pain", "my chest hurts", "I took too many pills", "I can’t breathe", "I cannot breathe", "I think I'm having a heart attack"]) {
+    const r = smallTalk(q);
+    assert.equal(r?.kind, "crisis", q);
+    assert.match(r!.text, /911/);
+  }
+  for (const q of ["does aspirin prevent heart attacks", "can too many vitamins hurt you", "exercise lowers the risk of stroke"]) {
+    assert.equal(smallTalk(q), null, q);
+  }
+});
+
 test("feeling down gets a kind reply, never a rating", () => {
   const r = smallTalk("I'm so stressed");
   assert.equal(r?.kind, "chat");

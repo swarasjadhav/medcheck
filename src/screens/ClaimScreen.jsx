@@ -6,9 +6,10 @@ import RewriteTools from "../RewriteTools.jsx";
 import { useAiAnswersOn } from "../AiAnswer.jsx";
 import { relatedClaims } from "../lib/related.js";
 import { EVIDENCE_LEVELS } from "../evidence-levels.js";
-import { canSpeak, speak, stopSpeaking } from "../lib/speech.js";
+import { canSpeak, speak, stopSpeaking, warmUpVoices } from "../lib/speech.js";
 import {
   COLORS,
+  LEVEL_COLORS,
   SANS,
   SERIF,
   Disclaimer,
@@ -38,7 +39,10 @@ export function reviewLabel(topic) {
 function ListenButton({ topic }) {
   const [speaking, setSpeaking] = React.useState(false);
   const [error, setError] = React.useState("");
-  React.useEffect(() => () => stopSpeaking(), []);
+  React.useEffect(() => {
+    warmUpVoices();
+    return () => stopSpeaking();
+  }, []);
   if (!canSpeak()) return null;
   const toggle = () => {
     setError("");
@@ -82,7 +86,7 @@ function NotFound({ onBack }) {
         justifyContent: "center",
         gap: 14,
         fontFamily: SANS,
-        color: "#5C574F",
+        color: COLORS.muted,
         fontSize: 14,
         lineHeight: 1.6,
         padding: 24,
@@ -105,7 +109,7 @@ export default function ClaimScreen({ topic, onBack, saved, onToggleSave, onOpen
   const aiOn = useAiAnswersOn();
   if (!topic) return <NotFound onBack={onBack} />;
 
-  const info = EVIDENCE_LEVELS[topic.verdict];
+  const colors = LEVEL_COLORS[topic.verdict];
 
   return (
     <div style={{ flex: 1, overflowY: "auto", background: COLORS.bg }}>
@@ -163,10 +167,10 @@ export default function ClaimScreen({ topic, onBack, saved, onToggleSave, onOpen
         {topic.checkedBy === "ai_checker" && (
           <div
             role="note"
-            style={{ display: "flex", alignItems: "flex-start", gap: 8, background: "#EEF3F7", border: "1px solid #B9CCDA", borderRadius: 10, padding: "10px 14px", marginBottom: 16 }}
+            style={{ display: "flex", alignItems: "flex-start", gap: 8, background: COLORS.infoBg, border: `1px solid ${COLORS.infoLine}`, borderRadius: 10, padding: "10px 14px", marginBottom: 16 }}
           >
-            <Bot size={16} color="#2F5670" style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
-            <span style={{ fontFamily: SANS, fontSize: 13, color: "#1F3D52", lineHeight: 1.5 }}>
+            <Bot size={16} color={COLORS.infoText} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
+            <span style={{ fontFamily: SANS, fontSize: 13, color: COLORS.infoText, lineHeight: 1.5 }}>
               <strong>Summarized by AI</strong> from the sources listed below. A second AI checked every sentence against those sources. No person reviewed it, so tap Report if anything looks wrong.
             </span>
           </div>
@@ -175,7 +179,7 @@ export default function ClaimScreen({ topic, onBack, saved, onToggleSave, onOpen
         <div
           style={{
             background: COLORS.white,
-            border: `1.5px solid ${info.color}33`,
+            border: `1.5px solid ${colors.line}`,
             borderRadius: 12,
             padding: "14px 16px",
             marginBottom: 16,
@@ -211,15 +215,15 @@ export default function ClaimScreen({ topic, onBack, saved, onToggleSave, onOpen
               display: "flex",
               alignItems: "flex-start",
               gap: 8,
-              background: "#FDF1EA",
-              border: "1px solid #E8B892",
+              background: COLORS.warnBg,
+              border: `1px solid ${COLORS.warnLine}`,
               borderRadius: 10,
               padding: "12px 14px",
               marginBottom: 22,
             }}
           >
-            <AlertTriangle size={16} color="#C4571F" style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
-            <span style={{ fontFamily: SANS, fontSize: 13, color: "#8A3F18", lineHeight: 1.5 }}>
+            <AlertTriangle size={16} color={COLORS.rust} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
+            <span style={{ fontFamily: SANS, fontSize: 13, color: COLORS.warnText, lineHeight: 1.5 }}>
               <span className="sr-only">Safety warning: </span>
               {topic.caution}
             </span>
@@ -246,7 +250,7 @@ export default function ClaimScreen({ topic, onBack, saved, onToggleSave, onOpen
           >
             {topic.limitations && (
               <div>
-                <h2 className="section-heading" style={{ color: info.text, marginBottom: 5 }}>
+                <h2 className="section-heading" style={{ color: colors.text, marginBottom: 5 }}>
                   Limitations
                 </h2>
                 <div style={{ fontFamily: SANS, fontSize: 14, lineHeight: 1.55, color: COLORS.body }}>
@@ -256,7 +260,7 @@ export default function ClaimScreen({ topic, onBack, saved, onToggleSave, onOpen
             )}
             {topic.wouldChange && (
               <div>
-                <h2 className="section-heading" style={{ color: info.text, marginBottom: 5 }}>
+                <h2 className="section-heading" style={{ color: colors.text, marginBottom: 5 }}>
                   What would change this conclusion
                 </h2>
                 <div style={{ fontFamily: SANS, fontSize: 14, lineHeight: 1.55, color: COLORS.body }}>

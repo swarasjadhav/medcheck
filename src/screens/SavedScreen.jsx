@@ -42,7 +42,7 @@ export default function SavedScreen({ topics, savedIds, onOpenTopic, onToggleSav
             fontFamily: SANS,
             fontSize: 14,
             lineHeight: 1.6,
-            color: "#5C574F",
+            color: COLORS.muted,
           }}
         >
           <Bookmark size={22} color={COLORS.teal} aria-hidden="true" />

@@ -217,7 +217,7 @@ export function ClaimResearch({ topic, saved, onToggleSave }) {
         <IncompleteNote text={`${e.notices.some((x) => x.kind === "retracted") ? "A study used here has been retracted by its journal" : "A journal has raised a concern about a study used here"} (PubMed ${e.notices.map((x) => x.pmid).join(", ")}). The team is reviewing this claim, so read the rating with care.`} />
       )}
       {e?.assessment && <VerdictCard assessment={e.assessment} />}
-      {!e?.assessment && e && <p style={small}>This claim was rated before MedCheck kept a full record of each search, so its verdict steps aren't listed. Its sources are below.</p>}
+      {!e?.assessment && e && <p style={small}><strong>Confidence: not assessed yet.</strong> This claim has our four-level rating above. It was rated before MedCheck kept a full record of each search, so there's no confidence level or list of steps for it. Its sources are below.</p>}
       <div style={{ borderBottom: `1px solid ${COLORS.border}` }}>
         <WhyVerdict assessment={e?.assessment} />
         <AllSources research={e?.research} rated={Boolean(e?.assessment)} />

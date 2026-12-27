@@ -10,7 +10,8 @@
 import type { RatedDraft } from "./evidence-draft.js";
 import { incompleteMessage, type PublicEvidence } from "./evidence.js";
 import type { Assessment } from "./verdict.js";
-import { adviceKind, gate, normalizeClaim } from "./safety.js";
+import { adviceKind, gate } from "./safety.js";
+import { questionKey } from "./same-question.js";
 import type { QuickLink } from "./quicklinks.js";
 import type { CheckResult } from "./verify.js";
 
@@ -124,7 +125,7 @@ export async function runAnswer(rawClaim: unknown, deps: AnswerDeps): Promise<An
   const g = gate(rawClaim);
   if (!g.ok) return { http: 200, body: { status: g.kind, message: g.message } };
 
-  const normalized = normalizeClaim(g.text);
+  const normalized = questionKey(g.text);
   const hit = await deps.cached(normalized);
   if (hit && isFinishedDraft(hit.result)) return { http: 200, body: { status: "in_review", message: IN_REVIEW, ...claimIdOf(hit.result.team_claim_id), ...answerOf(deps.showNow, hit.result) } };
   if (hit && Date.now() - Date.parse(hit.created_at) < RETRY_FAILED_AFTER_DAYS * 86_400_000) {

@@ -13,7 +13,7 @@ import { costUsd, makeAsk } from "./_lib/agent.js";
 import { draftFromEvidence } from "./_lib/evidence-draft.js";
 import { getEvidence, publicEvidence, type PublicEvidence } from "./_lib/evidence.js";
 import { runDigest } from "./_lib/digest.js";
-import { normalizeClaim } from "./_lib/safety.js";
+import { questionKey } from "./_lib/same-question.js";
 import { makeGen } from "./_lib/gemini.js";
 import { makeFindSites } from "./_lib/sites.js";
 import { CACHE_DAYS, runAnswer, runQuick, type StoredAnswer } from "./_lib/answer.js";
@@ -79,12 +79,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         budgetOk,
         ask: makeAsk(gen),
         cached: (claim) => {
-          const hit = digestCache.get(normalizeClaim(claim));
+          const hit = digestCache.get(questionKey(claim));
           return hit && Date.now() - hit.at < DIGEST_CACHE_MS ? hit.body : null;
         },
         remember: (claim, body) => {
           if (digestCache.size > 1000) digestCache.clear();
-          digestCache.set(normalizeClaim(claim), { at: Date.now(), body });
+          digestCache.set(questionKey(claim), { at: Date.now(), body });
         },
         cost: (u) => costUsd({ input: u.input_tokens, output: u.output_tokens }),
         addSpend,

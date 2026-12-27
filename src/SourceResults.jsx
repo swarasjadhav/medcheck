@@ -81,7 +81,7 @@ export default function SourceResults({ query }) {
     return (
       <div style={{ margin: "0 0 14px", fontFamily: SANS }}>
         <button type="button" onClick={s.search} style={{ ...primaryButton, width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}><Search size={16} aria-hidden="true" /> Search the research</button>
-        <p style={{ margin: "6px 0 0", fontSize: 12, color: COLORS.muted }}>Free, no account needed. Only the words you typed are sent to the research databases.</p>
+        <p style={{ margin: "6px 0 0", fontSize: 12, color: COLORS.muted }}>Free, no account needed. Only the words you typed are sent, and only when you tap.</p>
       </div>
     );
   }

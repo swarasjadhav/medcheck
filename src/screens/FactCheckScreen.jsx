@@ -59,7 +59,7 @@ function NotReviewedCard({ query, closeOnly, aiOn, user, onGoToAccount, topics, 
       <h2 style={{ fontFamily: SERIF, fontSize: 17, fontWeight: 600, color: COLORS.dark, margin: "0 0 6px" }}>
         What the research says
       </h2>
-      <p style={{ margin: "0 0 10px", fontSize: 13 }}>The MedCheck team hasn't reviewed this claim yet, so here's what we found in trusted health sources.</p>
+      <p style={{ margin: "0 0 10px", fontSize: 13 }}>The MedCheck team hasn't reviewed this claim yet. You can search trusted health sources for it.</p>
       <ResearchSummary query={query} user={user} aiOn={aiOn} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} onClaimsAdded={onClaimsAdded} />
       {!aiOn ? (
         <p style={{ margin: "0 0 12px" }}>

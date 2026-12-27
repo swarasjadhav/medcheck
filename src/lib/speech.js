@@ -1,11 +1,17 @@
 // Reading text aloud with the browser's or phone's own voice. No data leaves the device.
 //
+// iPhones only allow speech that starts during the tap itself. If we wait for anything first, even
+// the list of voices, the iPhone ignores us without an error. So speak() never waits: it uses the
+// voices that are ready, or the phone's own default voice when none are.
+//
 // Chrome needs care, or it plays nothing at all:
-//   - Its list of voices loads after the page, so we wait for it (up to about a second).
+//   - Its list of voices loads after the page, so warmUpVoices() asks for it early.
 //   - Its online "Google" voices sound nice but can fail without a sound, so if one plays nothing
-//     we try again with a voice on the device.
+//     we try again with a voice on the device, then with the default voice.
 //   - Long text can stop or never start, so we read short pieces one after another.
 //   - Speech can get stuck after an earlier read, so we cancel and resume before speaking.
+//     We only cancel when something is playing, because some phones drop speech that comes right
+//     after a cancel.
 
 /** Splits text into pieces of at most max characters, at sentence ends where it can. Pure. */
 export function speechChunks(text, max = 180) {
@@ -89,6 +95,15 @@ export function loadVoices(synth = window.speechSynthesis) {
   });
 }
 
+/** Asks the browser to load its voices, so they're ready when the person taps Listen. */
+export function warmUpVoices() {
+  if (canSpeak()) window.speechSynthesis.getVoices();
+}
+
+function clearSpeech(synth) {
+  if (synth.speaking || synth.pending) synth.cancel();
+}
+
 // Chrome drops an utterance's events if nothing holds on to it, so the current ones live here.
 let current = [];
 
@@ -97,26 +112,39 @@ export function stopSpeaking() {
   if (canSpeak()) window.speechSynthesis.cancel();
 }
 
+const NO_SOUND = "We couldn't play any sound. Check that your volume is up and silent mode is off, then try again. "
+  + "If you opened MedCheck inside another app, open it in Safari or Chrome instead.";
+
 /**
- * Reads text aloud. Calls onEnd when it finishes or is stopped, and onError(message) if the
- * browser couldn't play it.
+ * Reads text aloud. Calls onEnd when it finishes, and onError(message) if the browser couldn't play
+ * it. Call it straight from a tap, with nothing awaited before it, or iPhones stay silent.
+ * @param {string} text
+ * @param {{ lang?: string, voiceName?: string, onEnd?: () => void, onError?: (message: string) => void }} [options]
  */
-export async function speak(text, { lang = "en-US", voiceName = getVoiceChoice(), onEnd, onError } = {}) {
+export function speak(text, { lang = "en-US", voiceName = getVoiceChoice(), onEnd, onError } = {}) {
   if (!canSpeak()) { onError?.("This browser can't read pages aloud."); return; }
   const synth = window.speechSynthesis;
-  synth.cancel();
-  const voices = await loadVoices(synth);
-  const first = pickVoice(voices, lang, voiceName);
-  // If an online voice (like Chrome's Google voices) plays nothing, try again with one on the device.
-  const backup = first && !first.localService ? rankVoices(voices, lang).find((v) => v.localService) : null;
-  play(synth, speechChunks(text), first, lang, {
-    onEnd,
-    onError: (message) => (backup ? play(synth, speechChunks(text), backup, lang, { onEnd, onError }) : onError?.(message)),
-  });
+  const pieces = speechChunks(text);
+  const tried = [];
+  // The best voice first, then the best one on the device, then the browser's default (null).
+  // Voices are looked up again each time, since they may have loaded since the last try.
+  const nextVoice = () => {
+    const voices = synth.getVoices();
+    const local = rankVoices(voices, lang).find((v) => v.localService);
+    return [pickVoice(voices, lang, voiceName), local, null]
+      .find((v) => v !== undefined && !tried.includes(v?.name ?? null));
+  };
+  const attempt = () => {
+    const voice = nextVoice();
+    if (voice === undefined) { onError?.(NO_SOUND); return; }
+    tried.push(voice?.name ?? null);
+    play(synth, pieces, voice, lang, { onEnd, onFail: attempt });
+  };
+  attempt();
 }
 
-function play(synth, pieces, voice, lang, { onEnd, onError }) {
-  synth.cancel();
+function play(synth, pieces, voice, lang, { onEnd, onFail }) {
+  clearSpeech(synth);
   const mine = pieces.map((piece) => {
     const u = new window.SpeechSynthesisUtterance(piece);
     u.lang = voice?.lang || lang;
@@ -126,25 +154,28 @@ function play(synth, pieces, voice, lang, { onEnd, onError }) {
   });
   current = mine;
   let started = false;
+  const fail = () => {
+    current = [];
+    clearSpeech(synth);
+    onFail();
+  };
   mine.forEach((u, i) => {
     u.onstart = () => { started = true; };
     u.onend = () => { if (i === mine.length - 1 && current === mine) { current = []; onEnd?.(); } };
     u.onerror = (e) => {
       if (current !== mine) return; // stopped on purpose
       if (e.error === "interrupted" || e.error === "canceled") return;
-      current = [];
-      synth.cancel();
-      onError?.("Your browser couldn't play the voice. Check that your sound is on, then try again.");
+      fail();
     };
   });
   mine.forEach((u) => synth.speak(u));
   synth.resume(); // Chrome can be left paused by an earlier read
-  // If nothing started after a few seconds, say so instead of staying silent.
+  // The browser can ignore us without an error. If it holds nothing to say after a moment, or
+  // hasn't started after a few seconds, try the next voice.
   setTimeout(() => {
-    if (current === mine && !started && !synth.speaking) {
-      current = [];
-      synth.cancel();
-      onError?.("Your browser didn't play any sound. Check that your sound is on, then try again.");
-    }
+    if (current === mine && !started && !synth.speaking && !synth.pending) fail();
+  }, 1500);
+  setTimeout(() => {
+    if (current === mine && !started && !synth.speaking) fail();
   }, 4000);
 }

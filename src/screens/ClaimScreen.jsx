@@ -6,7 +6,7 @@ import RewriteTools from "../RewriteTools.jsx";
 import { useAiAnswersOn } from "../AiAnswer.jsx";
 import { relatedClaims } from "../lib/related.js";
 import { EVIDENCE_LEVELS } from "../evidence-levels.js";
-import { canSpeak, speak, stopSpeaking } from "../lib/speech.js";
+import { canSpeak, speak, stopSpeaking, warmUpVoices } from "../lib/speech.js";
 import {
   COLORS,
   SANS,
@@ -38,7 +38,10 @@ export function reviewLabel(topic) {
 function ListenButton({ topic }) {
   const [speaking, setSpeaking] = React.useState(false);
   const [error, setError] = React.useState("");
-  React.useEffect(() => () => stopSpeaking(), []);
+  React.useEffect(() => {
+    warmUpVoices();
+    return () => stopSpeaking();
+  }, []);
   if (!canSpeak()) return null;
   const toggle = () => {
     setError("");

@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { Flame, Check, X } from "lucide-react";
 import { dailyMyth, loadMythState, recordMyth, saveMythState } from "./lib/daily-myth.js";
-import { COLORS, SANS, SERIF } from "./ui.jsx";
+import { CREAM, INK, SANS, SERIF } from "./ui.jsx";
 
 export default function DailyMyth({ topics, onOpenTopic }) {
   const today = dailyMyth(topics);
@@ -26,8 +26,8 @@ export default function DailyMyth({ topics, onOpenTopic }) {
       style={{
         flex: 1, minHeight: 48, borderRadius: 999, cursor: answered ? "default" : "pointer",
         border: "1.5px solid rgba(250,248,244,0.7)", fontFamily: SANS, fontSize: 15, fontWeight: 700,
-        background: answered && state.lastPick === value ? COLORS.bg : "transparent",
-        color: answered && state.lastPick === value ? COLORS.dark : COLORS.bg,
+        background: answered && state.lastPick === value ? CREAM : "transparent",
+        color: answered && state.lastPick === value ? INK : CREAM,
         display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6,
       }}
     >
@@ -38,7 +38,7 @@ export default function DailyMyth({ topics, onOpenTopic }) {
   return (
     <section
       aria-labelledby="myth-title"
-      style={{ background: "linear-gradient(160deg, #1F5E52 0%, #1A2E35 100%)", color: COLORS.bg, borderRadius: 18, padding: "18px 18px 16px", marginBottom: 22 }}
+      style={{ background: "linear-gradient(160deg, #1F5E52 0%, #1A2E35 100%)", color: CREAM, borderRadius: 18, padding: "18px 18px 16px", marginBottom: 22 }}
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
         <h2 id="myth-title" style={{ fontFamily: SANS, fontSize: 12, fontWeight: 700, letterSpacing: 0.3, textTransform: "uppercase", color: "#8FC9BC", margin: 0 }}>

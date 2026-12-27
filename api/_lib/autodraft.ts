@@ -11,7 +11,9 @@
 // people commonly hear, then drafts them. New claims come from the trusted sites' myth-and-fact pages
 // first, then from Gemini listing common health beliefs. Either way the source only suggests WHAT to
 // check: each claim is researched from scratch on PubMed and the trusted sites like any other.
-// A new claim is dropped when it is: already a claim, alias, draft, idea or an earlier job's claim,
+// New claims are looked up on PubMed first (pickWellStudied): the best studied are drafted first, and
+// those with fewer than MIN_GOOD_STUDIES reviews, guidelines and trials are skipped at no cost.
+// A new claim is also dropped when it is: already a claim, alias, draft, idea or an earlier job's claim,
 // or a near rewording of one; about a dose, a diagnosis, a treatment choice or a person's own
 // symptoms; an emergency; not a real claim; or longer than 120 characters.
 // Vercel stops a run after 5 minutes, which fits only 2 or 3 claims, so vercel.json starts the job
@@ -132,6 +134,27 @@ export function filterNewClaims(candidates: string[], known: Known, existing: Ex
     out.push(text);
   }
   return out;
+}
+
+/** How many reviews, guidelines and trials PubMed must have on a new claim before the AI drafts it. */
+export const MIN_GOOD_STUDIES = 3;
+
+/** Puts the best-studied new claims first and drops those with too few good studies, using `count`
+ *  (a free PubMed request each, no AI). Only the first `most` claims are looked up, so a run keeps
+ *  its time for drafting. A claim PubMed couldn't be asked about is left for another night. */
+export async function pickWellStudied(claims: string[], count: (claim: string) => Promise<number>, most = 20): Promise<{ keep: string[]; thin: string[] }> {
+  const found: { claim: string; n: number }[] = [];
+  for (const claim of claims.slice(0, most)) {
+    try {
+      found.push({ claim, n: await count(claim) });
+    } catch {
+      // PubMed is busy: not a sign that the claim has no studies.
+    }
+  }
+  return {
+    keep: found.filter((f) => f.n >= MIN_GOOD_STUDIES).sort((a, b) => b.n - a.n).map((f) => f.claim),
+    thin: found.filter((f) => f.n < MIN_GOOD_STUDIES).map((f) => f.claim),
+  };
 }
 
 /** The idea list's part of the night: up to `perNight` ideas a day, against the idea list's own cap. */

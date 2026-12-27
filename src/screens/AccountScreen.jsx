@@ -1,10 +1,11 @@
 // Account: sign in, create an account, reset or change a password, sign out, delete the account,
 // plus links about MedCheck. Uses Supabase email + password accounts.
 import React, { useEffect, useState } from "react";
-import { ChevronRight, LogOut, Trash2, ExternalLink, KeyRound, ClipboardCheck } from "lucide-react";
+import { ChevronRight, Moon, LogOut, Trash2, ExternalLink, KeyRound, ClipboardCheck } from "lucide-react";
 import { supabase, accountsEnabled } from "../lib/supabase.js";
 import { WEBSITE_URL, publicOrigin, isNativeApp } from "../config.js";
 import { getTextSize, setTextSize, TEXT_SIZES } from "../lib/text-size.js";
+import { isDarkMode, setDarkMode } from "../lib/theme.js";
 import { canSpeak, getVoiceChoice, loadVoices, pickVoice, rankVoices, setVoiceChoice, speak, stopSpeaking } from "../lib/speech.js";
 import { COLORS, SANS, SERIF, Disclaimer, ScreenTitle, SectionLabel, primaryButton, secondaryButton } from "../ui.jsx";
 
@@ -491,7 +492,7 @@ function SignedIn({ user, savedCount, onAccountDeleted, onOpenReview }) {
           Delete my account
         </button>
       ) : (
-        <div role="alertdialog" aria-labelledby="delete-title" aria-describedby="delete-text" style={{ marginTop: 8, padding: 14, borderRadius: 10, background: "#FDF1EA", border: "1px solid #E8B892" }}>
+        <div role="alertdialog" aria-labelledby="delete-title" aria-describedby="delete-text" style={{ marginTop: 8, padding: 14, borderRadius: 10, background: COLORS.warnBg, border: `1px solid ${COLORS.warnLine}` }}>
           <h2 id="delete-title" style={{ fontFamily: SERIF, fontSize: 16, color: COLORS.dark, margin: "0 0 6px" }}>
             Delete your account?
           </h2>
@@ -568,6 +569,26 @@ function AboutLinks({ onOpenHowWeRate, onOpenVolunteer }) {
 
 // ---------------------------------------------------------------------------
 
+function DarkModeSwitch() {
+  const [on, setOn] = useState(isDarkMode);
+  return (
+    <button
+      role="switch"
+      aria-checked={on}
+      onClick={() => { setDarkMode(!on); setOn(!on); }}
+      style={{
+        ...card, marginTop: 16, width: "100%", minHeight: 60, display: "flex", alignItems: "center", gap: 10,
+        cursor: "pointer", fontFamily: SANS, fontSize: 15, fontWeight: 700, color: COLORS.dark, textAlign: "left",
+      }}
+    >
+      <Moon size={18} aria-hidden="true" />
+      <span style={{ flex: 1 }}>Dark mode</span>
+      <span aria-hidden="true" style={{ fontSize: 13, fontWeight: 600, color: COLORS.muted }}>{on ? "On" : "Off"}</span>
+      <span aria-hidden="true" className="switch" />
+    </button>
+  );
+}
+
 function TextSizePicker() {
   const [size, setSize] = useState(getTextSize);
   return (
@@ -581,7 +602,7 @@ function TextSizePicker() {
               display: "inline-flex", alignItems: "center", gap: 8, minHeight: 44, padding: "0 14px",
               borderRadius: 10, cursor: "pointer", fontFamily: SANS, fontSize: 14 * s.scale, color: COLORS.dark,
               border: `1.5px solid ${size === s.id ? COLORS.teal : COLORS.border}`,
-              background: size === s.id ? "#256B5E14" : COLORS.white,
+              background: size === s.id ? COLORS.selected : COLORS.white,
             }}
           >
             <input
@@ -681,6 +702,7 @@ export default function AccountScreen({ auth, savedCount, onOpenHowWeRate, onOpe
         subtitle={accountsEnabled ? "An account keeps your saved claims on all your devices. It's optional." : undefined}
       />
       {body}
+      <DarkModeSwitch />
       <TextSizePicker />
       <VoicePicker />
       <AboutLinks onOpenHowWeRate={onOpenHowWeRate} onOpenVolunteer={onOpenVolunteer} />

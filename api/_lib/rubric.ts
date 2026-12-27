@@ -195,6 +195,16 @@ export function rate(input: StudyNote[], opts: { linkClaim?: boolean } = {}): { 
   return { rating: "unclear", trace: [...trace, "Evidence is mixed, so: Unclear"] };
 }
 
+/** Whether there is enough here to be worth a reader's time. Any rating but Unclear is. An Unclear one
+ *  is only when good studies really tested the claim and came out differently: at least two counted
+ *  studies found a direction, one of them a review, guideline or trial of 100 or more. Otherwise
+ *  Unclear only means the search found little, and the nightly job skips the claim. */
+export function enoughToRate(notes: StudyNote[], rating: Rating): boolean {
+  if (rating !== "unclear") return true;
+  const tested = notes.map(settle).filter((s) => s.relevant && s.humans && weight(s) > 0 && s.direction !== "unclear");
+  return tested.length >= 2 && tested.some(isGood);
+}
+
 // Lower design weight first; among equal weights, the plainer design.
 const DESIGN_ORDER: Design[] = ["case_report", "animal_or_lab", "narrative_review", "other", "cross_sectional",
   "case_control", "cohort", "health_site", "rct", "guideline", "systematic_review_meta_analysis"];

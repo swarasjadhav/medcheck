@@ -21,7 +21,7 @@ import { makeFindSites } from "../api/_lib/sites.js";
 import { saveAgentDraft } from "../api/_lib/drafts.js";
 import { gate } from "../api/_lib/safety.js";
 import { isKnown, knownClaims, remember } from "../api/_lib/dedupe.js";
-import { verifyDraft } from "../api/_lib/verify.js";
+import { checkAndFix } from "../api/_lib/repair.js";
 import { gemini, db, need } from "./_env.js";
 
 function arg(name: string, fallback: number) {
@@ -48,14 +48,14 @@ async function main() {
     if (isKnown(known, g.text)) { console.log(`ALREADY HAVE IT: ${g.text}`); continue; }
     remember(known, g.text);
     try {
-      const draft = await draftClaim(g.text, { ...readers(client), findSites: makeFindSites(null), findDirect: (c) => findDirectEvidence(c), codeSearchOnly: true });
-      spent += draft.cost_usd;
-      if (draft.status !== "ai_draft") {
-        console.log(`NO DRAFT (${draft.status}${draft.category ? `, ${draft.category}` : ""}): ${g.text}`);
-        if (draft.status === "team_only") await admin.from("claim_requests").insert({ user_id: null, claim_text: g.text });
+      const drafted = await draftClaim(g.text, { ...readers(client), findSites: makeFindSites(null), findDirect: (c) => findDirectEvidence(c), codeSearchOnly: true });
+      spent += drafted.cost_usd;
+      if (drafted.status !== "ai_draft") {
+        console.log(`NO DRAFT (${drafted.status}${drafted.category ? `, ${drafted.category}` : ""}): ${g.text}`);
+        if (drafted.status === "team_only") await admin.from("claim_requests").insert({ user_id: null, claim_text: g.text });
         continue;
       }
-      const check = await verifyDraft(g.text, draft, { gen: client });
+      const { draft, check } = await checkAndFix(g.text, drafted, { gen: client });
       spent += check.cost_usd;
       await saveAgentDraft(admin, g.text, draft, check);
       saved++;

@@ -9,14 +9,14 @@ import AiAnswer, { ConsentBox, agreeToAi } from "./AiAnswer.jsx";
 import SourceResults from "./SourceResults.jsx";
 import { isTrustedLink } from "./lib/trusted-sites.js";
 import { ASSISTANT_NAME } from "./lib/assistant.js";
-import { COLORS, SANS, SectionLabel, bigActionButton } from "./ui.jsx";
+import { COLORS, LEVEL_COLORS, SANS, SectionLabel, bigActionButton } from "./ui.jsx";
 
 export const FINDING_LABELS = {
-  supports: { text: "Supports the claim", color: "#256B5E" },
-  contradicts: { text: "Goes against the claim", color: "#9E4417" },
-  no_effect: { text: "Found no effect", color: "#9E4417" },
-  mixed: { text: "Mixed results", color: "#6F675C" },
-  unclear: { text: "Doesn't say clearly", color: "#6F675C" },
+  supports: { text: "Supports the claim", color: LEVEL_COLORS.strong.text },
+  contradicts: { text: "Goes against the claim", color: LEVEL_COLORS.contradicts.text },
+  no_effect: { text: "Found no effect", color: LEVEL_COLORS.contradicts.text },
+  mixed: { text: "Mixed results", color: LEVEL_COLORS.unclear.text },
+  unclear: { text: "Doesn't say clearly", color: LEVEL_COLORS.unclear.text },
 };
 
 const SOURCE_NAMES = { PubMed: "PubMed", "Europe PMC": "Europe PMC", MedlinePlus: "MedlinePlus (NIH)", "ClinicalTrials.gov": "ClinicalTrials.gov", "Health website": "Trusted health website" };
@@ -72,7 +72,7 @@ export function DigestView({ out, onAsk = null }) {
     <div role="status">
       {out.intro && <p style={{ margin: "0 0 8px", fontWeight: 600 }}>{out.intro}</p>}
       {out.better_claim && (
-        <div style={{ margin: "0 0 10px", padding: "10px 12px", background: "#FFF6E5", borderRadius: 10, fontSize: 14 }}>
+        <div style={{ margin: "0 0 10px", padding: "10px 12px", background: COLORS.tipBg, borderRadius: 10, fontSize: 14 }}>
           <strong>Tip:</strong> your question is pretty broad, so I'm answering it in general. For a sharper answer, try: "{out.better_claim}"
           {onAsk && (
             <div><button onClick={() => onAsk(out.better_claim)} style={{ marginTop: 6, border: "none", background: COLORS.teal, color: COLORS.white, borderRadius: 999, padding: "6px 14px", fontWeight: 700, cursor: "pointer" }}>Ask that instead</button></div>
@@ -175,7 +175,7 @@ export default function ResearchSummary({ query, user, aiOn, onGoToAccount, topi
           </div>
         )}
         {out.status === "digest" && out.direct_count === 0 && (
-          <p role="status" style={{ margin: "0 0 12px", padding: "10px 12px", background: "#F2EFEA", borderRadius: 10 }}>
+          <p role="status" style={{ margin: "0 0 12px", padding: "10px 12px", background: COLORS.chip, borderRadius: 10 }}>
             No study has tested this exact claim yet, so there's no rating. Below is the closest related research, which is indirect evidence.
           </p>
         )}

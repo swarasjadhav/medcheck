@@ -2,8 +2,8 @@
 // evidence rating and links to the articles behind it. src/lib/quiz.js picks the questions.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Check, X, RotateCcw, ArrowRight } from "lucide-react";
-import { EVIDENCE_LEVELS, LEVEL_THEMES } from "../evidence-levels.js";
-import { COLORS, SANS, SERIF, ClaimRow, EvidenceMeter, SectionLabel, SourceLink, primaryButton, secondaryButton } from "../ui.jsx";
+import { EVIDENCE_LEVELS } from "../evidence-levels.js";
+import { COLORS, LEVEL_COLORS, SANS, SERIF, ClaimRow, EvidenceMeter, SectionLabel, SourceLink, primaryButton, secondaryButton } from "../ui.jsx";
 import DailyMyth from "../DailyMyth.jsx";
 import { recordActivity } from "../lib/activity.js";
 import { dailyMyth } from "../lib/daily-myth.js";
@@ -23,6 +23,7 @@ function newRound(topics) {
 function Result({ topic, isRight, children }) {
   const [showAll, setShowAll] = useState(false);
   const info = EVIDENCE_LEVELS[topic.verdict];
+  const colors = LEVEL_COLORS[topic.verdict];
   const sources = showAll ? topic.sources : topic.sources.slice(0, SOURCES_SHOWN);
   const Icon = isRight ? Check : X;
   return (
@@ -30,8 +31,8 @@ function Result({ topic, isRight, children }) {
       <div
         role="status"
         style={{
-          background: LEVEL_THEMES[topic.verdict].tint,
-          border: `1px solid ${info.color}40`,
+          background: colors.tint,
+          border: `1px solid ${colors.line}`,
           borderRadius: 14,
           padding: "14px 16px",
           marginBottom: 18,
@@ -212,7 +213,7 @@ export default function QuizScreen({ topics, onOpenTopic }) {
                 gap: 8,
                 borderRadius: 14,
                 border: `2px solid ${edge}`,
-                background: isCorrect ? `${COLORS.teal}14` : COLORS.white,
+                background: isCorrect ? COLORS.goodBg : COLORS.white,
                 color: COLORS.dark,
                 fontFamily: SANS,
                 fontSize: 17,

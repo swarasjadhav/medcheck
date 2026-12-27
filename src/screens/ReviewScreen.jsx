@@ -10,12 +10,14 @@ import { EVAL_CASES, MIN_PASSED, TEAM_CASES, scoreEval } from "../lib/accuracy-s
 import { summaryContradictsRating } from "../lib/rating-check.js";
 import { sortForPublishAll } from "../lib/publish-all.js";
 import { clearProgress, loadLastRun, loadProgress, needsRetest, resultsText, retestAccuracy, runAccuracy, saveLastRun, saveProgress } from "../lib/accuracy-run.js";
+import PausedClaims from "../PausedClaims.jsx";
 import { ResearchFolds, VerdictCard } from "../ResearchDetails.jsx";
 import { COLORS, LEVEL_COLORS, SANS, SERIF, ScreenTitle, primaryButton, secondaryButton } from "../ui.jsx";
 
 const TABS = [
   { id: "add", label: "Add claims" },
   { id: "drafts", label: "Drafts" },
+  { id: "paused", label: "Paused claims" },
   { id: "requests", label: "Requests" },
   { id: "reports", label: "Reports" },
   { id: "updates", label: "New research" },
@@ -901,6 +903,7 @@ export default function ReviewScreen({ user, onPublished }) {
         <div role="tabpanel">
           {tab === "add" && <><DraftAllIdeas onPublished={onPublished} /><AddClaims onPublished={onPublished} /></>}
           {tab === "drafts" && <Drafts me={user.id} onPublished={onPublished} />}
+          {tab === "paused" && <PausedClaims onPublished={onPublished} />}
           {tab === "requests" && <Requests />}
           {tab === "reports" && <Reports />}
           {tab === "updates" && <Updates />}

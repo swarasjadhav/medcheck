@@ -46,6 +46,8 @@ export async function loadClaims() {
     const { data, error } = await supabase
       .from("claims")
       .select("id, claim, aliases, verdict, short, explanation, limitations, would_change, caution, reviewed_on, ai_assisted, checked_by, published_at, sources(position, title, publisher, year, url, pmid, study_type)")
+      // The database lets the team read paused claims too (for Review), so ask for published ones only.
+      .eq("status", "published")
       .order("published_at", { ascending: true });
     if (error) throw error;
     if (!data || data.length === 0) return { topics: cachedClaims(), from: "device" };

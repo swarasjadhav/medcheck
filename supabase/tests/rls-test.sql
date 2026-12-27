@@ -267,3 +267,26 @@ select pg_temp.check((select status from public.research_alerts where pmid = '1'
 select pg_temp.expect_error($q$update public.research_alerts set title = 'x'$q$, 'team rewrite an alert');
 select pg_temp.expect_error($q$select public.log_claim_change()$q$, 'app calls the history trigger');
 reset role;
+
+-- Review > Paused claims: the team puts a paused claim back through a draft and an approval, or rejects it
+insert into public.claims (id, claim, verdict, short, explanation, limitations, would_change, status, ai_assisted, checked_by) values
+  ('paused-one', 'A paused claim here', 'unclear', 's', 'e', 'l', 'w', 'paused', true, 'ai_checker'),
+  ('paused-two', 'Another paused claim', 'unclear', 's', 'e', 'l', 'w', 'paused', true, 'ai_checker');
+set role anon;
+select pg_temp.check((select count(*) from public.claims where id like 'paused-%') = 0, 'anon cannot see paused claims');
+reset role;
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+update public.claims set status = 'published' where id = 'paused-one';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+select pg_temp.check((select count(*) from public.claims where id like 'paused-%' and status = 'paused') = 2, 'team sees paused claims, and a stranger could not change one');
+insert into public.claim_drafts (id, claim_id, content, origin, status) values
+  ('7a7a7a7a-7777-4777-8777-777777777777', 'paused-one',
+   '{"claim":"A paused claim here","aliases":[],"verdict":"contradicts","short":"fixed","explanation":"e","limitations":"l","would_change":"w","caution":"","sources":[{"title":"T","url":"https://pubmed.ncbi.nlm.nih.gov/7/","pmid":"7","year":2020}]}', 'ai', 'in_review');
+select pg_temp.expect_error($q$select public.publish_draft('7a7a7a7a-7777-4777-8777-777777777777')$q$, 'put a paused claim back with no approval');
+insert into public.draft_reviews (draft_id, decision, note) values ('7a7a7a7a-7777-4777-8777-777777777777', 'approve', null);
+select pg_temp.check(public.publish_draft('7a7a7a7a-7777-4777-8777-777777777777') = 'paused-one', 'an approved paused claim goes back');
+select pg_temp.check((select status = 'published' and checked_by = 'team' and ai_assisted and verdict = 'contradicts' and short = 'fixed' from public.claims where id = 'paused-one'), 'it is marked as checked by the team, with the fix');
+update public.claims set status = 'retired' where id = 'paused-two' and status = 'paused';
+select pg_temp.check((select status from public.claims where id = 'paused-two') = 'retired', 'team rejects a paused claim');
+reset role;

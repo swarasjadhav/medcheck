@@ -1,4 +1,4 @@
-// Two jobs in one file, because Vercel's free Hobby plan allows at most 12 functions:
+// Three jobs in one file, because Vercel's free Hobby plan allows at most 12 functions:
 //
 // POST /api/check-sources  { claim: string }
 //   For everyone: the direct search. Real articles on a claim from MedlinePlus, PubMed, Europe PMC
@@ -10,11 +10,16 @@
 //   For volunteers and the team: looks up up to 8 PubMed IDs and returns each study's title,
 //   journal, year and type, so a submitted source is real and correctly described.
 //
+// POST /api/check-sources  { evidence: claimId }
+//   For everyone: the search, the reasons and the history behind a published claim.
+//
 // Never returns abstracts (they can be copyrighted).
 import type { VercelRequest, VercelResponse } from "@vercel/node";
-import { runSourceSearch } from "./_lib/answer.js";
+import { runSourceSearch, type Found } from "./_lib/answer.js";
 import { efetch, NLM_CREDIT, pubmedUrl, studyTypeFromPubMed } from "./_lib/pubmed.js";
-import { findQuickLinks, type QuickLink } from "./_lib/quicklinks.js";
+import { claimEvidence } from "./_lib/claim-evidence.js";
+import { publicEvidence } from "./_lib/evidence.js";
+import { linksFrom, quickSearch } from "./_lib/quicklinks.js";
 import { normalizeClaim } from "./_lib/safety.js";
 import { adminClient, isTeamMember, startPost, userFromRequest } from "./_lib/server.js";
 
@@ -24,7 +29,7 @@ export const config = { maxDuration: 30 };
 // and to answer the same search again without asking the databases twice. MedlinePlus asks
 // callers to cache results for 12 to 24 hours.
 const CACHE_MS = 12 * 3_600_000;
-const cache = new Map<string, { at: number; links: QuickLink[] }>();
+const cache = new Map<string, { at: number; found: Found }>();
 const PER_MINUTE = 20;
 const recent = new Map<string, number[]>();
 
@@ -44,17 +49,19 @@ async function searchSources(req: VercelRequest, res: VercelResponse) {
     const out = await runSourceSearch(req.body?.claim, async (claim) => {
       const key = normalizeClaim(claim);
       const hit = cache.get(key);
-      if (hit && Date.now() - hit.at < CACHE_MS) return hit.links;
-      const links = await findQuickLinks(claim);
-      if (links.length) {
+      if (hit && Date.now() - hit.at < CACHE_MS) return hit.found;
+      const e = await quickSearch(claim);
+      const found = { links: linksFrom(e), research: publicEvidence(e) };
+      // A search that didn't finish is never kept: the next person gets a fresh try.
+      if (found.links.length && e.complete) {
         if (cache.size > 2000) cache.clear();
-        cache.set(key, { at: Date.now(), links });
+        cache.set(key, { at: Date.now(), found });
       }
-      return links;
+      return found;
     });
     return res.status(out.http).json(out.body);
   } catch {
-    return res.status(200).json({ status: "links", links: [] });
+    return res.status(502).json({ error: "The search didn't work this time. That doesn't mean there are no studies. Please try again in a minute." });
   }
 }
 
@@ -62,6 +69,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!startPost(req, res)) return;
   if (typeof req.body?.claim === "string") return searchSources(req, res);
   const admin = adminClient();
+  if (typeof req.body?.evidence === "string") {
+    const id = req.body.evidence;
+    if (!/^[a-z0-9-]{1,80}$/.test(id)) return res.status(400).json({ error: "Which claim?" });
+    const out = admin ? await claimEvidence(admin, id).catch(() => null) : null;
+    return out ? res.status(200).json(out) : res.status(404).json({ error: "No research record for this claim yet." });
+  }
   if (!admin) return res.status(503).json({ error: "Not set up yet." });
   const user = await userFromRequest(admin, req);
   if (!user) return res.status(401).json({ error: "Please sign in." });

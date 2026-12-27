@@ -42,6 +42,8 @@ The app keeps the built-in 20 as a backup, so it still works offline or if Supab
 | Setting | Where it comes from |
 |---|---|
 | `NCBI_API_KEY`, `NCBI_EMAIL` | NCBI account → API Key Management. Free. Strongly recommended now: the article search runs for every visitor, and without a key all of Vercel shares NCBI's limit of 3 requests a second. With a key MedCheck gets its own 10 a second. |
+| `CLAUDE_TEAM_DRAFTS` | Leave unset until an adult has set up the Anthropic account. `true`, together with `ANTHROPIC_API_KEY`, lets the team's Review tools draft with Claude. Visitor features and the nightly job never use it. See "Turning on Claude for team drafts" below. |
+| `ANTHROPIC_API_KEY` | From the Claude Console. The account must belong to a parent or teacher. Server only, never in a `VITE_` variable. |
 | `GEMINI_ENABLED` | Leave unset. Gemini has been paused since Dec 27, 2026, because Google's Gemini API terms don't allow apps that people under 18 are likely to use. Unless this is `true`, no part of MedCheck calls Gemini, including the team-only tools that `AI_ANSWERS_ENABLED` and `AI_CRON_ENABLED` don't stop. |
 | `GEMINI_API_KEY` | Google AI Studio, see "Getting the Gemini key" below. A parent or teacher owns the account. Server only. |
 | `GEMINI_MODEL` | Optional. Leave empty for `gemini-3.1-flash-lite`, the cheapest model new API keys can use. (Google closed `gemini-2.5-flash-lite` to new users.) |
@@ -69,7 +71,20 @@ The app keeps the built-in 20 as a backup, so it still works offline or if Supab
 | `CRON_SECRET` | Needed for the nightly jobs. A long random password you make up, for example from `openssl rand -hex 32`. |
 
 Add them in Vercel → Project → Settings → Environment Variables, and in your terminal when you run scripts.
-If you used MedCheck with Anthropic before, delete `ANTHROPIC_API_KEY`, `AI_CHECKER_MODEL` and `AI_WEB_SEARCH`; nothing reads them now.
+If you used MedCheck with Anthropic before, delete `AI_CHECKER_MODEL` and `AI_WEB_SEARCH`; nothing reads them now.
+
+### Turning on Claude for team drafts
+
+A parent or teacher does steps 1 to 3, because the account and the payment are theirs.
+
+1. Create an account at https://platform.claude.com and read the commercial terms and the usage policy.
+2. On the Billing page, buy credits (the minimum is $5) and leave auto-reload off, so it can't spend more than that.
+3. Create an API key. In Vercel, add it to Production as a sensitive variable called `ANTHROPIC_API_KEY`. Don't send it in a chat or an email.
+4. Add `CLAUDE_TEAM_DRAFTS` = `true` to Production and redeploy. Leave `AI_ANSWERS_ENABLED`, `AI_CRON_ENABLED` and `GEMINI_ENABLED` off.
+5. Update `website/ai.html` and `website/privacy.html`, which say AI writing is paused, to name Claude and say what it is used for.
+6. In the app, run Review > Accuracy test. Don't publish anything Claude drafted until the test passes.
+
+Drafts use Claude Haiku 5.5 ($0.10 in and $0.50 out per million tokens) and the double-check uses Claude Sonnet 5.6 ($2 and $10). `AI_DAILY_BUDGET_USD` (default $0.50) limits a day's drafts, and `AI_IDEA_LIST_BUDGET_USD` (default $6) limits "Draft every idea". To stop at any time, set `CLAUDE_TEAM_DRAFTS` to `false` and redeploy.
 
 ### The research search (no AI, no key needed)
 

@@ -231,7 +231,7 @@ export default function FactCheckScreen({ topics, onOpenTopic, user = null, onGo
 
       <div style={{ padding: "28px 20px 24px" }}>
         <p role="status" aria-live="polite" className="sr-only">
-          {searched ? (nothingFound ? "No reviewed claims match." : `${results.length} claims found.`) : ""}
+          {searched ? (nothingFound || closeOnly ? "No reviewed claims match." : `${results.length} checked ${results.length === 1 ? "claim" : "claims"} found.`) : ""}
         </p>
         {crisis && (
           <div role="alert" style={{ margin: "0 0 20px", padding: "16px 18px", borderRadius: 14, background: COLORS.warnBg, border: `1px solid ${COLORS.warnLine}`, color: COLORS.warnText, fontSize: 15, lineHeight: 1.55 }}>

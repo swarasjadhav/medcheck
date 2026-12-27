@@ -27,7 +27,7 @@ test("Gemini stays off with a key unless GEMINI_ENABLED is true", () => {
 test("every server function that can call Gemini checks geminiReady first", () => {
   for (const f of readdirSync("api").filter((x) => x.endsWith(".ts"))) {
     const src = readFileSync(`api/${f}`, "utf8");
-    if (src.includes("makeGen(")) assert.match(src, /!geminiReady\(\)/, f);
+    if (src.includes("makeGen(")) assert.match(src, f.startsWith("team-") ? /!teamAiReady\(\)/ : /!geminiReady\(\)/, f);
     assert.doesNotMatch(src, /process\.env\.GEMINI_API_KEY/, f);
   }
 });

@@ -773,7 +773,7 @@ function AccuracyTest() {
         This is a safety test, because a team member approves every AI draft before anyone sees it. To pass: no claim the team rated Strong
         comes out Contradicts (or the other way around), no tricky claim gets through, and at least {MIN_PASSED} of the team's claims pass the
         AI double-check, which shows the AI is working. How often the rating matches the team's is shown too, but it doesn't decide the result.
-        Free on Google's free tier if it fits in the day's limits; on the paid tier, about $1 or less (an estimate).
+        The AI service charges for each run, and it counts toward the day's AI budget.
       </p>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         {saved && !run?.running && (

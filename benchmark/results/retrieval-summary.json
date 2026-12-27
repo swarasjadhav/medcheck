@@ -1,0 +1,79 @@
+{
+ "run_at": "2026-12-27T22:14:15.832Z",
+ "labels_reviewed_by": null,
+ "claims": 100,
+ "incomplete": [],
+ "nothing_to_read": [],
+ "references": 45,
+ "references_found": 39,
+ "references_read": 35,
+ "held_out": {
+  "references": 18,
+  "found": 13,
+  "read": 10
+ },
+ "missed": [
+  {
+   "claim": "Wearing a bike helmet lowers the risk of head injury",
+   "pmid": "39379615",
+   "title": "Bicycle helmets are associated with fewer and less severe head injuries and fewer neurosurgical procedures.",
+   "step": "ranked too low"
+  },
+  {
+   "claim": "The HPV vaccine prevents cervical cancer",
+   "pmid": "32997908",
+   "title": "HPV Vaccination and the Risk of Invasive Cervical Cancer.",
+   "step": "not found"
+  },
+  {
+   "claim": "Strength training builds bone density",
+   "pmid": "21735380",
+   "title": "Exercise for preventing and treating osteoporosis in postmenopausal women.",
+   "step": "not found"
+  },
+  {
+   "claim": "Creatine increases muscle strength with training",
+   "pmid": "27328852",
+   "title": "Creatine Supplementation and Upper Limb Strength Performance: A Systematic Review and Meta-Analysis.",
+   "step": "ranked too low"
+  },
+  {
+   "claim": "Skipping breakfast causes weight gain",
+   "pmid": "30700403",
+   "title": "Effect of breakfast on weight and energy intake: systematic review and meta-analysis of randomised controlled trials.",
+   "step": "not found"
+  },
+  {
+   "claim": "Dark chocolate lowers blood pressure",
+   "pmid": "28439881",
+   "title": "Effect of cocoa on blood pressure.",
+   "step": "not found"
+  },
+  {
+   "claim": "Iron supplements reduce tiredness",
+   "pmid": "22777991",
+   "title": "Effect of iron supplementation on fatigue in nonanemic menstruating women with low ferritin: a randomized controlled trial.",
+   "step": "not found"
+  },
+  {
+   "claim": "Walking 10,000 steps a day is needed to be healthy",
+   "pmid": "35247352",
+   "title": "Daily steps and all-cause mortality: a meta-analysis of 15 international cohorts.",
+   "step": "ranked too low"
+  },
+  {
+   "claim": "Exercise improves memory in older adults by growing the hippocampus",
+   "pmid": "21282661",
+   "title": "Exercise training increases size of hippocampus and improves memory.",
+   "step": "ranked too low"
+  },
+  {
+   "claim": "Meditation lowers anxiety as well as medication does",
+   "pmid": "36350591",
+   "title": "Mindfulness-Based Stress Reduction vs Escitalopram for the Treatment of Adults With Anxiety Disorders: A Randomized Clinical Trial.",
+   "step": "not found"
+  }
+ ],
+ "retracted_read": [],
+ "median_seconds": 6.1
+}

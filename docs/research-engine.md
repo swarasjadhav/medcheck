@@ -131,3 +131,16 @@ fix the category of each claim, add the papers a good search must find, and put 
 
 Papers marked `held_out` were picked before the search was adjusted and were never used to adjust it. Judge the
 search by those.
+
+**Search results, Dec 27, 2026** (with AI off, so no suggested names; no NCBI key). All 100 searches finished,
+with a median of 6 seconds.
+
+| Known papers | Found | On the reading list |
+|---|---|---|
+| Before the changes to names and ranking | 21 of 28 | 14 of 28 |
+| After, papers used to adjust it | 26 of 27 | 25 of 27 |
+| After, held-out papers | 13 of 18 | **10 of 18** |
+
+So on a new claim, expect the search to miss some key papers. Most misses are other names ("cocoa" for dark
+chocolate, "osteoporosis" for bone density). The held-out papers have now been seen, so pick new ones before
+adjusting the search again.

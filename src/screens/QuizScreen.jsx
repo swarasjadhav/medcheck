@@ -1,74 +1,89 @@
-// Quiz: "How strong is the evidence?" for six random claims.
-// Matches the app's idea: claims aren't just true or false, the evidence has a strength.
-import React, { useEffect, useState } from "react";
+// Quiz: six random true-or-false claims. After each answer, right or wrong, people see the
+// evidence rating and links to the articles behind it. src/lib/quiz.js picks the questions.
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Check, X, RotateCcw, ArrowRight } from "lucide-react";
-import { EVIDENCE_LEVELS, LEVEL_ORDER } from "../evidence-levels.js";
-import { COLORS, SANS, SERIF, ClaimRow, SectionLabel, primaryButton, secondaryButton } from "../ui.jsx";
+import { EVIDENCE_LEVELS, LEVEL_THEMES } from "../evidence-levels.js";
+import { COLORS, SANS, SERIF, ClaimRow, EvidenceMeter, SectionLabel, SourceLink, primaryButton, secondaryButton } from "../ui.jsx";
 import DailyMyth from "../DailyMyth.jsx";
 import { recordActivity } from "../lib/activity.js";
+import { dailyMyth } from "../lib/daily-myth.js";
+import { isFairQuestion, markSeen, pickRound, quizAnswer, readSeen, saveSeen } from "../lib/quiz.js";
 
-const QUESTIONS_PER_ROUND = 6;
+const SOURCES_SHOWN = 3;
+const ANSWER_LINE = { strong: "It's true.", limited: "The evidence leans true.", contradicts: "It's false." };
 
-function shuffle(list) {
-  const copy = [...list];
-  for (let i = copy.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
+function newRound(topics) {
+  const before = readSeen();
+  const { round, seen } = pickRound(topics, before, { avoid: dailyMyth(topics.filter(isFairQuestion))?.topic });
+  if (seen !== before) saveSeen(seen);
+  return round;
 }
 
-// One claim from each rating, then random others, in random order.
-function pickRound(topics) {
-  const shuffled = shuffle(topics);
-  const picked = [];
-  for (const level of LEVEL_ORDER) {
-    const match = shuffled.find((t) => t.verdict === level && !picked.includes(t));
-    if (match) picked.push(match);
-  }
-  for (const t of shuffled) {
-    if (picked.length >= QUESTIONS_PER_ROUND) break;
-    if (!picked.includes(t)) picked.push(t);
-  }
-  return shuffle(picked.slice(0, QUESTIONS_PER_ROUND));
-}
-
-function Feedback({ answer, correct }) {
-  const isRight = answer === correct;
-  const distance = Math.abs(LEVEL_ORDER.indexOf(answer) - LEVEL_ORDER.indexOf(correct));
-  const close = !isRight && distance === 1;
-  const color = isRight ? COLORS.teal : close ? "#4A6FA5" : COLORS.rust;
-  const heading = isRight ? "Correct!" : close ? "Close!" : "Not quite";
+/** What people see after answering: right or not, the rating, the short answer, the buttons (children) and the articles. */
+function Result({ topic, isRight, children }) {
+  const [showAll, setShowAll] = useState(false);
+  const info = EVIDENCE_LEVELS[topic.verdict];
+  const sources = showAll ? topic.sources : topic.sources.slice(0, SOURCES_SHOWN);
+  const Icon = isRight ? Check : X;
   return (
-    <div
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 8,
-        padding: "10px 14px",
-        borderRadius: 10,
-        background: `${color}1A`,
-        marginBottom: 14,
-        fontFamily: SANS,
-        fontSize: 14,
-        color,
-      }}
-    >
-      {isRight ? <Check size={18} strokeWidth={2.5} aria-hidden="true" /> : <X size={18} strokeWidth={2.5} aria-hidden="true" />}
-      <span>
-        <strong>{heading}</strong> {isRight ? "" : `It's rated ${EVIDENCE_LEVELS[correct].label.toLowerCase()}.`}
-      </span>
-    </div>
+    <>
+      <div
+        role="status"
+        style={{
+          background: LEVEL_THEMES[topic.verdict].tint,
+          border: `1px solid ${info.color}40`,
+          borderRadius: 14,
+          padding: "14px 16px",
+          marginBottom: 18,
+          fontFamily: SANS,
+          fontSize: 14,
+          lineHeight: 1.55,
+          color: COLORS.body,
+        }}
+      >
+        <p style={{ display: "flex", alignItems: "center", gap: 8, margin: "0 0 10px", fontSize: 16, color: COLORS.dark }}>
+          <Icon size={19} strokeWidth={2.5} aria-hidden="true" color={isRight ? COLORS.teal : COLORS.rust} />
+          <span>
+            <strong>{isRight ? "Right!" : "Not quite."}</strong> {ANSWER_LINE[topic.verdict]}
+          </span>
+        </p>
+        <EvidenceMeter level={topic.verdict} />
+        <p style={{ margin: "8px 0 0" }}>{info.verdictNote}</p>
+        <p style={{ margin: "8px 0 0" }}>{topic.short}</p>
+        {topic.caution && (
+          <p style={{ margin: "8px 0 0" }}>
+            <strong>Caution:</strong> {topic.caution}
+          </p>
+        )}
+      </div>
+      {children}
+      <SectionLabel>{topic.sources.length === 1 ? "The article behind this" : "The articles behind this"}</SectionLabel>
+      {sources.map((s, i) => (
+        <SourceLink key={i} source={s} />
+      ))}
+      {!showAll && topic.sources.length > SOURCES_SHOWN && (
+        <button onClick={() => setShowAll(true)} style={{ ...secondaryButton, width: "100%", minHeight: 44, marginBottom: 20, fontSize: 13, flexShrink: 0 }}>
+          Show all {topic.sources.length} articles
+        </button>
+      )}
+    </>
   );
 }
 
 // Kept outside the component so "See full evidence" → Back returns to the same question.
 let lastQuiz = null;
 
+// Coming back to the Quiz tab after finishing starts new questions, unless you left to read a claim.
+function resume() {
+  if (lastQuiz && lastQuiz.index >= lastQuiz.round.length && !lastQuiz.readingClaim) lastQuiz = null;
+  return lastQuiz;
+}
+
 export default function QuizScreen({ topics, onOpenTopic }) {
-  const [round, setRound] = useState(() => (lastQuiz ? lastQuiz.round : pickRound(topics)));
-  const [index, setIndex] = useState(() => (lastQuiz ? lastQuiz.index : 0));
-  const [answers, setAnswers] = useState(() => (lastQuiz ? lastQuiz.answers : [])); // the level picked for each question
+  const [round, setRound] = useState(() => resume()?.round || newRound(topics));
+  const [index, setIndex] = useState(() => lastQuiz?.index || 0);
+  const [answers, setAnswers] = useState(() => lastQuiz?.answers || []); // true or false for each question
+  const mythTopics = useMemo(() => topics.filter(isFairQuestion), [topics]);
 
   useEffect(() => {
     lastQuiz = { round, index, answers };
@@ -77,16 +92,38 @@ export default function QuizScreen({ topics, onOpenTopic }) {
   const finished = index >= round.length;
   const topic = round[index];
   const answer = answers[index];
-  const score = answers.filter((a, i) => round[i] && a === round[i].verdict).length;
+  const answered = answer !== undefined;
+  const score = round.filter((t, i) => answers[i] === quizAnswer(t)).length;
+
+  const screen = useRef(null);
+  useEffect(() => {
+    if (screen.current) screen.current.scrollTop = 0; // the articles may have been scrolled
+  }, [index]);
+
+  // A question counts as asked once it's on screen, so it won't come up again soon.
+  useEffect(() => {
+    if (topic) markSeen(topic.id);
+  }, [topic]);
+
+  const readClaim = (t) => {
+    if (lastQuiz) lastQuiz.readingClaim = true;
+    onOpenTopic(t);
+  };
+
+  const pick = (value) => {
+    if (answered) return;
+    setAnswers((a) => [...a.slice(0, index), value]);
+    recordActivity("quiz", { correct: value === quizAnswer(topic) });
+  };
 
   const restart = () => {
-    setRound(pickRound(topics));
+    setRound(newRound(topics));
     setIndex(0);
     setAnswers([]);
   };
 
   if (finished) {
-    const missed = round.filter((t, i) => answers[i] !== t.verdict);
+    const missed = round.filter((t, i) => answers[i] !== quizAnswer(t));
     return (
       <div style={{ flex: 1, overflowY: "auto", background: COLORS.bg, padding: "28px 20px" }}>
         <div style={{ textAlign: "center", marginBottom: 24 }}>
@@ -96,19 +133,19 @@ export default function QuizScreen({ topics, onOpenTopic }) {
           </h1>
           <p style={{ fontFamily: SANS, fontSize: 14, color: COLORS.muted, margin: "0 0 18px", lineHeight: 1.5 }}>
             {score === round.length
-              ? "Perfect! You can tell strong evidence from weak evidence."
-              : "Judging evidence takes practice. Open the claims below to see why each got its rating."}
+              ? "Perfect! You know what the evidence says."
+              : "Spotting myths takes practice. Open the claims below to see the evidence."}
           </p>
           <button onClick={restart} style={primaryButton}>
             <RotateCcw size={15} aria-hidden="true" />
-            Play again
+            New questions
           </button>
         </div>
         {missed.length > 0 && (
           <>
             <SectionLabel>Review the ones you missed</SectionLabel>
             {missed.map((t) => (
-              <ClaimRow key={t.id} topic={t} onOpen={onOpenTopic} />
+              <ClaimRow key={t.id} topic={t} onOpen={readClaim} />
             ))}
           </>
         )}
@@ -118,17 +155,18 @@ export default function QuizScreen({ topics, onOpenTopic }) {
 
   return (
     <div
+      ref={screen}
       style={{
         flex: 1,
         display: "flex",
         flexDirection: "column",
         background: COLORS.bg,
-        padding: "20px 20px 0",
+        padding: "20px 20px 12px",
         overflowY: "auto",
       }}
     >
-      <h1 className="sr-only">Quiz: today's myth check, and how strong is the evidence?</h1>
-      {index === 0 && answers.length === 0 && <DailyMyth topics={topics} onOpenTopic={onOpenTopic} />}
+      <h1 className="sr-only">Quiz: today's myth check, and true or false</h1>
+      {index === 0 && answers.length === 0 && <DailyMyth topics={mythTopics} onOpenTopic={readClaim} />}
       <div
         role="progressbar"
         aria-label="Quiz progress"
@@ -146,85 +184,68 @@ export default function QuizScreen({ topics, onOpenTopic }) {
       </div>
 
       <SectionLabel style={{ marginBottom: 10 }}>
-        How strong is the evidence? · Question {index + 1} of {round.length}
+        True or false? · Question {index + 1} of {round.length}
       </SectionLabel>
 
       <h2 style={{ fontFamily: SERIF, fontSize: 22, fontWeight: 600, color: COLORS.dark, lineHeight: 1.4, margin: "0 0 20px" }}>
         "{topic.claim}"
       </h2>
 
-      <div role="group" aria-label="Pick a rating" style={{ display: "grid", gap: 10, marginBottom: 18 }}>
-        {LEVEL_ORDER.map((level) => {
-          const info = EVIDENCE_LEVELS[level];
-          const chosen = answer === level;
-          const isCorrect = answer && level === topic.verdict;
+      <div role="group" aria-label="True or false?" style={{ display: "flex", gap: 10, marginBottom: 18 }}>
+        {[true, false].map((value) => {
+          const Icon = value ? Check : X;
+          const chosen = answer === value;
+          const isCorrect = answered && value === quizAnswer(topic);
+          const edge = isCorrect ? COLORS.teal : chosen ? COLORS.rust : COLORS.border;
           return (
             <button
-              key={level}
-              onClick={() => {
-                if (answer) return;
-                setAnswers((a) => [...a.slice(0, index), level]);
-                recordActivity("quiz", { correct: level === topic.verdict });
-              }}
-              disabled={Boolean(answer)}
+              key={String(value)}
+              onClick={() => pick(value)}
+              disabled={answered}
               aria-pressed={chosen}
               style={{
+                flex: 1,
+                minHeight: 60,
                 display: "flex",
                 alignItems: "center",
-                justifyContent: "space-between",
-                padding: "13px 16px",
-                borderRadius: 12,
-                border: `1.5px solid ${isCorrect ? info.color : chosen ? COLORS.dark : COLORS.border}`,
-                background: isCorrect ? `${info.color}14` : COLORS.white,
-                color: info.text,
+                justifyContent: "center",
+                gap: 8,
+                borderRadius: 14,
+                border: `2px solid ${edge}`,
+                background: isCorrect ? `${COLORS.teal}14` : COLORS.white,
+                color: COLORS.dark,
                 fontFamily: SANS,
-                fontSize: 15,
+                fontSize: 17,
                 fontWeight: 700,
-                cursor: answer ? "default" : "pointer",
-                opacity: answer && !isCorrect && !chosen ? 0.55 : 1,
+                cursor: answered ? "default" : "pointer",
+                opacity: answered && !isCorrect && !chosen ? 0.55 : 1,
               }}
             >
-              {info.label}
-              <span aria-hidden="true" style={{ display: "flex", gap: 3 }}>
-                {[0, 1, 2, 3].map((i) => (
-                  <span
-                    key={i}
-                    style={{
-                      width: 6,
-                      height: 16 - i * 3,
-                      alignSelf: "flex-end",
-                      borderRadius: 2,
-                      background: i < info.value ? info.color : COLORS.border,
-                    }}
-                  />
-                ))}
-              </span>
+              <Icon size={19} strokeWidth={2.5} aria-hidden="true" color={value ? COLORS.teal : COLORS.rust} />
+              {value ? "True" : "False"}
             </button>
           );
         })}
       </div>
 
-      <div role="status" aria-live="polite">
-        {answer && (
-          <div>
-            <Feedback answer={answer} correct={topic.verdict} />
-            <p style={{ fontFamily: SANS, fontSize: 14, lineHeight: 1.6, color: COLORS.body, margin: "0 0 20px" }}>
-              {topic.short}
-            </p>
-          </div>
-        )}
-      </div>
+      {!answered && (
+        <p style={{ fontFamily: SANS, fontSize: 13, color: COLORS.muted, margin: 0, lineHeight: 1.5 }}>
+          Go with your gut. You'll see the evidence rating and the articles next.
+        </p>
+      )}
 
-      {answer && (
-        <div style={{ display: "flex", gap: 10, paddingBottom: 20 }}>
-          <button onClick={() => onOpenTopic(topic)} style={{ ...secondaryButton, flex: 1, fontSize: 13 }}>
-            See full evidence
-          </button>
-          <button onClick={() => setIndex((i) => i + 1)} style={{ ...primaryButton, flex: 1, fontSize: 13 }}>
-            {index + 1 >= round.length ? "See results" : "Next"}
-            <ArrowRight size={14} aria-hidden="true" />
-          </button>
-        </div>
+      {answered && (
+        <Result key={topic.id} topic={topic} isRight={answer === quizAnswer(topic)}>
+          <div style={{ display: "flex", gap: 10, marginBottom: 22 }}>
+            <button onClick={() => readClaim(topic)} style={{ ...secondaryButton, flex: 1, minHeight: 44, fontSize: 13 }}>
+              See full evidence
+            </button>
+            <button onClick={() => setIndex((i) => i + 1)} style={{ ...primaryButton, flex: 1, minHeight: 44, fontSize: 13 }}>
+              {index + 1 >= round.length ? "See results" : "Next"}
+              <ArrowRight size={14} aria-hidden="true" />
+            </button>
+          </div>
+        </Result>
       )}
     </div>
   );

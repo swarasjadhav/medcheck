@@ -1,6 +1,6 @@
 // The evidence page for one claim.
 import React from "react";
-import { ChevronLeft, ChevronRight, ExternalLink, AlertTriangle, Bot, Volume2, Square } from "lucide-react";
+import { ChevronLeft, ChevronRight, AlertTriangle, Bot, Volume2, Square } from "lucide-react";
 import ReportButton from "../ReportSheet.jsx";
 import RewriteTools from "../RewriteTools.jsx";
 import { useAiAnswersOn } from "../AiAnswer.jsx";
@@ -17,6 +17,7 @@ import {
   SectionLabel,
   ShareButton,
   ClaimRow,
+  SourceLink,
   secondaryButton,
 } from "../ui.jsx";
 
@@ -271,35 +272,7 @@ export default function ClaimScreen({ topic, onBack, saved, onToggleSave, onOpen
           Sources
         </h2>
         {topic.sources.map((s, i) => (
-          <a
-            key={i}
-            href={s.url || "#"}
-            target="_blank"
-            rel="noreferrer"
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "flex-start",
-              gap: 10,
-              textDecoration: "none",
-              background: COLORS.white,
-              border: `1px solid ${COLORS.border}`,
-              borderRadius: 12,
-              padding: "13px 15px",
-              marginBottom: 10,
-            }}
-          >
-            <div>
-              <div style={{ fontFamily: SANS, fontSize: 13.5, fontWeight: 600, color: COLORS.dark, marginBottom: 3 }}>
-                {s.title}
-              </div>
-              <div style={{ fontFamily: SANS, fontSize: 12, color: COLORS.muted }}>
-                {[s.type, s.publisher, s.year].filter(Boolean).join(" · ")}
-              </div>
-            </div>
-            <ExternalLink size={15} color={COLORS.muted} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
-            <span className="sr-only">(opens in a new window)</span>
-          </a>
+          <SourceLink key={i} source={s} />
         ))}
 
         <p style={{ fontFamily: SANS, fontSize: 12.5, lineHeight: 1.5, color: COLORS.muted, margin: "14px 0 0" }}>

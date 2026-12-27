@@ -1,6 +1,6 @@
 // Small pieces of UI shared by several screens.
 import React, { useEffect, useRef, useState } from "react";
-import { Bookmark, BookmarkCheck, Share2 } from "lucide-react";
+import { Bookmark, BookmarkCheck, ExternalLink, Share2 } from "lucide-react";
 import { EVIDENCE_LEVELS, LEVEL_THEMES } from "./evidence-levels.js";
 import { claimUrl } from "./routes.js";
 
@@ -162,6 +162,40 @@ export function ClaimRow({ topic, onOpen, trailing }) {
       </button>
       {trailing}
     </div>
+  );
+}
+
+// One article behind a rating: its title, what kind of study it is, and a link to read it.
+export function SourceLink({ source }) {
+  return (
+    <a
+      href={source.url || "#"}
+      target="_blank"
+      rel="noreferrer"
+      style={{
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "flex-start",
+        gap: 10,
+        textDecoration: "none",
+        background: COLORS.white,
+        border: `1px solid ${COLORS.border}`,
+        borderRadius: 12,
+        padding: "13px 15px",
+        marginBottom: 10,
+      }}
+    >
+      <div>
+        <div style={{ fontFamily: SANS, fontSize: 13.5, fontWeight: 600, color: COLORS.dark, marginBottom: 3 }}>
+          {source.title}
+        </div>
+        <div style={{ fontFamily: SANS, fontSize: 12, color: COLORS.muted }}>
+          {[source.type, source.publisher, source.year].filter(Boolean).join(" · ")}
+        </div>
+      </div>
+      <ExternalLink size={15} color={COLORS.muted} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+      <span className="sr-only">(opens in a new window)</span>
+    </a>
   );
 }
 

@@ -220,9 +220,9 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, o
           maxLength={200}
           autoComplete="off"
           enterKeyHint="send"
-          style={{ flex: 1, minHeight: 44, border: `1px solid ${COLORS.border}`, borderRadius: 999, padding: "0 16px", fontFamily: SANS, fontSize: 16, color: COLORS.dark, background: COLORS.bg }}
+          style={{ flex: 1, minWidth: 0, minHeight: 44, border: `1px solid ${COLORS.border}`, borderRadius: 999, padding: "0 16px", fontFamily: SANS, fontSize: 16, color: COLORS.dark, background: COLORS.bg }}
         />
-        <button type="submit" aria-label="Send" disabled={busy || !text.trim()} style={{ width: 44, height: 44, borderRadius: 999, border: "none", background: COLORS.teal, color: COLORS.white, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", opacity: busy || !text.trim() ? 0.6 : 1 }}>
+        <button type="submit" aria-label="Send" disabled={busy || !text.trim()} style={{ width: 44, height: 44, flexShrink: 0, borderRadius: 999, border: "none", background: COLORS.teal, color: COLORS.white, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", opacity: busy || !text.trim() ? 0.6 : 1 }}>
           <Send size={18} aria-hidden="true" />
         </button>
       </form>

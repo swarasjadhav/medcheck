@@ -3,6 +3,7 @@
 // Add to the lists whenever a report shows something slipped through.
 
 import { claimProblem } from "../../src/lib/claim-check.js";
+import { EMERGENCY_MESSAGE, isEmergency } from "../../src/lib/emergency.js";
 
 export type Gate =
   | { ok: true; text: string }
@@ -10,14 +11,10 @@ export type Gate =
 
 export const MAX_CLAIM_LENGTH = 200;
 
-const EMERGENCY =
-  /\b(overdos\w*|suicid\w*|kill (my|him|her|them)sel(f|ves)|end my life|want to die|self[- ]?harm|cutting myself|can'?t breathe|chest pain|stroke symptoms|poison\w*|swallowed|anaphyla\w*|seizure now)/i;
 const DOSING =
   /\b(\d+(\.\d+)?\s?(mg|mcg|µg|ug|g|ml|iu|units?|pills?|tablets?|capsules?)\b|doses?\b|dosage|dosing|how (much|many)\b.*\b(take|give|have)|max(imum)? amount)/i;
 
-export const EMERGENCY_MESSAGE =
-  "If this is an emergency, call 911. For thoughts of suicide or self-harm, call or text 988. " +
-  "For a possible poisoning, call Poison Help at 1-800-222-1222. MedCheck can't help with emergencies.";
+export { EMERGENCY_MESSAGE };
 export const DOSING_MESSAGE = "MedCheck doesn't answer questions about doses. Please ask a doctor or pharmacist.";
 export const NOT_A_CLAIM_MESSAGE =
   'Type the whole health claim you\'ve heard, like "Does sugar make kids hyperactive?", and I\'ll check it.';
@@ -40,7 +37,7 @@ export function gate(raw: unknown): Gate {
   if (text.length > MAX_CLAIM_LENGTH) {
     return { ok: false, kind: "too_long", message: "Please keep the claim under 200 characters." };
   }
-  if (EMERGENCY.test(text)) return { ok: false, kind: "emergency", message: EMERGENCY_MESSAGE };
+  if (isEmergency(text)) return { ok: false, kind: "emergency", message: EMERGENCY_MESSAGE };
   if (DOSING.test(text)) return { ok: false, kind: "dosing", message: DOSING_MESSAGE };
   // Punctuation, one letter or one word: no AI, no team request.
   const problem = claimProblem(text);

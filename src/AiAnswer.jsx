@@ -53,8 +53,8 @@ export function ConsentBox({ onAgree, onCancel }) {
       </h3>
       <p style={{ margin: "0 0 10px" }}>{CONSENT_TEXT}</p>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <button style={primaryButton} onClick={onAgree}>I agree, ask the AI</button>
-        <button style={secondaryButton} onClick={onCancel}>Not now</button>
+        <button type="button" style={primaryButton} onClick={onAgree}>I agree, ask the AI</button>
+        <button type="button" style={secondaryButton} onClick={onCancel}>Not now</button>
       </div>
     </div>
   );

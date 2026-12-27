@@ -165,3 +165,10 @@ test("numbers must be in the source: rounding, number words and study counts are
   assert.deepEqual(strayNumbers("Risk fell 55%.", src), ["55"]);
   assert.deepEqual(strayNumbers("Eating 5 a day helps.", src, "Eating 5 fruits a day helps"), []);
 });
+
+test("two-word names stay one idea, in both spellings and as one or many", () => {
+  assert.deepEqual(claimIdeas("Air pollution causes kidney disease in children").map((i) => i[0]), ["air pollution", "kidney disease", "children"]);
+  assert.ok(claimIdeas("Handwashing prevents diarrhea")[1].includes("diarrhoea"));
+  assert.ok(claimIdeas("Peanuts in infancy prevent peanut allergy")[0].includes("peanut"));
+  assert.ok(claimIdeas("Beta-carotene supplements prevent lung cancer")[0].includes("beta carotene"));
+});

@@ -2,7 +2,8 @@
 //
 //   npx tsx scripts/benchmark.ts retrieval            free, no AI: does the search find the known papers?
 //   npx tsx scripts/benchmark.ts verdict              needs GEMINI_API_KEY, costs money: do the verdicts fit?
-//   ... --only 1-25     just those claims      ... --refs     just the claims with a known paper
+//   ... --only 1-25   just those claims     ... --refs   just the claims with a known paper
+//   ... --adjust      with a known paper, but not the held-out ones: for trying out changes to the search
 //
 // Results go in benchmark/results/<kind>.jsonl, one line per claim. A claim that already has a finished
 // line is skipped, so a stopped run carries on. Delete the file to start again.
@@ -24,6 +25,7 @@ async function main() {
   let claims = bench.claims;
   if (args.includes("--only") && only) claims = claims.slice(Number(only[1]) - 1, Number(only[2]));
   if (args.includes("--refs")) claims = claims.filter((c) => c.must_find.length);
+  if (args.includes("--adjust")) claims = claims.filter((c) => c.must_find.length && !c.held_out);
 
   await mkdir("benchmark/results", { recursive: true });
   const file = `benchmark/results/${kind}.jsonl`;

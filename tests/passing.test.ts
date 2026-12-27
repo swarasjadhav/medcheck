@@ -34,7 +34,7 @@ test("a claim's ideas are searched under the names papers use", () => {
   assert.match(term, /"strength training"\[tiab\] OR "resistance training"\[tiab\]/);
   assert.match(term, /"safety"\[tiab\]/);
   // Words about how a claim is phrased aren't searched for.
-  assert.deepEqual(claimIdeas("Drinking pickle juice stops muscle cramps instantly").map((i) => i[0]), ["pickle juice", "muscle", "cramps"]);
+  assert.deepEqual(claimIdeas("Drinking pickle juice stops muscle cramps instantly").map((i) => i[0]), ["pickle juice", "muscle cramps"]);
   assert.equal(claimIdeas("Energy drinks are bad for you").length, 2);
 });
 

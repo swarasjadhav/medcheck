@@ -7,6 +7,8 @@ export type Category = "supported" | "contradicted" | "mixed" | "insufficient" |
 export type BenchmarkClaim = {
   claim: string; category: Category;
   must_find: { pmid: string; title: string }[];
+  /** Its papers were chosen before the search was adjusted and never used to adjust it. */
+  held_out?: boolean;
 };
 export type Benchmark = { about: string; reviewed_by: string | null; claims: BenchmarkClaim[] };
 
@@ -14,7 +16,7 @@ export type Benchmark = { about: string; reviewed_by: string | null; claims: Ben
 export const NEEDED: Record<Category, number> = { supported: 20, contradicted: 20, mixed: 15, insufficient: 15, population: 10, exaggerated: 10, complex: 10 };
 
 export type RetrievalRow = {
-  claim: string; category: Category; complete: boolean; seconds: number;
+  claim: string; category: Category; held_out?: boolean; complete: boolean; seconds: number;
   discovered: number; screened: number; relevant: number; read: number;
   must_find: { pmid: string; title: string; found: boolean; relevant: boolean; read: boolean }[];
   /** Retracted papers handed to the AI readers. Must be none. */
@@ -26,7 +28,7 @@ export type RetrievalRow = {
 export function retrievalRow(c: BenchmarkClaim, e: Evidence, seconds: number): RetrievalRow {
   const read = e.papers.filter((p) => p.read);
   return {
-    claim: c.claim, category: c.category, complete: e.complete, seconds,
+    claim: c.claim, category: c.category, ...(c.held_out ? { held_out: true } : {}), complete: e.complete, seconds,
     discovered: e.coverage.discovered, screened: e.coverage.screened, relevant: e.coverage.relevant, read: read.length,
     must_find: c.must_find.map((m) => {
       const p = e.papers.find((x) => x.pmid === m.pmid);
@@ -39,7 +41,7 @@ export function retrievalRow(c: BenchmarkClaim, e: Evidence, seconds: number): R
 }
 
 export function scoreRetrieval(rows: RetrievalRow[]) {
-  const refs = rows.filter((r) => r.complete).flatMap((r) => r.must_find.map((m) => ({ ...m, claim: r.claim })));
+  const refs = rows.filter((r) => r.complete).flatMap((r) => r.must_find.map((m) => ({ ...m, claim: r.claim, held_out: r.held_out === true })));
   const times = rows.map((r) => r.seconds).sort((a, b) => a - b);
   return {
     claims: rows.length,
@@ -48,6 +50,7 @@ export function scoreRetrieval(rows: RetrievalRow[]) {
     references: refs.length,
     references_found: refs.filter((m) => m.found).length,
     references_read: refs.filter((m) => m.read).length,
+    held_out: { references: refs.filter((m) => m.held_out).length, found: refs.filter((m) => m.held_out && m.found).length, read: refs.filter((m) => m.held_out && m.read).length },
     missed: refs.filter((m) => !m.read).map((m) => ({ claim: m.claim, pmid: m.pmid, title: m.title, step: m.found ? (m.relevant ? "ranked too low" : "screened out") : "not found" })),
     retracted_read: rows.flatMap((r) => r.retracted_read),
     median_seconds: times.length ? times[Math.floor((times.length - 1) / 2)] : 0,

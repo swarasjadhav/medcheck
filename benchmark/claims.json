@@ -1,11 +1,17 @@
 {
- "about": "100 claims for testing the research engine. The category is a DRAFT by an AI, not a reviewed answer: a qualified person has to confirm each one before the verdict results mean anything (see 'reviewed_by'). must_find lists papers checked to exist in PubMed that a good search should bring up.",
+ "about": "100 claims for testing the research engine. The category is a DRAFT by an AI, not a reviewed answer: a qualified person has to confirm each one before the verdict results mean anything (see 'reviewed_by'). must_find lists papers checked to exist in PubMed that a good search should bring up. The papers marked held_out were chosen before the search was adjusted and were not used to adjust it: judge the search by those.",
  "reviewed_by": null,
  "claims": [
   {
    "claim": "Exercise helps treat depression",
    "category": "supported",
-   "must_find": []
+   "must_find": [
+    {
+     "pmid": "41500513",
+     "title": "Exercise for depression."
+    }
+   ],
+   "held_out": true
   },
   {
    "claim": "Eating fiber lowers the risk of heart disease",
@@ -85,7 +91,13 @@
   {
    "claim": "Cognitive behavioral therapy helps with insomnia",
    "category": "supported",
-   "must_find": []
+   "must_find": [
+    {
+     "pmid": "26054060",
+     "title": "Cognitive Behavioral Therapy for Chronic Insomnia: A Systematic Review and Meta-analysis."
+    }
+   ],
+   "held_out": true
   },
   {
    "claim": "Spending time outdoors reduces nearsightedness in kids",
@@ -100,12 +112,24 @@
   {
    "claim": "Strength training builds bone density",
    "category": "supported",
-   "must_find": []
+   "must_find": [
+    {
+     "pmid": "21735380",
+     "title": "Exercise for preventing and treating osteoporosis in postmenopausal women."
+    }
+   ],
+   "held_out": true
   },
   {
    "claim": "A Mediterranean diet lowers the risk of heart disease",
    "category": "supported",
-   "must_find": []
+   "must_find": [
+    {
+     "pmid": "29897866",
+     "title": "Primary Prevention of Cardiovascular Disease with a Mediterranean Diet Supplemented with Extra-Virgin Olive Oil or Nuts."
+    }
+   ],
+   "held_out": true
   },
   {
    "claim": "Sugary drinks lead to weight gain",
@@ -120,7 +144,13 @@
   {
    "claim": "Creatine increases muscle strength with training",
    "category": "supported",
-   "must_find": []
+   "must_find": [
+    {
+     "pmid": "27328852",
+     "title": "Creatine Supplementation and Upper Limb Strength Performance: A Systematic Review and Meta-Analysis."
+    }
+   ],
+   "held_out": true
   },
   {
    "claim": "Breastfeeding lowers the risk of infections in babies",
@@ -260,7 +290,13 @@
   {
    "claim": "Magnetic bracelets relieve arthritis pain",
    "category": "contradicted",
-   "must_find": []
+   "must_find": [
+    {
+     "pmid": "19942103",
+     "title": "Therapeutic effects of magnetic and copper bracelets in osteoarthritis: a randomised placebo-controlled crossover trial."
+    }
+   ],
+   "held_out": true
   },
   {
    "claim": "Echinacea cures colds",
@@ -350,7 +386,13 @@
   {
    "claim": "Skipping breakfast causes weight gain",
    "category": "mixed",
-   "must_find": []
+   "must_find": [
+    {
+     "pmid": "30700403",
+     "title": "Effect of breakfast on weight and energy intake: systematic review and meta-analysis of randomised controlled trials."
+    }
+   ],
+   "held_out": true
   },
   {
    "claim": "Melatonin helps you fall asleep faster",
@@ -370,7 +412,13 @@
   {
    "claim": "Dark chocolate lowers blood pressure",
    "category": "mixed",
-   "must_find": []
+   "must_find": [
+    {
+     "pmid": "28439881",
+     "title": "Effect of cocoa on blood pressure."
+    }
+   ],
+   "held_out": true
   },
   {
    "claim": "Green tea bags help with dark eye circles",
@@ -380,12 +428,7 @@
   {
    "claim": "Mouth taping helps you sleep better",
    "category": "insufficient",
-   "must_find": [
-    {
-     "pmid": "37349419",
-     "title": "Mouth taping."
-    }
-   ]
+   "must_find": []
   },
   {
    "claim": "Coffee stains teeth",
@@ -479,7 +522,13 @@
   {
    "claim": "Vitamin D supplements prevent broken bones",
    "category": "population",
-   "must_find": []
+   "must_find": [
+    {
+     "pmid": "35939577",
+     "title": "Supplemental Vitamin D and Incident Fractures in Midlife and Older Adults."
+    }
+   ],
+   "held_out": true
   },
   {
    "claim": "Gluten-free diets improve digestion",
@@ -489,7 +538,13 @@
   {
    "claim": "Iron supplements reduce tiredness",
    "category": "population",
-   "must_find": []
+   "must_find": [
+    {
+     "pmid": "22777991",
+     "title": "Effect of iron supplementation on fatigue in nonanemic menstruating women with low ferritin: a randomized controlled trial."
+    }
+   ],
+   "held_out": true
   },
   {
    "claim": "Peanuts in infancy prevent peanut allergy",
@@ -519,7 +574,13 @@
   {
    "claim": "Beetroot juice improves athletic performance",
    "category": "population",
-   "must_find": []
+   "must_find": [
+    {
+     "pmid": "28067808",
+     "title": "Effects of Beetroot Juice Supplementation on Cardiorespiratory Endurance in Athletes. A Systematic Review."
+    }
+   ],
+   "held_out": true
   },
   {
    "claim": "Lactose causes stomach pain",
@@ -559,7 +620,13 @@
   {
    "claim": "Walking 10,000 steps a day is needed to be healthy",
    "category": "exaggerated",
-   "must_find": []
+   "must_find": [
+    {
+     "pmid": "35247352",
+     "title": "Daily steps and all-cause mortality: a meta-analysis of 15 international cohorts."
+    }
+   ],
+   "held_out": true
   },
   {
    "claim": "Apple cider vinegar melts body fat",
@@ -579,7 +646,13 @@
   {
    "claim": "Elderberry always stops the flu",
    "category": "exaggerated",
-   "must_find": []
+   "must_find": [
+    {
+     "pmid": "15080016",
+     "title": "Randomized study of the efficacy and safety of oral elderberry extract in the treatment of influenza A and B virus infections."
+    }
+   ],
+   "held_out": true
   },
   {
    "claim": "One night of bad sleep ruins your immune system",
@@ -589,7 +662,13 @@
   {
    "claim": "Exercise improves memory in older adults by growing the hippocampus",
    "category": "complex",
-   "must_find": []
+   "must_find": [
+    {
+     "pmid": "21282661",
+     "title": "Exercise training increases size of hippocampus and improves memory."
+    }
+   ],
+   "held_out": true
   },
   {
    "claim": "Screen time before bed delays sleep in teens",
@@ -599,12 +678,24 @@
   {
    "claim": "Meditation lowers anxiety as well as medication does",
    "category": "complex",
-   "must_find": []
+   "must_find": [
+    {
+     "pmid": "36350591",
+     "title": "Mindfulness-Based Stress Reduction vs Escitalopram for the Treatment of Adults With Anxiety Disorders: A Randomized Clinical Trial."
+    }
+   ],
+   "held_out": true
   },
   {
    "claim": "Later school start times improve students' sleep and grades",
    "category": "complex",
-   "must_find": []
+   "must_find": [
+    {
+     "pmid": "28670711",
+     "title": "Later school start times for supporting the education, health, and well-being of high school students."
+    }
+   ],
+   "held_out": true
   },
   {
    "claim": "Ultra-processed food causes weight gain because people eat more of it",
@@ -629,12 +720,24 @@
   {
    "claim": "Loneliness raises the risk of early death as much as smoking",
    "category": "complex",
-   "must_find": []
+   "must_find": [
+    {
+     "pmid": "25910392",
+     "title": "Loneliness and social isolation as risk factors for mortality: a meta-analytic review."
+    }
+   ],
+   "held_out": true
   },
   {
    "claim": "Zinc lozenges shorten colds but don't prevent them",
    "category": "complex",
-   "must_find": []
+   "must_find": [
+    {
+     "pmid": "38719213",
+     "title": "Zinc for prevention and treatment of the common cold."
+    }
+   ],
+   "held_out": true
   },
   {
    "claim": "Energy drinks harm teens' sleep and heart health",

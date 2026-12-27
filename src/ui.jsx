@@ -4,16 +4,43 @@ import { Bookmark, BookmarkCheck, Share2 } from "lucide-react";
 import { EVIDENCE_LEVELS, LEVEL_THEMES } from "./evidence-levels.js";
 import { claimUrl } from "./routes.js";
 
+// Names for the colors in index.css, which change in dark mode. They are CSS variables, so an
+// opacity can't be added to the end of one the way it can with a hex color: add a color to index.css instead.
 export const COLORS = {
-  bg: "#FAF8F4",
-  dark: "#1A2E35",
-  teal: "#256B5E", // 5.9:1 on the cream background (WCAG AA needs 4.5:1)
-  rust: "#B04D1B",
-  border: "#E4DFD6",
-  muted: "#6B655C", // dark enough for small text on the cream background
-  body: "#33302A",
-  white: "#FFFFFF",
+  bg: "var(--c-bg)",
+  dark: "var(--c-text)", // main text; light in dark mode
+  teal: "var(--c-teal)",
+  rust: "var(--c-rust)",
+  border: "var(--c-border)",
+  muted: "var(--c-muted)",
+  body: "var(--c-body)",
+  white: "var(--c-card)", // cards and boxes; dark in dark mode
+  selected: "var(--c-selected)",
+  chip: "var(--c-chip)",
+  bubble: "var(--c-bubble)",
+  goodBg: "var(--c-good-bg)",
+  tipBg: "var(--c-tip-bg)",
+  rewriteBg: "var(--c-rewrite-bg)",
+  rewriteLine: "var(--c-rewrite-line)",
+  warnBg: "var(--c-warn-bg)",
+  warnLine: "var(--c-warn-line)",
+  warnText: "var(--c-warn-text)",
+  infoBg: "var(--c-info-bg)",
+  infoLine: "var(--c-info-line)",
+  infoText: "var(--c-info-text)",
 };
+
+// For parts that are dark in both light and dark mode, like the Feed.
+export const CREAM = "#FAF8F4";
+export const INK = "#1A2E35";
+
+// Each rating's colors on the app's own background: bars, small text, tinted background, thin border.
+export const LEVEL_COLORS = Object.fromEntries(
+  Object.keys(EVIDENCE_LEVELS).map((k) => [
+    k,
+    { color: `var(--lv-${k})`, text: `var(--lv-${k}-text)`, tint: `var(--lv-${k}-tint)`, line: `var(--lv-${k}-line)` },
+  ])
+);
 
 export const SERIF = "'Source Serif 4', Georgia, serif";
 export const SANS = "Inter, sans-serif";
@@ -45,7 +72,7 @@ export function Verdict({ level }) {
   if (!info) return null;
   return (
     <p style={{ margin: "0 0 8px", display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: 8 }}>
-      <span style={{ fontFamily: SANS, fontWeight: 700, fontSize: 15, color: info.text, background: LEVEL_THEMES[level].tint, border: `1px solid ${info.color}`, borderRadius: 999, padding: "3px 12px" }}>
+      <span style={{ fontFamily: SANS, fontWeight: 700, fontSize: 15, color: LEVEL_COLORS[level].text, background: LEVEL_COLORS[level].tint, border: `1px solid ${LEVEL_COLORS[level].color}`, borderRadius: 999, padding: "3px 12px" }}>
         Verdict: {info.verdict}
       </span>
       <span style={{ fontFamily: SANS, fontSize: 13, color: COLORS.muted }}>{info.verdictNote}</span>
@@ -71,7 +98,7 @@ export function EvidenceMeter({ level, size = "md", onDark = false }) {
               height: height - i * (size === "sm" ? 2 : 3),
               alignSelf: "flex-end",
               borderRadius: 2,
-              background: i < info.value ? (onDark ? LEVEL_THEMES[level].barOnDark : info.color) : onDark ? "rgba(250,248,244,0.25)" : COLORS.border,
+              background: i < info.value ? (onDark ? LEVEL_THEMES[level].barOnDark : LEVEL_COLORS[level].color) : onDark ? "rgba(250,248,244,0.25)" : COLORS.border,
             }}
           />
         ))}
@@ -82,7 +109,7 @@ export function EvidenceMeter({ level, size = "md", onDark = false }) {
           fontFamily: SANS,
           fontSize: size === "sm" ? 12 : 13,
           fontWeight: 600,
-          color: onDark ? "#FAF8F4" : info.text,
+          color: onDark ? CREAM : LEVEL_COLORS[level].text,
         }}
       >
         {info.label}
@@ -125,8 +152,7 @@ export function ScreenTitle({ title, subtitle }) {
 
 // A claim in a list (Fact Check results, Saved, quiz review). Tinted by its rating.
 export function ClaimRow({ topic, onOpen, trailing }) {
-  const theme = LEVEL_THEMES[topic.verdict] || LEVEL_THEMES.unclear;
-  const info = EVIDENCE_LEVELS[topic.verdict] || EVIDENCE_LEVELS.unclear;
+  const colors = LEVEL_COLORS[topic.verdict] || LEVEL_COLORS.unclear;
   return (
     <div style={{ display: "flex", alignItems: "stretch", gap: 8, marginBottom: 10 }}>
       <button
@@ -135,9 +161,9 @@ export function ClaimRow({ topic, onOpen, trailing }) {
           flex: 1,
           display: "block",
           textAlign: "left",
-          background: theme.tint,
-          border: `1px solid ${info.color}40`,
-          borderLeft: `5px solid ${info.color}`,
+          background: colors.tint,
+          border: `1px solid ${colors.line}`,
+          borderLeft: `5px solid ${colors.color}`,
           borderRadius: 14,
           padding: "14px 16px",
           minHeight: 44,
@@ -188,7 +214,7 @@ export const bigActionButton = {
   fontSize: 17,
   fontWeight: 800,
   background: COLORS.teal,
-  color: "#FFFFFF",
+  color: COLORS.white,
   border: "none",
   borderRadius: 14,
   boxShadow: "0 4px 14px rgba(37, 107, 94, 0.35)",
@@ -203,7 +229,7 @@ export const secondaryButton = {
 // Bookmark button. `onDark` is for the dark feed cards.
 export function SaveButton({ topic, saved, onToggle, onDark = false, compact = false }) {
   const Icon = saved ? BookmarkCheck : Bookmark;
-  const color = onDark ? "#FAF8F4" : COLORS.dark;
+  const color = onDark ? CREAM : COLORS.dark;
   return (
     <button
       onClick={() => onToggle(topic.id)}
@@ -213,7 +239,7 @@ export function SaveButton({ topic, saved, onToggle, onDark = false, compact = f
         display: "flex",
         alignItems: "center",
         gap: 6,
-        background: saved ? (onDark ? "rgba(250,248,244,0.14)" : "#256B5E14") : "none",
+        background: saved ? (onDark ? "rgba(250,248,244,0.14)" : COLORS.selected) : "none",
         border: `1px solid ${onDark ? "rgba(250,248,244,0.4)" : COLORS.border}`,
         borderRadius: 999,
         cursor: "pointer",

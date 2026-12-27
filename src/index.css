@@ -1,3 +1,94 @@
+/* ---------- Colors ----------
+   Every color that changes in dark mode is here. src/ui.jsx gives them names (COLORS, LEVEL_COLORS).
+   Dark mode is the switch on the Account screen (src/lib/theme.js), which sets data-theme on <html>.
+   The Feed cards, the daily myth, the progress card and the welcome tour are dark in both. */
+:root {
+  color-scheme: light;
+  --c-bg: #faf8f4;
+  --c-page: #e8e3d8; /* behind the phone frame on laptops */
+  --c-tabs: rgba(250, 248, 244, 0.92);
+  --c-card: #ffffff;
+  --c-text: #1a2e35;
+  --c-body: #33302a;
+  --c-muted: #6b655c;
+  --c-border: #e4dfd6;
+  --c-teal: #256b5e;
+  --c-rust: #b04d1b;
+  --c-selected: rgba(37, 107, 94, 0.08);
+  --c-chip: #f1ece2;
+  --c-bubble: #1a2e35;
+  --c-good-bg: #e6f3ef;
+  --c-tip-bg: #fff6e5;
+  --c-rewrite-bg: #f3f7f6;
+  --c-rewrite-line: #c9ddd8;
+  --c-warn-bg: #fdf1ea;
+  --c-warn-line: #e8b892;
+  --c-warn-text: #8a3f18;
+  --c-info-bg: #eef3f7;
+  --c-info-line: #b9ccda;
+  --c-info-text: #1f3d52;
+  /* The four ratings. The light values match src/evidence-levels.js. */
+  --lv-strong: #2d7d6e;
+  --lv-strong-text: #256b5e;
+  --lv-strong-tint: #e6f3ef;
+  --lv-strong-line: rgba(45, 125, 110, 0.25);
+  --lv-limited: #4a6fa5;
+  --lv-limited-text: #3f6293;
+  --lv-limited-tint: #e8eff8;
+  --lv-limited-line: rgba(74, 111, 165, 0.25);
+  --lv-unclear: #8b8378;
+  --lv-unclear-text: #6f675c;
+  --lv-unclear-tint: #f2efea;
+  --lv-unclear-line: rgba(139, 131, 120, 0.25);
+  --lv-contradicts: #c4571f;
+  --lv-contradicts-text: #9e4417;
+  --lv-contradicts-tint: #fbeae1;
+  --lv-contradicts-line: rgba(196, 87, 31, 0.25);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --c-bg: #111618;
+  --c-page: #080b0c;
+  --c-tabs: rgba(17, 22, 24, 0.92);
+  --c-card: #1c2427;
+  --c-text: #f4efe6;
+  --c-body: #dcd6cb;
+  --c-muted: #a9a398;
+  --c-border: #344045;
+  --c-teal: #6fc2af;
+  --c-rust: #ee9268;
+  --c-selected: rgba(111, 194, 175, 0.16);
+  --c-chip: #2c363a;
+  --c-bubble: #1f5e52;
+  --c-good-bg: #16332d;
+  --c-tip-bg: #35290f;
+  --c-rewrite-bg: #182a27;
+  --c-rewrite-line: #2f4c46;
+  --c-warn-bg: #38201a;
+  --c-warn-line: #7a4530;
+  --c-warn-text: #f3c3aa;
+  --c-info-bg: #1a2833;
+  --c-info-line: #3a5366;
+  --c-info-text: #c5d9e8;
+  --lv-strong: #6fc2af;
+  --lv-strong-text: #6fc2af;
+  --lv-strong-tint: #16302b;
+  --lv-strong-line: rgba(111, 194, 175, 0.3);
+  --lv-limited: #8fb0e0;
+  --lv-limited-text: #8fb0e0;
+  --lv-limited-tint: #1b2a41;
+  --lv-limited-line: rgba(143, 176, 224, 0.3);
+  --lv-unclear: #b8b0a5;
+  --lv-unclear-text: #b8b0a5;
+  --lv-unclear-tint: #2a272e;
+  --lv-unclear-line: rgba(184, 176, 165, 0.3);
+  --lv-contradicts: #ee9268;
+  --lv-contradicts-text: #ee9268;
+  --lv-contradicts-tint: #3a1f17;
+  --lv-contradicts-line: rgba(238, 146, 104, 0.3);
+}
+
 * {
   box-sizing: border-box;
 }
@@ -11,7 +102,7 @@ body,
 body {
   margin: 0;
   font-family: Inter, sans-serif;
-  background: #faf8f4;
+  background: var(--c-bg);
   -webkit-text-size-adjust: 100%;
 }
 
@@ -21,7 +112,7 @@ input {
 }
 
 a {
-  color: #256b5e;
+  color: var(--c-teal);
 }
 
 /* ---------- App layout ----------
@@ -33,7 +124,7 @@ a {
   height: 100dvh;
   display: flex;
   flex-direction: column;
-  background: #faf8f4;
+  background: var(--c-bg);
   overflow: hidden;
   position: relative;
 }
@@ -57,15 +148,15 @@ a {
 
 .tab-bar {
   display: flex;
-  border-top: 1px solid #e4dfd6;
-  background: #faf8f4;
+  border-top: 1px solid var(--c-border);
+  background: var(--c-bg);
   flex-shrink: 0;
   padding-bottom: env(safe-area-inset-bottom);
 }
 
 @media (min-width: 600px) and (min-height: 780px) {
   body {
-    background: #e8e3d8;
+    background: var(--c-page);
     display: flex;
     justify-content: center;
     align-items: flex-start;
@@ -78,7 +169,7 @@ a {
     max-width: 390px;
     height: 720px;
     border-radius: 28px;
-    border: 1px solid #e4dfd6;
+    border: 1px solid var(--c-border);
     box-shadow: 0 20px 60px rgba(26, 46, 53, 0.25);
   }
 }
@@ -87,7 +178,7 @@ a {
 
 /* A clear outline for keyboard users, on light and dark backgrounds. */
 :focus-visible {
-  outline: 3px solid #256b5e;
+  outline: 3px solid var(--c-teal);
   outline-offset: 2px;
   border-radius: 6px;
 }
@@ -96,7 +187,7 @@ a {
   outline-color: #8fc9bc;
 }
 .search-box:focus-within {
-  outline: 3px solid #256b5e;
+  outline: 3px solid var(--c-teal);
   outline-offset: 2px;
 }
 
@@ -136,7 +227,7 @@ a {
   font-weight: 700;
   letter-spacing: 0.3px;
   text-transform: uppercase;
-  color: #6b655c;
+  color: var(--c-muted);
   margin: 0 0 8px;
 }
 
@@ -624,12 +715,12 @@ a {
   right: 28%;
   height: 3px;
   border-radius: 0 0 3px 3px;
-  background: #256b5e;
+  background: var(--c-teal);
 }
 
 /* Tab bar: the active tab gets a soft pill behind its icon. */
 .tab-bar {
-  background: rgba(250, 248, 244, 0.92);
+  background: var(--c-tabs);
   backdrop-filter: saturate(1.4) blur(12px);
   -webkit-backdrop-filter: saturate(1.4) blur(12px);
 }
@@ -648,7 +739,7 @@ a {
   height: 28px;
   margin-left: -23px;
   border-radius: 999px;
-  background: rgba(37, 107, 94, 0.12);
+  background: var(--c-selected);
   z-index: -1;
 }
 .tab-bar button {
@@ -664,3 +755,31 @@ a {
 .feed-card > *:nth-child(3) { animation-delay: 0.1s; }
 .feed-card > *:nth-child(4) { animation-delay: 0.15s; }
 .feed-card > *:nth-child(5) { animation-delay: 0.2s; }
+
+/* ---------- On/off switch (Dark mode on the Account screen) ---------- */
+.switch {
+  position: relative;
+  flex-shrink: 0;
+  width: 52px;
+  height: 32px;
+  border-radius: 999px;
+  background: var(--c-muted);
+  transition: background 0.2s ease;
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--c-card);
+  transition: transform 0.2s ease;
+}
+[aria-checked="true"] > .switch {
+  background: var(--c-teal);
+}
+[aria-checked="true"] > .switch::after {
+  transform: translateX(20px);
+}

@@ -122,7 +122,7 @@ export function AnswerBody({ out, query = "", topics = [], onOpenTopic }) {
     return (
       <div>
         {out.status === "added" && (
-          <p role="status" style={{ margin: "0 0 10px", padding: "10px 12px", borderRadius: 10, background: "#E6F3EF", color: COLORS.teal, fontWeight: 700 }}>
+          <p role="status" style={{ margin: "0 0 10px", padding: "10px 12px", borderRadius: 10, background: COLORS.goodBg, color: COLORS.teal, fontWeight: 700 }}>
             Added to MedCheck: this claim is now in the app for everyone.
           </p>
         )}

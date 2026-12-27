@@ -13,8 +13,13 @@
  *   explanation, limitations, wouldChange   the evidence page text
  *   caution      optional safety warning
  *   reviewedOn   optional "YYYY-MM-DD" date of the last full review (shown on the page)
- *   sources      [{ title, publisher, year, url, type? }]
+ *   sources      [{ title, publisher, year, url, type?, finding? }]
  *                type is optional, e.g. "Meta-analysis", "Randomized trial", "Cohort study"
+ *                finding is optional: "supports" | "against" | "mixed", what that source found
+ *                compared with the claim as written. Only set it after someone has read the source.
+ *   corrections  optional [{ changedOn: "YYYY-MM-DD", oldVerdict?, newVerdict?, note }]
+ *                every real change to the rating or the facts, newest first. Shown on the page
+ *                and on How we rate evidence. Never delete one: that's the public record.
  */
 
 export const TOPICS = [
@@ -63,6 +68,14 @@ export const TOPICS = [
     wouldChange: "Large new trials showing vitamin C reduces how often ordinary people catch colds.",
     sources: [
       { title: "Vitamin C for preventing and treating the common cold", publisher: "Cochrane Database of Systematic Reviews", year: 2013, url: "https://pubmed.ncbi.nlm.nih.gov/23440782/" },
+    ],
+    corrections: [
+      {
+        changedOn: "2026-12-13",
+        oldVerdict: "limited",
+        newVerdict: "contradicts",
+        note: "Large reviews of trials find regular vitamin C doesn't meaningfully prevent colds for most people.",
+      },
     ],
   },
   {

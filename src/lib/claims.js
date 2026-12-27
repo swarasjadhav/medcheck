@@ -3,6 +3,7 @@
 import { TOPICS } from "../topics-data.js";
 import { noDashes } from "./no-dashes.js";
 import { supabase } from "./supabase.js";
+import { rowToCorrection } from "./evidence-breakdown.js";
 
 const CACHE_KEY = "medcheck.claims.v1";
 
@@ -25,9 +26,13 @@ export function rowToTopic(row) {
     sources: (row.sources || [])
       .slice()
       .sort((a, b) => a.position - b.position)
-      .map((s) => ({ title: s.title, publisher: s.publisher, year: s.year, url: s.url, type: s.study_type, pmid: s.pmid })),
+      .map((s) => ({ title: s.title, publisher: s.publisher, year: s.year, url: s.url, type: s.study_type, pmid: s.pmid, finding: s.finding || undefined })),
+    corrections: (row.claim_corrections || []).map(rowToCorrection).sort((a, b) => String(b.changedOn).localeCompare(String(a.changedOn))),
   };
 }
+
+const CLAIM_COLUMNS = "id, claim, aliases, verdict, short, explanation, limitations, would_change, caution, reviewed_on, ai_assisted, checked_by, published_at";
+const SOURCE_COLUMNS = "position, title, publisher, year, url, pmid, study_type";
 
 export function cachedClaims() {
   try {
@@ -42,10 +47,18 @@ export function cachedClaims() {
 export async function loadClaims() {
   if (!supabase) return { topics: TOPICS, from: "built-in" };
   try {
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from("claims")
-      .select("id, claim, aliases, verdict, short, explanation, limitations, would_change, caution, reviewed_on, ai_assisted, checked_by, published_at, sources(position, title, publisher, year, url, pmid, study_type)")
+      .select(`${CLAIM_COLUMNS}, sources(${SOURCE_COLUMNS}, finding), claim_corrections(changed_on, old_verdict, new_verdict, note)`)
       .order("published_at", { ascending: true });
+    // Before migration 0009 is run there's no "finding" column or corrections table:
+    // ask again the old way, so the app keeps working either way.
+    if (error) {
+      ({ data, error } = await supabase
+        .from("claims")
+        .select(`${CLAIM_COLUMNS}, sources(${SOURCE_COLUMNS})`)
+        .order("published_at", { ascending: true }));
+    }
     if (error) throw error;
     if (!data || data.length === 0) return { topics: cachedClaims(), from: "device" };
     const topics = data.map(rowToTopic);

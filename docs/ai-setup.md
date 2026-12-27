@@ -14,6 +14,7 @@ Run these files in order, each one once:
 6. `supabase/migrations/0006_ai_checked.sql` (the AI double-check and the 2-report pause)
 7. `supabase/migrations/0007_answers_and_volunteers.sql` (AI answers and volunteers)
 8. `supabase/migrations/0008_lock_trigger_functions.sql` (locks internal functions)
+9. `supabase/migrations/0009_trust.sql` (what each source found, the public "What changed" list, the "different study" report reason)
 
 Then add each team member (they sign up in the app first; find their id in Authentication → Users):
 

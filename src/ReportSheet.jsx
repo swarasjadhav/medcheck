@@ -43,7 +43,8 @@ export default function ReportButton({ claimId = null, aiDraftId = null }) {
       <h2 style={{ fontFamily: SERIF, fontSize: 16, margin: "0 0 10px", color: COLORS.dark }}>Report this content</h2>
       {state === "sent" ? (
         <p role="status" style={{ margin: 0, fontSize: 14, color: COLORS.body }}>
-          Thanks. The MedCheck team will look at it.
+          Thanks. Someone on the MedCheck team will check it. If we change this page, the change is listed on
+          the page under "What changed", so anyone can see what we fixed.
         </p>
       ) : (
         <>
@@ -57,7 +58,9 @@ export default function ReportButton({ claimId = null, aiDraftId = null }) {
             ))}
           </fieldset>
           <label style={{ display: "block", fontSize: 13, color: COLORS.muted }}>
-            Anything else we should know? (optional)
+            {reason === "missing_study"
+              ? "Paste a link to the study or page, if you have one (optional)"
+              : "Anything else we should know? (optional)"}
             <textarea
               value={details}
               onChange={(e) => setDetails(e.target.value)}

@@ -3,6 +3,7 @@ import React from "react";
 import { ChevronLeft } from "lucide-react";
 import { LEVEL_DEFINITIONS, LEVEL_ORDER } from "../evidence-levels.js";
 import { useAiAnswersOn } from "../AiAnswer.jsx";
+import { allCorrections, describeCorrection, formatDate } from "../lib/evidence-breakdown.js";
 import { COLORS, SANS, Disclaimer, EvidenceMeter, ScreenTitle } from "../ui.jsx";
 
 // Keep this list true to what the team actually does today. Add steps (for example,
@@ -21,10 +22,20 @@ const AI_STEPS = [
   "The AI never writes about diagnoses, treatment choices, medicines, doses, a person's own symptoms or test results, or emergencies. Those go to our team. A claim is taken down after two reports.",
 ];
 
+// How errors and outdated claims get fixed. Keep this true to what the team really does.
+const FIX_STEPS = [
+  "Anyone can tap Report on a claim, no account needed, to tell us something is wrong, out of date, or that a study says something different.",
+  "Someone on our team reads every report, checks the sources, and either fixes the page or decides no change is needed.",
+  "A claim that gets two reports while it's labeled \"Summarized by AI\" is taken down until our team checks it.",
+  "Every change to a rating or to the facts is listed on the claim's page under \"What changed\", with the date, and below in Recent changes. We don't quietly edit and move on.",
+  "Each page shows when we last reviewed it. Pages over a year old say so, and go on our list to check again.",
+];
+
 const paragraph = { fontFamily: SANS, fontSize: 14.5, lineHeight: 1.6, color: COLORS.body, margin: "0 0 14px" };
 
-export default function HowWeRateScreen({ onBack }) {
+export default function HowWeRateScreen({ onBack, topics = [], onOpenTopic }) {
   const aiOn = useAiAnswersOn();
+  const changes = allCorrections(topics);
   return (
     <div style={{ flex: 1, overflowY: "auto", background: COLORS.bg }}>
       <div style={{ padding: "16px 16px 0" }}>
@@ -95,9 +106,42 @@ export default function HowWeRateScreen({ onBack }) {
 
         <h2 className="section-heading">Why ratings can change</h2>
         <p style={paragraph}>
-          Science keeps going. When important new research comes out, we review the claim again and update its
-          rating and the date on its page.
+          Science keeps going, and we make mistakes too. One study is rarely the final word, so when the sources on a
+          claim disagree, its page says so and shows which ones point each way.
         </p>
+
+        <h2 className="section-heading">How we fix mistakes and outdated claims</h2>
+        <ol style={{ ...paragraph, paddingLeft: 20 }}>
+          {FIX_STEPS.map((step) => (
+            <li key={step} style={{ marginBottom: 8 }}>
+              {step}
+            </li>
+          ))}
+        </ol>
+
+        <h2 className="section-heading">Recent changes</h2>
+        {changes.length === 0 ? (
+          <p style={paragraph}>No changes yet.</p>
+        ) : (
+          <ul style={{ listStyle: "none", padding: 0, margin: "0 0 14px" }}>
+            {changes.map((c, i) => (
+              <li key={i} style={{ background: COLORS.white, border: `1px solid ${COLORS.border}`, borderRadius: 12, padding: "12px 14px", marginBottom: 10, fontFamily: SANS, fontSize: 13.5, lineHeight: 1.5, color: COLORS.body }}>
+                <div style={{ fontSize: 12, color: COLORS.muted, marginBottom: 4 }}>{formatDate(c.changedOn)}</div>
+                {onOpenTopic ? (
+                  <button
+                    onClick={() => onOpenTopic(c.topic)}
+                    style={{ background: "none", border: "none", padding: 0, cursor: "pointer", fontFamily: SANS, fontSize: 14, fontWeight: 600, color: COLORS.teal, textAlign: "left", minHeight: 44 }}
+                  >
+                    "{c.topic.claim}"
+                  </button>
+                ) : (
+                  <strong>"{c.topic.claim}"</strong>
+                )}
+                <div>{describeCorrection(c)}</div>
+              </li>
+            ))}
+          </ul>
+        )}
         <Disclaimer />
       </div>
     </div>

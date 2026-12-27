@@ -73,27 +73,28 @@ function NotReviewedCard({ query, searchNow, closeOnly, aiOn, user, onGoToAccoun
       <h2 style={{ fontFamily: SERIF, fontSize: 24, fontWeight: 700, letterSpacing: -0.7, color: COLORS.dark, margin: "0 0 6px" }}>
         What the research says
       </h2>
-      <p style={{ margin: "0 0 18px", fontSize: 14.5 }}>The MedCheck team hasn't reviewed this claim yet, so there's no rating. You can see what trusted health sources have on it.</p>
+      <p style={{ margin: "0 0 18px", fontSize: 14.5 }}>MedCheck hasn't rated this claim yet. Here's where to read about it.</p>
+      {/* An AI summary, when there is one, goes first in here, above the articles. */}
       <ResearchSummary query={query} searchNow={searchNow} user={user} aiOn={aiOn} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} onClaimsAdded={onClaimsAdded} />
-      <div style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 600, color: COLORS.dark, marginBottom: 6 }}>
-        <Lightbulb size={15} aria-hidden="true" /> Check it yourself
-      </div>
-      <ul style={{ margin: "0 0 12px", paddingLeft: 20 }}>
-        {CHECK_IT_YOURSELF.map((q) => (
-          <li key={q}>{q}</li>
-        ))}
-      </ul>
-      <a
-        href={`https://pubmed.ncbi.nlm.nih.gov/?term=${encodeURIComponent(query.trim())}`}
-        target="_blank"
-        rel="noreferrer"
-        style={{ display: "inline-flex", alignItems: "center", gap: 6, color: COLORS.teal, fontWeight: 600 }}
-      >
-        Search PubMed for it <ExternalLink size={14} aria-hidden="true" />
-        <span className="sr-only">(opens in a new window)</span>
-      </a>
-      <div><ScholarLink claim={query} /></div>
       <AskTheTeam query={query} />
+      <details className="tips">
+        <summary><Lightbulb size={15} aria-hidden="true" /> Check it yourself</summary>
+        <ul>
+          {CHECK_IT_YOURSELF.map((q) => (
+            <li key={q}>{q}</li>
+          ))}
+        </ul>
+        <a
+          href={`https://pubmed.ncbi.nlm.nih.gov/?term=${encodeURIComponent(query.trim())}`}
+          target="_blank"
+          rel="noreferrer"
+          style={{ display: "inline-flex", alignItems: "center", gap: 6, color: COLORS.teal, fontWeight: 600, minHeight: 44 }}
+        >
+          Search PubMed for it <ExternalLink size={14} aria-hidden="true" />
+          <span className="sr-only">(opens in a new window)</span>
+        </a>
+        <div><ScholarLink claim={query} /></div>
+      </details>
     </div>
   );
 }

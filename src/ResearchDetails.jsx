@@ -69,7 +69,7 @@ export function IncompleteNote({ text, onRetry = null }) {
   );
 }
 
-/** How much work is behind the answer, always visible. Every number comes from this search. */
+/** How much work is behind the answer. Every number comes from this search. */
 export function ResearchCoverage({ research }) {
   const items = coverageSummary(research);
   if (items.length < 2) return null;
@@ -192,6 +192,19 @@ export function ResearchFolds({ research, assessment = null, claim = "", claimId
   );
 }
 
+/** The same, behind one tap, so a search's result page stays short. */
+export function ResearchDetailsFold({ research, claim }) {
+  if (!research) return null;
+  return (
+    <div style={{ margin: "14px 0 0", borderBottom: `1px solid ${COLORS.border}` }}>
+      <Fold title="How we searched">
+        <ResearchCoverage research={research} />
+        <ResearchFolds research={research} claim={claim} />
+      </Fold>
+    </div>
+  );
+}
+
 function HistoryList({ history }) {
   const name = (v) => EVIDENCE_LEVELS[v]?.label;
   return (
@@ -225,43 +238,46 @@ export function ClaimResearch({ topic, saved, onToggleSave }) {
   const cited = new Set(topic.sources.map((s) => s.pmid).filter(Boolean));
   const notHere = (out?.research?.papers || []).filter((p) => p.read && p.role === "direct" && !cited.has(p.pmid)).slice(0, 8);
   return (
-    <section aria-labelledby="behind-title" style={{ margin: "0 0 26px" }}>
-      <h2 id="behind-title" className="section-heading">Behind this answer</h2>
+    <section aria-label="More about the research" style={{ margin: "0 0 26px" }}>
       {e?.notices?.length > 0 && (
         <IncompleteNote text={`${e.notices.some((x) => x.kind === "retracted") ? "A study used here has been retracted by its journal" : "A journal has raised a concern about a study used here"} (PubMed ${e.notices.map((x) => x.pmid).join(", ")}). The team is reviewing this claim, so read the rating with care.`} />
       )}
       {e?.assessment && <VerdictCard assessment={e.assessment} />}
-      {!e?.assessment && e && <p style={small}><strong>Confidence: not assessed yet.</strong> This claim has our four-level rating above. It was rated before MedCheck kept a full record of each search, so there's no confidence level or list of steps for it. Its sources are below.</p>}
       <div style={{ borderBottom: `1px solid ${COLORS.border}` }}>
-        <WhyVerdict assessment={e?.assessment} />
-        <AllSources research={e?.research} rated={Boolean(e?.assessment)} />
-        <SearchTransparency research={e?.research} />
-        {(e?.history?.length > 0 || e?.watch) && (
-          <Fold title="View evidence history">
-            {e.watch?.last_checked_at && <p style={body}>Last checked for new studies {when(e.watch.last_checked_at)}{e.watch.last_complete === false ? ", but the search didn't finish. It will run again" : ""}.{e.new_studies > 0 ? ` ${e.new_studies} new ${e.new_studies === 1 ? "study is" : "studies are"} waiting for the team to read.` : ""}</p>}
-            {e.history?.length > 0 && <HistoryList history={e.history} />}
-          </Fold>
-        )}
-        <Fold title="Look for newer research">
-          <p style={body}>Searches the databases again right now. It doesn't change the rating: the team reviews new studies first.</p>
-          <button type="button" onClick={search} disabled={fresh.step === "searching"} style={secondaryButton}>{fresh.step === "searching" ? "Searching…" : "Search now"}</button>
-          {fresh.step === "error" && <p role="alert" style={{ ...body, color: COLORS.rust }}>{fresh.error}</p>}
-          {out && (
-            <div role="status" style={{ marginTop: 10 }}>
-              <IncompleteNote text={out.incomplete} />
-              {out.message && <p style={body}>{out.message}</p>}
-              {notHere.length > 0 && <><p style={body}>Studies close to this claim that aren't cited on this page:</p><ul style={{ margin: 0, paddingLeft: 18 }}>{notHere.map((p) => <PaperItem key={p.key} p={p} />)}</ul></>}
-              {out.status === "links" && !out.incomplete && !notHere.length && <p style={body}>Nothing close to this claim that isn't already cited here.</p>}
-            </div>
-          )}
-          <div><ScholarLink claim={topic.claim} /></div>
+        <Fold title="More about the research">
+          {!e?.assessment && e && <p style={small}><strong>Confidence: not assessed yet.</strong> This claim has our four-level rating above. It was rated before MedCheck kept a full record of each search, so there's no confidence level or list of steps for it. Its sources are below.</p>}
+          <div style={{ borderBottom: `1px solid ${COLORS.border}` }}>
+            <WhyVerdict assessment={e?.assessment} />
+            <AllSources research={e?.research} rated={Boolean(e?.assessment)} />
+            <SearchTransparency research={e?.research} />
+            {(e?.history?.length > 0 || e?.watch) && (
+              <Fold title="View evidence history">
+                {e.watch?.last_checked_at && <p style={body}>Last checked for new studies {when(e.watch.last_checked_at)}{e.watch.last_complete === false ? ", but the search didn't finish. It will run again" : ""}.{e.new_studies > 0 ? ` ${e.new_studies} new ${e.new_studies === 1 ? "study is" : "studies are"} waiting for the team to read.` : ""}</p>}
+                {e.history?.length > 0 && <HistoryList history={e.history} />}
+              </Fold>
+            )}
+            <Fold title="Look for newer research">
+              <p style={body}>Searches the databases again right now. It doesn't change the rating: the team reviews new studies first.</p>
+              <button type="button" onClick={search} disabled={fresh.step === "searching"} style={secondaryButton}>{fresh.step === "searching" ? "Searching…" : "Search now"}</button>
+              {fresh.step === "error" && <p role="alert" style={{ ...body, color: COLORS.rust }}>{fresh.error}</p>}
+              {out && (
+                <div role="status" style={{ marginTop: 10 }}>
+                  <IncompleteNote text={out.incomplete} />
+                  {out.message && <p style={body}>{out.message}</p>}
+                  {notHere.length > 0 && <><p style={body}>Studies close to this claim that aren't cited on this page:</p><ul style={{ margin: 0, paddingLeft: 18 }}>{notHere.map((p) => <PaperItem key={p.key} p={p} />)}</ul></>}
+                  {out.status === "links" && !out.incomplete && !notHere.length && <p style={body}>Nothing close to this claim that isn't already cited here.</p>}
+                </div>
+              )}
+              <div><ScholarLink claim={topic.claim} /></div>
+            </Fold>
+            <ReportMissing claimId={topic.id} claim={topic.claim} />
+          </div>
+          <button type="button" aria-pressed={saved} onClick={() => onToggleSave(topic.id)} style={{ ...(saved ? secondaryButton : primaryButton), marginTop: 12, display: "inline-flex", alignItems: "center", gap: 6 }}>
+            <Bookmark size={15} aria-hidden="true" /> {saved ? "Following this claim" : "Follow this claim"}
+          </button>
+          <p style={{ ...small, margin: "6px 0 0" }}>Following saves the claim and shows you a note in MedCheck when it's reviewed again.</p>
         </Fold>
-        <ReportMissing claimId={topic.id} claim={topic.claim} />
       </div>
-      <button type="button" aria-pressed={saved} onClick={() => onToggleSave(topic.id)} style={{ ...(saved ? secondaryButton : primaryButton), marginTop: 12, display: "inline-flex", alignItems: "center", gap: 6 }}>
-        <Bookmark size={15} aria-hidden="true" /> {saved ? "Following this claim" : "Follow this claim"}
-      </button>
-      <p style={{ ...small, margin: "6px 0 0" }}>Following saves the claim and shows you a note in MedCheck when it's reviewed again.</p>
     </section>
   );
 }

@@ -34,6 +34,15 @@ export function coverageSummary(research) {
     .filter(([, v]) => typeof v === "number").map(([label, v]) => ({ label, value: v.toLocaleString("en-US") }));
 }
 
+/** The first few links to show: up to two plain-language health pages, then the best-matching studies,
+ *  each in the order the server ranked them. Registered trials have no results, so they come last. */
+export function topLinks(links = [], limit = 5) {
+  const pages = links.filter((l) => l.source === "MedlinePlus" || l.source === "Health website");
+  const trials = links.filter((l) => l.source === "ClinicalTrials.gov");
+  const studies = links.filter((l) => !pages.includes(l) && !trials.includes(l));
+  return [...pages.slice(0, 2), ...studies, ...pages.slice(2), ...trials].slice(0, limit);
+}
+
 const FINDINGS = { supports: "Supports the claim", against: "Goes against the claim", mixed: "Mixed results", unclear: "No clear answer" };
 /** Papers grouped the way people need them: tests of the claim, disagreeing ones, background, the rest. */
 export function groupPapers(papers = [], rated = false) {

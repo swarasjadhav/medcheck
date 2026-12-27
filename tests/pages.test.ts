@@ -5,6 +5,7 @@ import { parseAppLink } from "../src/lib/deep-link.js";
 import { withSearch } from "../src/lib/recent-searches.js";
 import { isLink, tidyPaste } from "../src/lib/search-input.js";
 import { evidenceChanges, loadHistory, newestClaims, newestStudies, ratingCounts } from "../src/lib/radar.js";
+import { topLinks } from "../src/lib/research-view.js";
 import { TOPICS } from "../src/topics-data.js";
 
 test("Check is the home page, and addresses from before the four pages still work", () => {
@@ -63,4 +64,12 @@ test("a missing history table means no changes, but a failed request is reported
   };
   assert.deepEqual(await loadHistory(client({ code: "PGRST205" })), []);
   await assert.rejects(loadHistory(client({ code: "", message: "Failed to fetch" })), /Couldn't load/);
+});
+
+test("a search shows a few links first: two health pages, then studies, and trials last", () => {
+  const link = (source: string, i: number) => ({ source, url: `${source}-${i}`, title: "t" });
+  const links = [1, 2, 3].flatMap((i) => ["ClinicalTrials.gov", "PubMed", "MedlinePlus"].map((s) => link(s, i)));
+  assert.deepEqual(topLinks(links).map((l) => l.url), ["MedlinePlus-1", "MedlinePlus-2", "PubMed-1", "PubMed-2", "PubMed-3"]);
+  assert.deepEqual(topLinks([link("ClinicalTrials.gov", 1)]).map((l) => l.source), ["ClinicalTrials.gov"]);
+  assert.deepEqual(topLinks([]), []);
 });

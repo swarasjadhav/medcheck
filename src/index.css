@@ -1090,6 +1090,34 @@ a {
   overflow: hidden;
 }
 
+.article-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.article-list li {
+  padding: 12px 0;
+  border-top: 1px solid var(--c-border);
+  line-height: 1.45;
+}
+.tips {
+  margin-top: 14px;
+}
+.tips summary {
+  min-height: 44px;
+  line-height: 44px;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--c-text);
+}
+.tips summary svg {
+  vertical-align: -2px;
+}
+.tips ul {
+  margin: 0 0 12px;
+  padding-left: 20px;
+}
+
 /* Research coverage on a search's results. */
 .coverage {
   display: grid;

@@ -5,7 +5,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { ExternalLink, Search } from "lucide-react";
 import { callApi } from "./lib/api.js";
 import { COLORS, SANS, SectionLabel, primaryButton, secondaryButton } from "./ui.jsx";
-import { IncompleteNote, ResearchCoverage, ResearchFolds } from "./ResearchDetails.jsx";
+import { IncompleteNote, ResearchDetailsFold } from "./ResearchDetails.jsx";
+import { topLinks } from "./lib/research-view.js";
 import { isTrustedLink } from "./lib/trusted-sites.js";
 
 // Only links to the research databases and the trusted health websites are ever shown.
@@ -73,6 +74,31 @@ export function SourceList({ links }) {
   );
 }
 
+const linkStyle = { color: COLORS.teal, fontWeight: 600 };
+
+/** The few best links first; the whole list, grouped by database, on a tap. */
+function Articles({ links }) {
+  const [all, setAll] = useState(false);
+  const top = topLinks(links);
+  if (all) return <SourceList links={links} />;
+  return (
+    <>
+      <ul className="article-list">
+        {top.map((l) => (
+          <li key={l.url}>
+            <a href={l.url} target="_blank" rel="noreferrer" style={linkStyle}>
+              {l.title} <ExternalLink size={12} aria-hidden="true" />
+              <span className="sr-only">(opens in a new window)</span>
+            </a>
+            <div style={{ fontSize: 12.5, color: COLORS.muted }}>{[l.source, l.detail].filter(Boolean).join(" · ")}</div>
+          </li>
+        ))}
+      </ul>
+      {links.length > top.length && <button type="button" className="text-button" onClick={() => setAll(true)}>Show all {links.length} articles</button>}
+    </>
+  );
+}
+
 /** The articles block on the Check page. `searchNow`: the person already asked for this search (the
  *  arrow, Enter or a suggested question), so it starts without a second tap. */
 export default function SourceResults({ query, searchNow = false }) {
@@ -90,7 +116,7 @@ export default function SourceResults({ query, searchNow = false }) {
   }
   return (
     <div style={{ margin: "0 0 14px", fontFamily: SANS }}>
-      <h3 style={{ fontSize: 15, margin: "0 0 6px", color: COLORS.dark }}>Articles from trusted health sources</h3>
+      {s.step !== "done" || s.links.length > 0 ? <h3 style={{ fontSize: 16, margin: "0 0 8px", color: COLORS.dark }}>Articles from trusted health sources</h3> : null}
       {s.step === "searching" && !s.links.length && <p role="status" style={{ margin: 0 }}>Searching PubMed, Europe PMC, MedlinePlus and ClinicalTrials.gov…</p>}
       {s.step === "error" && <p role="alert" style={{ margin: 0, color: COLORS.rust }}>{s.error} <button type="button" onClick={s.search} style={secondaryButton}>Search again</button></p>}
       {s.step === "done" && s.status !== "links" && s.message && <p role="status" style={{ margin: 0 }}>{s.message}</p>}
@@ -101,19 +127,20 @@ export default function SourceResults({ query, searchNow = false }) {
       {s.step === "done" && s.status === "links" && !s.links.length && !s.incomplete && (
         <p role="status" style={{ margin: 0 }}>We searched and didn't find articles close to this claim. That doesn't mean it's true or false. Try fewer or simpler words.</p>
       )}
-      {s.step === "done" && <ResearchCoverage research={s.research} />}
       {s.links.length > 0 && (
         <>
-          <p style={{ margin: "0 0 8px", fontSize: 13 }}>
-            Found by searching these databases directly, not by AI. MedCheck hasn't reviewed these yet, so read them as they are.
-          </p>
-          <SourceList links={s.links} />
-          <p style={{ margin: 0, fontSize: 11, color: COLORS.muted }}>
-            Courtesy of the U.S. National Library of Medicine. Health topic summaries from MedlinePlus.gov. Search results from Europe PMC.
+          <Articles links={s.links} />
+          <p style={{ margin: "8px 0 0", fontSize: 12.5, color: COLORS.muted }}>
+            Found by searching the databases directly, not by AI. MedCheck hasn't reviewed these articles.
           </p>
         </>
       )}
-      {s.step === "done" && <ResearchFolds research={s.research} claim={query} />}
+      {s.step === "done" && <ResearchDetailsFold research={s.research} claim={query} />}
+      {s.links.length > 0 && (
+        <p style={{ margin: "8px 0 0", fontSize: 11, color: COLORS.muted }}>
+          Courtesy of the U.S. National Library of Medicine. Health topic summaries from MedlinePlus.gov. Search results from Europe PMC.
+        </p>
+      )}
     </div>
   );
 }

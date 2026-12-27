@@ -20,7 +20,9 @@ We were inspired by how often we saw health claims online that sounded convincin
 
 - **Feed:** one claim at a time, with a short answer and an evidence meter.
 - **Evidence page:** a plain-language explanation, its limitations, what new evidence would change the conclusion, and the real sources (publisher, year, link).
-- **Real articles first:** for a claim MedCheck hasn't reviewed, the app searches PubMed, Europe PMC, MedlinePlus and ClinicalTrials.gov directly (no AI) and lists the articles with links. When those databases have fewer than 5 studies, the app's own code also searches trusted health websites (CDC, NIH, Mayo Clinic, NHS, Harvard Health and others, through Tavily's free web search). The AI can then summarize only those articles and give a rating, labeled as not yet reviewed by the team.
+- **Research search:** for a claim MedCheck hasn't reviewed, tap Search the research. Code (no AI, no account) searches PubMed, Europe PMC, ClinicalTrials.gov and MedlinePlus, removes repeats, screens the records and lists the closest ones. **Search Transparency** shows every database, search and count, and why papers were left out. If a database doesn't answer, the app says the search is incomplete instead of saying nothing was found. See `docs/research-engine.md`.
+- **Verdict and confidence:** new ratings say what the evidence shows (Supported to Contradicted, or Insufficient Evidence) apart from how sure we can be (High to Very Low), with the reasons. Rules in code work both out from notes on each study; a person approves them.
+- **Kept up to date:** a nightly job checks published claims for new studies and retracted papers and tells the team. It never changes a rating by itself.
 - **Sage, the AI guide:** the Ask chat's friendly guide (name set in `src/lib/assistant.js`). Sage explains the research in plain words like a friend would, never searches or makes up sources, and nudges people to ask a clear health claim when their question is a single word, a topic or not about health, with an example of how to ask.
 - **Fact Check:** search all 20 reviewed topics, even when people word a claim differently ("does wet hair give you a cold?"). If a claim has not been reviewed, the app says so instead of guessing, shows the closest claims, gives four questions for checking it yourself, and links to a PubMed search.
 - **Quiz:** true or false for six random claims. After each answer, right or wrong, you see the evidence rating and links to the articles. Questions don't repeat until you've seen nearly all of them, and claims with no fair true or false answer (such as "Unclear") are left out.
@@ -161,5 +163,4 @@ For education only. MedCheck is not medical advice. Talk to a doctor or pharmaci
 ## Version 2.0
 
 - Short video explainers for each topic
-- Flags that tell us when new research appears on a topic we have already reviewed
 - More topics, chosen by the people who use the app

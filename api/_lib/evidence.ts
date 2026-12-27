@@ -1,4 +1,4 @@
-// One evidence record per claim. The summary, the rating, the checker and the page all read this one,
+// One evidence record per question, however it is worded (same-question.ts). The summary, the rating, the checker and the page all read this one,
 // so none of them can use a study the others didn't see.
 //
 // Kept in this copy of the server for a few hours, and in the database (research_records, migration
@@ -10,7 +10,7 @@ import { costUsd, type AskFn } from "./agent.js";
 import { fetchFullText } from "./europepmc.js";
 import { efetch, type PubMedRecord } from "./pubmed.js";
 import { realDeps, research, type Evidence, type Paper, type ResearchDeps } from "./research.js";
-import { normalizeClaim } from "./safety.js";
+import { questionKey } from "./same-question.js";
 import { suggestTerms } from "./terms.js";
 import type { Assessment } from "./verdict.js";
 
@@ -83,14 +83,14 @@ async function load(admin: SupabaseClient, key: string): Promise<StoredEvidence 
 async function save(admin: SupabaseClient, e: Evidence): Promise<void> {
   const { records: _records, others: _others, ...stored } = e;
   const { error } = await admin.from("research_records").upsert(
-    { normalized_claim: normalizeClaim(e.claim), claim_text: e.claim, evidence: stored, searched_at: e.searched_at }, { onConflict: "normalized_claim" });
+    { normalized_claim: questionKey(e.claim), claim_text: e.claim, evidence: stored, searched_at: e.searched_at }, { onConflict: "normalized_claim" });
   // A missing table (migration 0013 not run yet) is expected. Anything else is worth a log line.
   if (error && !/research_records/.test(error.message)) console.warn(`Couldn't save the research record: ${error.message}`);
 }
 
 /** The evidence record for a claim: reused when it's fresh, searched for when it isn't. */
 export async function getEvidence(claim: string, deps: EvidenceDeps = {}): Promise<Evidence> {
-  const key = normalizeClaim(claim);
+  const key = questionKey(claim);
   if (!deps.fresh) {
     const hit = memory.get(key);
     if (hit && Date.now() - hit.at < FRESH_MS) return hit.evidence;

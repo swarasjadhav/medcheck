@@ -1,10 +1,10 @@
 // Real articles on a claim, found by code in MedlinePlus, PubMed, Europe PMC and ClinicalTrials.gov
 // (api/check-sources.ts with { claim }). No AI and no rating: just each source's own title and a link.
 // Shown for any search that matches no reviewed claim, even when AI answers are off.
-import React, { useEffect, useState } from "react";
-import { ExternalLink } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { ExternalLink, Search } from "lucide-react";
 import { callApi } from "./lib/api.js";
-import { COLORS, SANS, SectionLabel } from "./ui.jsx";
+import { COLORS, SANS, SectionLabel, primaryButton, secondaryButton } from "./ui.jsx";
 import { IncompleteNote, ResearchCoverage, ResearchFolds } from "./ResearchDetails.jsx";
 import { isTrustedLink } from "./lib/trusted-sites.js";
 
@@ -19,27 +19,31 @@ const GROUPS = [
   { source: "Health website", label: "Trusted health websites" },
 ];
 
-/** Waits until typing stops, then asks the server once. */
-export function useSourceSearch(query, delayMs = 700) {
+/** Searches only when the person asks for it, so half-typed or private words never leave the device. */
+export function useSourceSearch(query) {
   const [state, setState] = useState({ step: "idle", links: [] });
   const claim = query.trim();
-  const [tries, setTries] = useState(0);
+  const latest = useRef(claim);
+  // New words: the old results go at once, and an answer still on its way is ignored.
   useEffect(() => {
-    if (claim.split(/\s+/).length < 2 || claim.length < 5) { setState({ step: "idle", links: [] }); return; }
-    let live = true;
-    setState((s) => ({ step: "searching", links: s.links }));
-    const t = setTimeout(() => {
-      callApi("check-sources", { claim: claim.slice(0, 200) }).then(
-        (out) => live && setState({
-          step: "done", status: out.status, message: out.message, research: out.research, incomplete: out.incomplete,
-          links: (out.links || []).filter((l) => SAFE_SOURCE_LINK.test(String(l.url))),
-        }),
-        (e) => live && setState({ step: "error", links: [], error: e.message }),
-      );
-    }, delayMs);
-    return () => { live = false; clearTimeout(t); };
-  }, [claim, delayMs, tries]);
-  return { ...state, again: () => setTries((n) => n + 1) };
+    latest.current = claim;
+    setState({ step: "idle", links: [] });
+    return () => { latest.current = null; };
+  }, [claim]);
+  const search = async () => {
+    const still = () => latest.current === claim;
+    setState({ step: "searching", links: [] });
+    try {
+      const out = await callApi("check-sources", { claim: claim.slice(0, 200) });
+      if (still()) setState({
+        step: "done", status: out.status, message: out.message, research: out.research, incomplete: out.incomplete,
+        links: (out.links || []).filter((l) => SAFE_SOURCE_LINK.test(String(l.url))),
+      });
+    } catch (e) {
+      if (still()) setState({ step: "error", links: [], error: e.message });
+    }
+  };
+  return { ...state, ready: claim.split(/\s+/).length >= 2 && claim.length >= 5, search };
 }
 
 export function SourceList({ links }) {
@@ -69,20 +73,31 @@ export function SourceList({ links }) {
   );
 }
 
-/** The articles block on the Check page. */
-export default function SourceResults({ query }) {
+/** The articles block on the Check page. `searchNow`: the person already asked for this search (the
+ *  arrow, Enter or a suggested question), so it starts without a second tap. */
+export default function SourceResults({ query, searchNow = false }) {
   const s = useSourceSearch(query);
-  if (s.step === "idle") return null;
+  const claim = query.trim();
+  useEffect(() => { if (searchNow && s.ready) s.search(); }, [searchNow, claim]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!s.ready) return null;
+  if (s.step === "idle") {
+    return (
+      <div style={{ margin: "0 0 14px", fontFamily: SANS }}>
+        <button type="button" onClick={s.search} style={{ ...primaryButton, width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}><Search size={16} aria-hidden="true" /> Search the research</button>
+        <p style={{ margin: "6px 0 0", fontSize: 12, color: COLORS.muted }}>Free, no account needed. Only the words you typed are sent, and only when you tap.</p>
+      </div>
+    );
+  }
   return (
     <div style={{ margin: "0 0 14px", fontFamily: SANS }}>
       <h3 style={{ fontSize: 15, margin: "0 0 6px", color: COLORS.dark }}>Articles from trusted health sources</h3>
       {s.step === "searching" && !s.links.length && <p role="status" style={{ margin: 0 }}>Searching PubMed, Europe PMC, MedlinePlus and ClinicalTrials.gov…</p>}
-      {s.step === "error" && <p role="alert" style={{ margin: 0, color: COLORS.rust }}>{s.error}</p>}
+      {s.step === "error" && <p role="alert" style={{ margin: 0, color: COLORS.rust }}>{s.error} <button type="button" onClick={s.search} style={secondaryButton}>Search again</button></p>}
       {s.step === "done" && s.status !== "links" && s.message && <p role="status" style={{ margin: 0 }}>{s.message}</p>}
       {s.step === "done" && s.status === "advice" && (
         <p role="status" style={{ margin: 0 }}>This sounds like a question about your own health, so we don't search for it. Please ask a doctor or pharmacist.</p>
       )}
-      {s.step === "done" && <IncompleteNote text={s.incomplete} onRetry={s.again} />}
+      {s.step === "done" && <IncompleteNote text={s.incomplete} onRetry={s.search} />}
       {s.step === "done" && s.status === "links" && !s.links.length && !s.incomplete && (
         <p role="status" style={{ margin: 0 }}>We searched and didn't find articles close to this claim. That doesn't mean it's true or false. Try fewer or simpler words.</p>
       )}

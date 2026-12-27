@@ -20,7 +20,7 @@ import { efetch, NLM_CREDIT, pubmedUrl, studyTypeFromPubMed } from "./_lib/pubme
 import { claimEvidence } from "./_lib/claim-evidence.js";
 import { publicEvidence } from "./_lib/evidence.js";
 import { linksFrom, quickSearch } from "./_lib/quicklinks.js";
-import { normalizeClaim } from "./_lib/safety.js";
+import { questionKey } from "./_lib/same-question.js";
 import { adminClient, isTeamMember, startPost, userFromRequest } from "./_lib/server.js";
 
 export const config = { maxDuration: 30 };
@@ -47,7 +47,7 @@ async function searchSources(req: VercelRequest, res: VercelResponse) {
   if (tooMany(ip)) return res.status(429).json({ error: "Too many searches in a minute. Try again shortly." });
   try {
     const out = await runSourceSearch(req.body?.claim, async (claim) => {
-      const key = normalizeClaim(claim);
+      const key = questionKey(claim);
       const hit = cache.get(key);
       if (hit && Date.now() - hit.at < CACHE_MS) return hit.found;
       const e = await quickSearch(claim);

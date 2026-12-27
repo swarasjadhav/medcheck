@@ -20,7 +20,7 @@ export const SAME_IDEA: string[][] = [
   ["bulk up", "bulk", "hypertrophy", "muscle mass"],
   ["belly fat", "abdominal fat", "visceral fat"],
   ["adolescents", "adolescent", "teenagers", "teens", "youth", "young people"],
-  ["children", "child", "pediatric"],
+  ["children", "child", "kids", "pediatric"],
   ["safe", "safety", "injury", "injuries", "adverse"],
   ["focus", "attention", "concentration", "cognitive"],
   ["memory", "cognition", "cognitive"],
@@ -70,6 +70,45 @@ export const SAME_IDEA: string[][] = [
   ["carrots", "carrot", "beta-carotene", "vitamin a"],
   ["night vision", "dark adaptation", "night blindness"],
   ["dim light", "low light", "poor lighting", "illumination"],
+  // Common health words, so two-word names stay together and find what papers call them.
+  ["skin cancer", "skin cancers", "melanoma", "squamous cell carcinoma"],
+  ["colon cancer", "bowel cancer", "colorectal cancer", "colorectal neoplasms"],
+  ["brain cancer", "brain tumor", "brain tumors", "glioma", "meningioma"],
+  ["cell phones", "cell phone", "cellphones", "mobile phone", "mobile phones", "cellular phone"],
+  ["weight gain", "gain weight", "gaining weight", "body weight", "obesity"],
+  ["wrinkles", "wrinkle", "skin aging", "skin elasticity"],
+  ["hair growth", "hair grow", "hair regrowth"],
+  ["muscle cramps", "muscle cramp", "cramps", "cramping"],
+  ["muscle soreness", "delayed onset muscle soreness", "sore muscles"],
+  ["stomach pain", "stomach ache", "abdominal pain", "stomach aches"],
+  ["back pain", "low back pain", "backache"],
+  ["sugary drinks", "sugary drink", "sugar-sweetened beverages", "soft drinks"],
+  ["flu shots", "flu shot", "flu vaccine", "influenza vaccine", "influenza vaccination", "influenza vaccines"],
+  ["ice baths", "ice bath", "cold plunges", "cold plunge", "cold water immersion", "cold-water immersion"],
+  ["salt", "sodium"], ["tap water", "drinking water", "water fluoridation"],
+  ["social media"], ["video games", "video game", "gaming"], ["screen time", "screen use", "electronic devices"],
+  ["air pollution", "air pollutants", "particulate matter"], ["saturated fat", "saturated fats", "saturated fatty acids"],
+  ["ultra-processed food", "ultra-processed foods", "ultra-processed"], ["gluten-free diet", "gluten-free diets", "gluten-free"],
+  ["raw milk", "unpasteurized milk", "unpasteurised milk"], ["rice water"], ["tai chi", "tai ji"], ["castor oil"], ["celery juice", "celery"],
+  ["immune system", "immune function", "immunity", "immune response"], ["sunscreen", "sunscreens", "sun protection"],
+  ["smoking", "tobacco", "cigarette", "cigarettes"], ["smokers", "smoking"],
+  ["moderate drinking", "alcohol consumption", "alcohol intake", "drinking alcohol"], ["alcohol", "alcoholic"],
+  ["paying attention", "pay attention", "attention", "vigilance", "cognitive performance"],
+  ["not sleeping enough", "lack of sleep", "bad sleep", "poor sleep", "sleep deprivation", "sleep restriction", "short sleep"],
+  ["arthritis", "osteoarthritis", "rheumatoid arthritis"], ["insulin resistance"], ["bone density", "bone mineral density"], ["high cholesterol", "ldl cholesterol", "hypercholesterolemia"],
+  ["handwashing", "hand washing", "hand-washing", "washing your hands", "hand hygiene"],
+  ["fall asleep faster", "falling asleep faster", "fall asleep", "falling asleep", "sleep onset", "sleep latency", "insomnia", "sleep disorders"],
+  ["bike helmet", "bike helmets", "bicycle helmet", "bicycle helmets", "cycle helmet", "helmet"],
+  ["head injury", "head injuries", "brain injury", "brain injuries", "concussion"],
+  ["hpv vaccine", "hpv vaccines", "hpv vaccination", "human papillomavirus vaccine", "human papillomavirus vaccination"],
+  ["mmr vaccine", "mmr vaccination", "measles vaccination", "measles vaccine", "measles-mumps-rubella", "vaccines"],
+  ["vaccine", "vaccines", "vaccination", "immunization", "immunisation"],
+  ["outdoors", "outdoor", "outside"],
+  ["infancy", "infants", "infant", "babies", "early life"], ["babies", "infants", "infant", "newborn", "infancy"],
+  ["folic acid", "folate"],
+  ["neural tube defects", "neural tube defect", "spina bifida", "birth defects", "congenital abnormalities"],
+  ["before pregnancy", "periconceptional", "preconception"],
+  ["omega-3", "omega-3 fatty acids", "fish oil", "n-3 fatty acids"],
   ["coconut water"],
   ["muscle memory"],
   ["breast cancer"],
@@ -88,18 +127,42 @@ const WORDING = new Set(("works work well single day days every just real instan
   "need needed needs higher lower raises lowers increases increase reduces reduce improves improve boosts boost " +
   "prevents prevent stops stop linked aids aid plain common healthy unhealthy harmful " +
   "drink drinking eat eating take taking wear wearing use using before after like way dont cant system " +
-  "protect protects avoid state mind treat treats treated directly automatically dramatically permanently " +
+  "protect protects avoid cure cures cured help helps risk risks supplements supplement lead leads less more spending time enough harder gets get rid give gives draw out far other any one everyone together because people back faster worsens worsen melts erase erases destroys ruins calm calms soothe soothes relieve relieves first low-dose always never state mind treat treats treated directly automatically dramatically permanently " +
   "caused clear body your remove removes bags bag").split(" "));
 
 // "Vitamin D" is one idea. Without this the "D" is lost and vitamin C papers come up.
 const VITAMIN = / (vitamins? (?:[a-k]|b-?\d{1,2}|d3|k2)) /;
 const VITAMIN_NAMES: Record<string, string[]> = { c: ["ascorbic acid"], d: ["cholecalciferol", "25-hydroxyvitamin d"], e: ["tocopherol"], b12: ["cobalamin"], a: ["retinol"] };
 
+// American and British spellings. PubMed's title and abstract search takes each as a different word.
+const SPELLINGS: [RegExp, string][] = [
+  [/diarrhea/, "diarrhoea"], [/\bfiber/, "fibre"], [/color/, "colour"], [/behavior/, "behaviour"], [/tumor/, "tumour"], [/anemia/, "anaemia"], [/anemic/, "anaemic"],
+  [/estrogen/, "oestrogen"], [/pediatric/, "paediatric"], [/esophag/, "oesophag"], [/edema/, "oedema"], [/celiac/, "coeliac"], [/fetal/, "foetal"], [/leukemia/, "leukaemia"], [/aging\b/, "ageing"],
+];
+/** One for many and many for one, where it's plain how: "peanuts", "allergy". Otherwise the word itself. */
+const otherNumber = (w: string) => w.length < 4 || /ing$|[^a-z]$|[suio]s$/.test(w) ? w
+  : /ies$/.test(w) ? `${w.slice(0, -3)}y` : /s$/.test(w) ? w.slice(0, -1) : /[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ies` : `${w}s`;
+/** The same names, each in both spellings, a hyphenated name without its hyphen, and the claim's own word
+ *  as one and as many ("peanuts", "peanut"): PubMed takes each exactly as written. Pure. */
+export const withSpellings = (names: string[]): string[] => [...new Set([
+  names[0], otherNumber(names[0]), ...names.slice(1),
+].flatMap((n) => {
+  const both = [n, ...SPELLINGS.flatMap(([us, uk]) => (us.test(n) && !n.includes(uk) ? [n.replace(us, uk)] : n.includes(uk) ? [n.replace(uk, us.source.replace(/\\b/g, ""))] : []))];
+  return both.flatMap((x) => (x.includes("-") ? [x, x.replaceAll("-", " ")] : [x]));
+}))];
+
+const NOT_A_KIND = new Set(["and", "the", "for", "your", "with", "from", "cause", "causes", "chronic", "all", "some", "new"]);
+const KIND_OF = / ([a-z]+) (cancer|cancers|disease|diseases|pain|allergy|allergies|infection|infections|deficiency|surgery)(?= )/g;
+
 const MAX_IDEAS = 4;
 const flat = (s: string) => ` ${s.toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9-]+/g, " ").trim()} `;
 
 /** The ideas in a claim, each as the names to search for, the claim's own word first. Pure. */
 export function claimIdeas(claim: string): string[][] {
+  return plainIdeas(claim).map(withSpellings);
+}
+
+function plainIdeas(claim: string): string[][] {
   let left = flat(claim);
   const found: { at: number; names: string[] }[] = [];
   const vitamin = left.match(VITAMIN);
@@ -122,6 +185,12 @@ export function claimIdeas(claim: string): string[][] {
     found.push({ at, names: [name, ...group.filter((n) => n !== name)] });
     // Blanked out, not removed, so the other words keep their places.
     left = left.slice(0, at + 1) + " ".repeat(name.length) + left.slice(at + 1 + name.length);
+  }
+  // "Kidney disease" and "nut allergy" are one idea each, not two.
+  for (const m of [...left.matchAll(KIND_OF)]) {
+    if (WORDING.has(m[1]) || m[1].length < 3 || NOT_A_KIND.has(m[1])) continue;
+    found.push({ at: m.index!, names: [`${m[1]} ${m[2]}`] });
+    left = left.slice(0, m.index! + 1) + " ".repeat(m[0].trim().length) + left.slice(m.index! + 1 + m[0].trim().length);
   }
   for (const word of quickWords(left, 12)) {
     if (WORDING.has(word) || word === "health") continue;

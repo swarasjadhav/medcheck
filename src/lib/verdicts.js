@@ -15,7 +15,5 @@ export const CONFIDENCE = {
   low: { label: "Low", means: "The evidence has real gaps. New research is likely to change the verdict." },
   very_low: { label: "Very Low", means: "There is very little to go on." },
 };
-/** The verdict for a claim rated before verdicts were added. */
-export const FROM_RATING = { strong: "supported", limited: "mostly_supported", contradicts: "contradicted" };
 export const verdictLabel = (v) => VERDICTS[v]?.label ?? null;
 export const confidenceLabel = (c) => CONFIDENCE[c]?.label ?? null;

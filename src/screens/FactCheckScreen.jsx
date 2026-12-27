@@ -59,7 +59,7 @@ function AskTheTeam({ query }) {
   );
 }
 
-function NotReviewedCard({ query, closeOnly, aiOn, user, onGoToAccount, topics, onOpenTopic, onClaimsAdded }) {
+function NotReviewedCard({ query, searchNow, closeOnly, aiOn, user, onGoToAccount, topics, onOpenTopic, onClaimsAdded }) {
   return (
     <div
       style={{
@@ -73,8 +73,8 @@ function NotReviewedCard({ query, closeOnly, aiOn, user, onGoToAccount, topics, 
       <h2 style={{ fontFamily: SERIF, fontSize: 24, fontWeight: 700, letterSpacing: -0.7, color: COLORS.dark, margin: "0 0 6px" }}>
         What the research says
       </h2>
-      <p style={{ margin: "0 0 18px", fontSize: 14.5 }}>The MedCheck team hasn't reviewed this claim yet, so here's what we found in trusted health sources.</p>
-      <ResearchSummary query={query} user={user} aiOn={aiOn} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} onClaimsAdded={onClaimsAdded} />
+      <p style={{ margin: "0 0 18px", fontSize: 14.5 }}>The MedCheck team hasn't reviewed this claim yet, so there's no rating. You can see what trusted health sources have on it.</p>
+      <ResearchSummary query={query} searchNow={searchNow} user={user} aiOn={aiOn} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} onClaimsAdded={onClaimsAdded} />
       <div style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 600, color: COLORS.dark, marginBottom: 6 }}>
         <Lightbulb size={15} aria-hidden="true" /> Check it yourself
       </div>
@@ -139,7 +139,7 @@ function Start({ topics, onOpenTopic, onPick }) {
   );
 }
 
-export default function FactCheckScreen({ topics, onOpenTopic, user = null, onGoToAccount, query, onQuery, onAsk, onClaimsAdded }) {
+export default function FactCheckScreen({ topics, onOpenTopic, user = null, onGoToAccount, query, onQuery, asked, onSearch, onAsk, onClaimsAdded }) {
   const aiOn = useAiAnswersOn();
   const input = useRef(null);
   const [pasteNote, setPasteNote] = useState("");
@@ -193,7 +193,7 @@ export default function FactCheckScreen({ topics, onOpenTopic, user = null, onGo
           </div>
         )}
         {text && <h1 className="sr-only">Check a claim</h1>}
-        <form role="search" onSubmit={(e) => { e.preventDefault(); remember(); input.current?.blur(); }} style={{ paddingTop: text ? 12 : 0 }}>
+        <form role="search" onSubmit={(e) => { e.preventDefault(); if (text) onSearch(text); remember(); input.current?.blur(); }} style={{ paddingTop: text ? 12 : 0 }}>
           <label htmlFor="claim-search" className="sr-only">Search health claims</label>
           <div className="search-box">
             <Search size={19} color={COLORS.muted} aria-hidden="true" style={{ flexShrink: 0 }} />
@@ -246,8 +246,8 @@ export default function FactCheckScreen({ topics, onOpenTopic, user = null, onGo
             MedCheck can't open links yet. Type or paste what the post or page claims, and we'll look that up.
           </p>
         )}
-        {!text && <Start topics={topics} onOpenTopic={onOpenTopic} onPick={onQuery} />}
-        {!crisis && (nothingFound || closeOnly) && <NotReviewedCard query={query} closeOnly={closeOnly} aiOn={aiOn} user={user} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} onClaimsAdded={onClaimsAdded} />}
+        {!text && <Start topics={topics} onOpenTopic={onOpenTopic} onPick={onSearch} />}
+        {!crisis && (nothingFound || closeOnly) && <NotReviewedCard query={query} searchNow={asked === text} closeOnly={closeOnly} aiOn={aiOn} user={user} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} onClaimsAdded={onClaimsAdded} />}
         {searched && results.length > 0 && !closeOnly && <SectionLabel>Claims we've checked</SectionLabel>}
         {/* Loosely similar claims answer a different question, so they're left out. */}
         {(closeOnly ? [] : results).map((t) => (

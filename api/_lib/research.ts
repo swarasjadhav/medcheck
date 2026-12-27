@@ -423,7 +423,13 @@ export async function research(claim: string, deps: ResearchDeps = realDeps(), o
   const byId = new Map(records.map((r) => [r.pmid, r]));
   const none = wanted.filter((p) => p.pmid && /no (significant )?(effect|association|difference)|not associated|did not (improve|increase|reduce)|inconsistent/i.test(byId.get(p.pmid)!.abstract)).slice(0, 5);
   const inPubMed = wanted.filter((p) => p.pmid);
-  const picked = new Set([...inPubMed.slice(0, cap.read - none.length), ...none]);
+  // And a few for Cochrane reviews and other reviews that name the claim's subject in the title: one of
+  // them often answers the claim, but in words a match on the claim's own words ranks low.
+  const named = (p: Paper) => ideasNamed(p.title, ideas).includes(0);
+  const cochrane = inPubMed.filter((p) => /^cochrane database/i.test(p.journal) && named(p)).slice(0, 4);
+  const reviews = inPubMed.filter((p) => REVIEWS.includes(p.kind) && named(p)).slice(0, 8);
+  const kept = [...new Set([...cochrane, ...reviews, ...none])];
+  const picked = new Set(kept);
   for (const p of inPubMed) { if (picked.size >= cap.read) break; picked.add(p); }
   const others = wanted.filter((p) => !p.pmid).slice(0, 4);
   for (const p of [...picked, ...others]) p.read = true;
@@ -469,6 +475,7 @@ export async function research(claim: string, deps: ResearchDeps = realDeps(), o
   };
 }
 
+const REVIEWS: StudyKind[] = ["Meta-analysis", "Systematic review", "Guideline"];
 /** Without these two, a claim isn't rated. */
 export const ESSENTIAL: Database[] = ["PubMed", "Europe PMC"];
 /** The main PubMed search failed, or more than a third of them did. */

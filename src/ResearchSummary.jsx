@@ -121,7 +121,7 @@ function BigButton({ onClick, children, busy = false }) {
   );
 }
 
-export default function ResearchSummary({ query, user, aiOn, onGoToAccount, topics = [], onOpenTopic, onClaimsAdded }) {
+export default function ResearchSummary({ query, searchNow = false, user, aiOn, onGoToAccount, topics = [], onOpenTopic, onClaimsAdded }) {
   const claim = query.trim();
   const [state, setState] = useState({ step: "idle" });
   useEffect(() => setState({ step: "idle" }), [claim]);
@@ -179,7 +179,7 @@ export default function ResearchSummary({ query, user, aiOn, onGoToAccount, topi
         )}
         {out.status === "digest" && out.direct_count === 0 && (
           <p role="status" style={{ margin: "0 0 12px", padding: "10px 12px", background: COLORS.chip, borderRadius: 10 }}>
-            No study has tested this exact claim yet, so there's no rating. Below is the closest related research, which is indirect evidence.
+            We didn't find a study that tested this exact claim, so there's no rating. Below is the closest related research, which is indirect evidence.
           </p>
         )}
         {out.status === "digest" && <DigestView out={out} claim={claim} />}
@@ -193,7 +193,7 @@ export default function ResearchSummary({ query, user, aiOn, onGoToAccount, topi
   return (
     <>
       {action}
-      <SourceResults query={query} />
+      <SourceResults query={query} searchNow={searchNow} />
     </>
   );
 }

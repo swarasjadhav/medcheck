@@ -109,6 +109,9 @@ export default function App() {
     };
   }, []);
 
+  // The words the person asked to have looked up. Typing alone never sends anything to the server.
+  const [asked, setAsked] = useState("");
+
   const [welcome, setWelcome] = useState(() => !query && shouldShowWelcome(parsePath(window.location.pathname).screen));
   const auth = useAuth();
   const saves = useSavedClaims(auth.user);
@@ -131,7 +134,8 @@ export default function App() {
     if (id === "check" && screen === "check") setQuery("");
     go(id);
   };
-  const searchFor = (text) => { setQuery(text); go("check"); };
+  const search = (text) => { setQuery(text); setAsked(text.trim()); };
+  const searchFor = (text) => { search(text); go("check"); };
 
   const openTopic = (topic) => go("claim", topic.id);
   // After the AI adds a claim, reload the list so it shows up in Discover, search and the chat.
@@ -255,7 +259,7 @@ export default function App() {
 
       <main id="main" tabIndex={-1} className="app-main">
         {screen !== "claim" && screen !== "review" && <ReadyNotes topics={TOPICS} onOpenTopic={openTopic} />}
-        {screen === "check" && <FactCheckScreen query={query} onQuery={setQuery} onAsk={() => go("ask")} topics={TOPICS} onOpenTopic={openTopic} user={auth.user} onGoToAccount={() => go("account")} onClaimsAdded={reloadClaims} />}
+        {screen === "check" && <FactCheckScreen query={query} onQuery={setQuery} asked={asked} onSearch={search} onAsk={() => go("ask")} topics={TOPICS} onOpenTopic={openTopic} user={auth.user} onGoToAccount={() => go("account")} onClaimsAdded={reloadClaims} />}
         {screen === "discover" && <DiscoverScreen topics={TOPICS} onOpenTopic={openTopic} isSaved={saves.isSaved} onToggleSave={saves.toggle} />}
         {screen === "radar" && <RadarScreen topics={TOPICS} onOpenTopic={openTopic} isSaved={saves.isSaved} />}
         {screen === "ask" && <ChatScreen topics={TOPICS} onOpenTopic={openTopic} user={auth.user} onGoToAccount={() => go("account")} onClaimsAdded={reloadClaims} />}

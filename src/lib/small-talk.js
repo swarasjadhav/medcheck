@@ -6,9 +6,10 @@
 // Anything that isn't plainly small talk returns null and goes through the normal claim check.
 
 import { ASSISTANT_NAME as NAME_ } from "./assistant.js";
+import { EMERGENCY_MESSAGE, isEmergency } from "./emergency.js";
 
 // Kept narrow on purpose: these get the emergency numbers before anything else.
-const CRISIS = /\b(suicid\w*|kill (my|him|her|them)sel(f|ves)|end my life|want to die|self[- ]?harm|hurt(ing)? myself|cutting myself|can'?t breathe)/i;
+const CRISIS = /\b(suicid\w*|kill (my|him|her|them)sel(f|ves)|end my life|want to die|self[- ]?harm|hurt(ing)? myself|cutting myself|can['’]?t breathe)/i;
 export const CRISIS_MESSAGE =
   "I'm really glad you said something. If you're in danger or this is an emergency, call 911. " +
   "For thoughts of suicide or self-harm, you can call or text 988 any time to talk with someone. " +
@@ -96,6 +97,8 @@ function fact(topics, seen, rand) {
  */
 export function smallTalk(raw, { topics = [], seen = [], lastOffered = false, now = new Date(), rand = Math.random } = {}) {
   if (CRISIS.test(String(raw || ""))) return { kind: "crisis", text: CRISIS_MESSAGE, offers: [] };
+  // Chest pain, a possible overdose and so on: the numbers come before any search or sign-in prompt.
+  if (isEmergency(raw)) return { kind: "crisis", text: EMERGENCY_MESSAGE, offers: [] };
   const text = normalizeTalk(raw);
   if (!text) return null;
   const kind = kindOf(text);

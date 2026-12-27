@@ -43,7 +43,7 @@ function Result({ topic, isRight, children }) {
         }}
       >
         <p style={{ display: "flex", alignItems: "center", gap: 8, margin: "0 0 10px", fontSize: 16, color: COLORS.dark }}>
-          <Icon size={19} strokeWidth={2.5} aria-hidden="true" color={isRight ? COLORS.teal : COLORS.rust} />
+          <Icon size={19} strokeWidth={2.5} aria-hidden="true" color={isRight ? LEVEL_COLORS.strong.color : LEVEL_COLORS.contradicts.color} />
           <span>
             <strong>{isRight ? "Right!" : "Not quite."}</strong> {ANSWER_LINE[topic.verdict]}
           </span>
@@ -74,7 +74,7 @@ function Result({ topic, isRight, children }) {
 // Kept outside the component so "See full evidence" → Back returns to the same question.
 let lastQuiz = null;
 
-// Coming back to the Quiz tab after finishing starts new questions, unless you left to read a claim.
+// Coming back to the quiz after finishing starts new questions, unless you left to read a claim.
 function resume() {
   if (lastQuiz && lastQuiz.index >= lastQuiz.round.length && !lastQuiz.readingClaim) lastQuiz = null;
   return lastQuiz;
@@ -188,7 +188,7 @@ export default function QuizScreen({ topics, onOpenTopic }) {
         True or false? · Question {index + 1} of {round.length}
       </SectionLabel>
 
-      <h2 style={{ fontFamily: SERIF, fontSize: 22, fontWeight: 600, color: COLORS.dark, lineHeight: 1.4, margin: "0 0 20px" }}>
+      <h2 style={{ fontFamily: SERIF, fontSize: 26, fontWeight: 700, letterSpacing: -0.8, color: COLORS.dark, lineHeight: 1.2, margin: "0 0 20px" }}>
         "{topic.claim}"
       </h2>
 
@@ -197,7 +197,7 @@ export default function QuizScreen({ topics, onOpenTopic }) {
           const Icon = value ? Check : X;
           const chosen = answer === value;
           const isCorrect = answered && value === quizAnswer(topic);
-          const edge = isCorrect ? COLORS.teal : chosen ? COLORS.rust : COLORS.border;
+          const edge = isCorrect ? LEVEL_COLORS.strong.color : chosen ? LEVEL_COLORS.contradicts.color : COLORS.border;
           return (
             <button
               key={String(value)}
@@ -212,8 +212,8 @@ export default function QuizScreen({ topics, onOpenTopic }) {
                 justifyContent: "center",
                 gap: 8,
                 borderRadius: 14,
-                border: `2px solid ${edge}`,
-                background: isCorrect ? COLORS.goodBg : COLORS.white,
+                border: `${answered && edge !== COLORS.border ? 2 : 1}px solid ${edge}`,
+                background: isCorrect ? LEVEL_COLORS.strong.tint : COLORS.white,
                 color: COLORS.dark,
                 fontFamily: SANS,
                 fontSize: 17,
@@ -222,7 +222,7 @@ export default function QuizScreen({ topics, onOpenTopic }) {
                 opacity: answered && !isCorrect && !chosen ? 0.55 : 1,
               }}
             >
-              <Icon size={19} strokeWidth={2.5} aria-hidden="true" color={value ? COLORS.teal : COLORS.rust} />
+              <Icon size={19} strokeWidth={2.5} aria-hidden="true" color={COLORS.muted} />
               {value ? "True" : "False"}
             </button>
           );

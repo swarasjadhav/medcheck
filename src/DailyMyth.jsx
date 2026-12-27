@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { Flame, Check, X } from "lucide-react";
 import { dailyMyth, loadMythState, recordMyth, saveMythState } from "./lib/daily-myth.js";
-import { CREAM, INK, SANS, SERIF } from "./ui.jsx";
+import { COLORS, SANS, secondaryButton } from "./ui.jsx";
 
 export default function DailyMyth({ topics, onOpenTopic }) {
   const today = dailyMyth(topics);
@@ -23,13 +23,7 @@ export default function DailyMyth({ topics, onOpenTopic }) {
       onClick={() => pick(value)}
       disabled={answered}
       aria-pressed={answered ? state.lastPick === value : undefined}
-      style={{
-        flex: 1, minHeight: 48, borderRadius: 999, cursor: answered ? "default" : "pointer",
-        border: "1.5px solid rgba(250,248,244,0.7)", fontFamily: SANS, fontSize: 15, fontWeight: 700,
-        background: answered && state.lastPick === value ? CREAM : "transparent",
-        color: answered && state.lastPick === value ? INK : CREAM,
-        display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6,
-      }}
+      style={{ ...secondaryButton, flex: 1, minHeight: 48, fontSize: 15, ...(answered && state.lastPick === value && { background: COLORS.selected, borderColor: COLORS.primary }) }}
     >
       <Icon size={16} aria-hidden="true" /> {label}
     </button>
@@ -38,19 +32,19 @@ export default function DailyMyth({ topics, onOpenTopic }) {
   return (
     <section
       aria-labelledby="myth-title"
-      style={{ background: "linear-gradient(160deg, #1F5E52 0%, #1A2E35 100%)", color: CREAM, borderRadius: 18, padding: "18px 18px 16px", marginBottom: 22 }}
+      style={{ background: COLORS.white, border: `1px solid ${COLORS.border}`, color: COLORS.dark, borderRadius: 14, padding: 18, marginBottom: 24 }}
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-        <h2 id="myth-title" style={{ fontFamily: SANS, fontSize: 12, fontWeight: 700, letterSpacing: 0.3, textTransform: "uppercase", color: "#8FC9BC", margin: 0 }}>
+        <h2 id="myth-title" style={{ fontFamily: SANS, fontSize: 13, fontWeight: 600, color: COLORS.muted, margin: 0 }}>
           Today's myth check
         </h2>
         {state.streak > 0 && (
           <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontFamily: SANS, fontSize: 13, fontWeight: 700 }}>
-            <Flame size={15} aria-hidden="true" color="#EE9268" /> {state.streak} day{state.streak === 1 ? "" : "s"} in a row
+            <Flame size={15} aria-hidden="true" color={COLORS.primary} /> {state.streak} day{state.streak === 1 ? "" : "s"} in a row
           </span>
         )}
       </div>
-      <p style={{ fontFamily: SERIF, fontSize: 19, lineHeight: 1.35, margin: "0 0 14px" }}>
+      <p style={{ fontFamily: SANS, fontSize: 18, fontWeight: 600, letterSpacing: -0.3, lineHeight: 1.35, margin: "0 0 14px" }}>
         True or false: "{today.topic.claim}"
       </p>
       <div style={{ display: "flex", gap: 10 }}>
@@ -66,11 +60,11 @@ export default function DailyMyth({ topics, onOpenTopic }) {
             </p>
             <button
               onClick={() => onOpenTopic(today.topic)}
-              style={{ background: "none", border: "none", padding: 0, minHeight: 44, color: "#8FC9BC", fontFamily: SANS, fontSize: 14, fontWeight: 700, cursor: "pointer" }}
+              className="text-button"
             >
               See the evidence
             </button>
-            <p style={{ margin: 0, fontSize: 12, color: "#B8CFCA" }}>A new myth comes tomorrow.</p>
+            <p style={{ margin: 0, fontSize: 12, color: COLORS.muted }}>A new myth comes tomorrow.</p>
           </div>
         )}
       </div>

@@ -66,7 +66,7 @@ function ListenButton({ topic }) {
       <button
         onClick={toggle}
         aria-pressed={speaking}
-        style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "none", border: `1px solid ${COLORS.border}`, borderRadius: 999, padding: "6px 14px", minHeight: 44, cursor: "pointer", fontFamily: SANS, fontSize: 13, color: COLORS.dark }}
+        style={{ display: "inline-flex", alignItems: "center", gap: 6, background: COLORS.white, border: `1px solid ${COLORS.border}`, borderRadius: 12, padding: "6px 14px", minHeight: 44, cursor: "pointer", fontFamily: SANS, fontSize: 13, color: COLORS.dark }}
       >
         {speaking ? <Square size={14} aria-hidden="true" /> : <Volume2 size={14} aria-hidden="true" />}
         {speaking ? "Stop reading" : "Listen"}
@@ -100,7 +100,7 @@ function NotFound({ onBack }) {
       </h1>
       The link may be mistyped, or the claim may have moved.
       <button onClick={onBack} style={{ ...secondaryButton, borderColor: COLORS.teal, color: COLORS.teal }}>
-        Go to the feed
+        Check a claim
       </button>
     </div>
   );
@@ -154,10 +154,11 @@ export default function ClaimScreen({ topic, onBack, saved, onToggleSave, onOpen
         <h1
           style={{
             fontFamily: SERIF,
-            fontSize: 22,
-            fontWeight: 600,
+            fontSize: 30,
+            fontWeight: 700,
+            letterSpacing: -1,
             color: COLORS.dark,
-            lineHeight: 1.35,
+            lineHeight: 1.15,
             margin: "0 0 16px",
           }}
         >
@@ -251,7 +252,7 @@ export default function ClaimScreen({ topic, onBack, saved, onToggleSave, onOpen
           >
             {topic.limitations && (
               <div>
-                <h2 className="section-heading" style={{ color: colors.text, marginBottom: 5 }}>
+                <h2 className="section-heading" style={{ marginBottom: 5 }}>
                   Limitations
                 </h2>
                 <div style={{ fontFamily: SANS, fontSize: 14, lineHeight: 1.55, color: COLORS.body }}>
@@ -261,7 +262,7 @@ export default function ClaimScreen({ topic, onBack, saved, onToggleSave, onOpen
             )}
             {topic.wouldChange && (
               <div>
-                <h2 className="section-heading" style={{ color: colors.text, marginBottom: 5 }}>
+                <h2 className="section-heading" style={{ marginBottom: 5 }}>
                   What would change this conclusion
                 </h2>
                 <div style={{ fontFamily: SANS, fontSize: 14, lineHeight: 1.55, color: COLORS.body }}>

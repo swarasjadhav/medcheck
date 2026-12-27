@@ -73,7 +73,7 @@ export default function AiAnswer({ query, user, onGoToAccount, topics = [], onOp
     try {
       const out = await callApi("ai-answer", { claim });
       setState({ step: "done", out });
-      // Added to MedCheck: reload the claims so it shows up in the Feed and search right away.
+      // Added to MedCheck: reload the claims so it shows up in Discover and search right away.
       if (out.status === "added") onClaimsAdded?.();
     } catch (e) {
       if (e.message === "consent_needed") setState({ step: "consent" });

@@ -22,6 +22,7 @@ export function rowToTopic(row) {
     reviewedOn: row.reviewed_on || undefined,
     aiAssisted: Boolean(row.ai_assisted),
     checkedBy: row.checked_by || "team",
+    publishedAt: row.published_at || undefined,
     sources: (row.sources || [])
       .slice()
       .sort((a, b) => a.position - b.position)

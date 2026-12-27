@@ -1,27 +1,19 @@
-// Saved: claims the person bookmarked.
+// The Saved part of the Library: claims the person bookmarked.
 import React from "react";
 import { Bookmark } from "lucide-react";
 import { accountsEnabled } from "../lib/supabase.js";
-import { COLORS, SANS, ClaimRow, ScreenTitle, SaveButton, secondaryButton } from "../ui.jsx";
+import { COLORS, SANS, ClaimRow, SaveButton, secondaryButton } from "../ui.jsx";
 import { WaitingList } from "../WaitingClaims.jsx";
-import ProgressCard from "../ProgressCard.jsx";
 
 export default function SavedScreen({ topics, savedIds, onOpenTopic, onToggleSave, user, syncError, onGoToAccount }) {
   // Keep the order people saved them in (newest first), and skip ids we no longer have.
   const saved = savedIds.map((id) => topics.find((t) => t.id === id)).filter(Boolean);
 
   return (
-    <div style={{ flex: 1, overflowY: "auto", background: COLORS.bg, padding: "20px 20px 24px" }}>
-      <ProgressCard />
-
-      <ScreenTitle
-        title="Saved claims"
-        subtitle={
-          user
-            ? "Saved to your account, so they show up on all your devices."
-            : "Saved on this device."
-        }
-      />
+    <section aria-label="Saved claims">
+      <p style={{ fontFamily: SANS, fontSize: 13.5, color: COLORS.muted, margin: "0 0 12px" }}>
+        {user ? "Saved to your account, so they show up on all your devices." : "Saved on this device."}
+      </p>
 
       {syncError && (
         <p role="alert" style={{ fontFamily: SANS, fontSize: 13, color: COLORS.rust, margin: "0 0 14px" }}>
@@ -32,24 +24,10 @@ export default function SavedScreen({ topics, savedIds, onOpenTopic, onToggleSav
       <WaitingList topics={topics} />
 
       {saved.length === 0 ? (
-        <div
-          style={{
-            textAlign: "center",
-            padding: "28px 18px",
-            background: COLORS.white,
-            border: `1px solid ${COLORS.border}`,
-            borderRadius: 12,
-            fontFamily: SANS,
-            fontSize: 14,
-            lineHeight: 1.6,
-            color: COLORS.muted,
-          }}
-        >
-          <Bookmark size={22} color={COLORS.teal} aria-hidden="true" />
-          <p style={{ margin: "8px 0 0" }}>
-            Nothing saved yet. Tap <strong>Save</strong> on any claim to keep it here.
-          </p>
-        </div>
+        <p className="empty-note" style={{ display: "flex", gap: 10 }}>
+          <Bookmark size={18} color={COLORS.primary} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
+          <span>Nothing saved yet. Tap <strong>Save</strong> on any claim to keep it here.</span>
+        </p>
       ) : (
         saved.map((t) => (
           <ClaimRow
@@ -69,6 +47,6 @@ export default function SavedScreen({ topics, savedIds, onOpenTopic, onToggleSav
           </button>
         </div>
       )}
-    </div>
+    </section>
   );
 }

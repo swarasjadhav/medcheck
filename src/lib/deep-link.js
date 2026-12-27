@@ -1,6 +1,6 @@
 // Links that open a screen in the app: from the home screen widget (medcheck://...) or the web.
-//   medcheck://check?q=coffee     Fact Check, with "coffee" already searched
-//   medcheck://check              Fact Check, ready to type
+//   medcheck://check?q=coffee     Check, with "coffee" already searched
+//   medcheck://check              Check, ready to type
 //   medcheck://claim/<id>         One claim (the widget's claim of the day)
 //   https://<site>/check?q=coffee The same on the web
 const ID = /^[a-z0-9-]{1,80}$/;
@@ -27,6 +27,6 @@ export function parseAppLink(link) {
   if (path === "/ask") return { screen: "ask", claimId: null, query: "" };
   const claim = path.match(/^\/claim\/([^/]+)$/i);
   if (claim && ID.test(claim[1].toLowerCase())) return { screen: "claim", claimId: claim[1].toLowerCase(), query: "" };
-  if (path === "" || path === "/") return { screen: "feed", claimId: null, query: "" };
+  if (path === "" || path === "/") return { screen: "check", claimId: null, query: "" };
   return null;
 }

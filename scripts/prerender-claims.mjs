@@ -127,6 +127,16 @@ export const APP_PAGES = [
       "Type a health claim you heard, or check a screenshot of a post, and see how strong the evidence is, with the sources linked.",
   },
   {
+    path: "/discover",
+    title: "Discover health claims and the evidence · MedCheck",
+    description: "Go through popular health claims one at a time and see what the research says about each.",
+  },
+  {
+    path: "/radar",
+    title: "Radar: new and changing health evidence · MedCheck",
+    description: "Newly checked health claims, ratings that changed, and the newest studies behind them.",
+  },
+  {
     path: "/ask",
     title: "Ask MedCheck a health question",
     description:
@@ -168,7 +178,7 @@ async function main() {
   await writeFile(new URL("index.html", DIST), home);
 
   // The app's other public screens get their own page too, so search results and
-  // shared links show the right title. Saved, Account and the team screens are left out.
+  // shared links show the right title. Library, Account and the team screens are left out.
   for (const page of APP_PAGES) {
     const html = template.replace(SEO_BLOCK, seoTags(page));
     const dir = new URL(`${page.path.slice(1)}/`, DIST);

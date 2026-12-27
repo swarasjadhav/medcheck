@@ -1,7 +1,7 @@
-// The app shell: header, screens, tab bar, and moving between screens.
+// The app shell: header, screens, navigation, and moving between screens.
 // Each screen lives in src/screens/. Shared UI is in src/ui.jsx.
-import React, { useEffect, useState } from "react";
-import { Home, FileSearch, HelpCircle, Bookmark, User, MessageCircle } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { Activity, GalleryVerticalEnd, LibraryBig, Search, User } from "lucide-react";
 import { cachedClaims, loadClaims } from "./lib/claims.js";
 import { ReadyNotes } from "./WaitingClaims.jsx";
 import { readWaiting } from "./lib/waiting-claims.js";
@@ -10,38 +10,52 @@ import { parseAppLink } from "./lib/deep-link.js";
 import { isNativeApp } from "./config.js";
 import { useAuth } from "./lib/useAuth.js";
 import { useSavedClaims } from "./lib/useSavedClaims.js";
-import { COLORS, CREAM, INK, SANS, SERIF, Logo } from "./ui.jsx";
-import FeedScreen from "./screens/FeedScreen.jsx";
+import { COLORS, SANS, Logo } from "./ui.jsx";
 import FactCheckScreen from "./screens/FactCheckScreen.jsx";
+import DiscoverScreen from "./screens/DiscoverScreen.jsx";
+import RadarScreen from "./screens/RadarScreen.jsx";
+import LibraryScreen from "./screens/LibraryScreen.jsx";
 import VolunteerScreen from "./screens/VolunteerScreen.jsx";
 import ClaimScreen from "./screens/ClaimScreen.jsx";
 import QuizScreen from "./screens/QuizScreen.jsx";
-import SavedScreen from "./screens/SavedScreen.jsx";
 import AccountScreen from "./screens/AccountScreen.jsx";
 import HowWeRateScreen from "./screens/HowWeRateScreen.jsx";
 import ReviewScreen from "./screens/ReviewScreen.jsx";
 import ChatScreen from "./screens/ChatScreen.jsx";
 import Welcome, { shouldShowWelcome } from "./Welcome.jsx";
 import { recordActivity } from "./lib/activity.js";
+import { clearSearches } from "./lib/recent-searches.js";
 
 const TABS = [
-  { id: "feed", label: "Feed", Icon: Home },
-  { id: "check", label: "Fact Check", Icon: FileSearch },
-  { id: "ask", label: "Ask", Icon: MessageCircle },
-  { id: "quiz", label: "Quiz", Icon: HelpCircle },
-  { id: "saved", label: "Saved", Icon: Bookmark },
+  { id: "check", label: "Check", Icon: Search },
+  { id: "discover", label: "Discover", Icon: GalleryVerticalEnd },
+  { id: "radar", label: "Radar", Icon: Activity },
+  { id: "library", label: "Library", Icon: LibraryBig },
 ];
+// Screens without their own tab light up the one they're reached from.
+const PARENT_TAB = { ask: "check", quiz: "library" };
 
 const PAGE_TITLES = {
-  feed: "MedCheck: what the evidence says about health claims",
-  check: "Check a claim · MedCheck",
+  check: "MedCheck: what the evidence says about health claims",
+  discover: "Discover · MedCheck",
+  radar: "Radar: new and changing evidence · MedCheck",
+  library: "Library · MedCheck",
   ask: "Ask Sage · MedCheck",
   quiz: "Quiz · MedCheck",
-  saved: "Saved claims · MedCheck",
   account: "Account · MedCheck",
   howWeRate: "How we rate evidence · MedCheck",
   review: "Team review · MedCheck",
 };
+
+function TopNav({ active, onChange }) {
+  return (
+    <nav aria-label="Main" className="top-nav">
+      {TABS.map(({ id, label }) => (
+        <button key={id} onClick={() => onChange(id)} aria-current={active === id ? "page" : undefined}>{label}</button>
+      ))}
+    </nav>
+  );
+}
 
 function TabBar({ active, onChange }) {
   return (
@@ -63,7 +77,7 @@ function TabBar({ active, onChange }) {
               background: "none",
               border: "none",
               cursor: "pointer",
-              color: isActive ? COLORS.teal : COLORS.muted,
+              color: isActive ? COLORS.primary : COLORS.muted,
             }}
           >
             <Icon size={19} strokeWidth={isActive ? 2.4 : 1.8} aria-hidden="true" />
@@ -79,12 +93,11 @@ export default function App() {
   // The web address decides the first screen, so a shared link
   // like /claim/vitamin-c-colds opens straight to that claim.
   const [route, setRoute] = useState(() => parsePath(window.location.pathname));
-  const [returnScreen, setReturnScreen] = useState("feed");
-  // A search started from outside the screen: /check?q=... on the web, or the widget's search.
-  const [search, setSearch] = useState(() => ({
-    query: parsePath(window.location.pathname).screen === "check" ? (new URLSearchParams(window.location.search).get("q") || "").slice(0, 200) : "",
-    n: 0,
-  }));
+  const [returnScreen, setReturnScreen] = useState("check");
+  // What's in the Check page's search box. It lives here so it's still there after reading a claim.
+  // /check?q=... on the web and the phone widget can fill it in.
+  const [query, setQuery] = useState(() =>
+    parsePath(window.location.pathname).screen === "check" ? (new URLSearchParams(window.location.search).get("q") || "").slice(0, 200) : "");
 
   // Claims: start with the copy on this device (or the built-in 20), then load the latest.
   const [TOPICS, setTopics] = useState(cachedClaims);
@@ -96,7 +109,7 @@ export default function App() {
     };
   }, []);
 
-  const [welcome, setWelcome] = useState(() => shouldShowWelcome(parsePath(window.location.pathname).screen));
+  const [welcome, setWelcome] = useState(() => !query && shouldShowWelcome(parsePath(window.location.pathname).screen));
   const auth = useAuth();
   const saves = useSavedClaims(auth.user);
 
@@ -113,8 +126,15 @@ export default function App() {
     }
   };
 
+  // Tapping Check (or the logo) while already there starts over with an empty search.
+  const openTab = (id) => {
+    if (id === "check" && screen === "check") setQuery("");
+    go(id);
+  };
+  const searchFor = (text) => { setQuery(text); go("check"); };
+
   const openTopic = (topic) => go("claim", topic.id);
-  // After the AI adds a claim, reload the list so it shows up in Feed, search and the chat.
+  // After the AI adds a claim, reload the list so it shows up in Discover, search and the chat.
   const reloadClaims = () => loadClaims().then(({ topics }) => setTopics(topics), () => {});
 
   // "Tell me when it's ready": while claims are waiting for the team, check the claims list again
@@ -138,7 +158,7 @@ export default function App() {
     if (window.history.state && window.history.state.inApp) {
       window.history.back();
     } else {
-      go(activeTopic || screen === "howWeRate" ? returnScreen : "feed");
+      go(activeTopic || screen === "howWeRate" ? returnScreen : "check");
     }
   };
 
@@ -156,7 +176,7 @@ export default function App() {
     const open = (link) => {
       const to = parseAppLink(link);
       if (!to) return;
-      if (to.screen === "check") setSearch((s) => ({ query: to.query, n: s.n + 1 }));
+      if (to.screen === "check") setQuery(to.query);
       go(to.screen, to.claimId);
     };
     import("@capacitor/app").then(({ App: CapApp }) => {
@@ -173,7 +193,14 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auth.recovering]);
 
-  // Your progress (Saved screen): count each claim opened.
+  // Signing out clears this device's searches, like its saved claims (useSavedClaims.js).
+  const signedIn = useRef(false);
+  useEffect(() => {
+    if (signedIn.current && !auth.user) { clearSearches(); setQuery(""); }
+    signedIn.current = Boolean(auth.user);
+  }, [auth.user]);
+
+  // Your progress (in the Library): count each claim opened.
   useEffect(() => {
     if (activeTopic) recordActivity("read", { claimId: activeTopic.id });
   }, [activeTopic?.id]);
@@ -182,28 +209,29 @@ export default function App() {
   useEffect(() => {
     document.title = activeTopic
       ? `${activeTopic.claim}: what the evidence says · MedCheck`
-      : PAGE_TITLES[screen] || PAGE_TITLES.feed;
+      : PAGE_TITLES[screen] || PAGE_TITLES.check;
   }, [screen, activeTopic]);
 
-  const dark = screen === "feed";
-  const activeTab = TABS.some((t) => t.id === screen) ? screen : screen === "claim" ? returnScreen : null;
+  const from = screen === "claim" ? returnScreen : screen;
+  const activeTab = TABS.some((t) => t.id === from) ? from : PARENT_TAB[from] || null;
 
   return (
     <div className="app-shell">
       <a href="#main" className="skip-link">
         Skip to content
       </a>
-      <header className="app-header" style={{ background: dark ? INK : COLORS.bg }}>
+      <header className="app-header">
         <button
-          onClick={() => go("feed")}
+          onClick={() => openTab("check")}
           aria-label="MedCheck home"
-          style={{ display: "flex", alignItems: "center", gap: 8, background: "none", border: "none", padding: 0, cursor: "pointer" }}
+          style={{ display: "flex", alignItems: "center", gap: 9, minHeight: 44, background: "none", border: "none", padding: 0, cursor: "pointer" }}
         >
           <Logo size={24} />
-          <span style={{ fontFamily: SERIF, fontWeight: 700, fontSize: 16, color: dark ? CREAM : COLORS.dark }}>
+          <span style={{ fontFamily: SANS, fontWeight: 700, fontSize: 17, letterSpacing: -0.5, color: COLORS.dark }}>
             MedCheck
           </span>
         </button>
+        <TopNav active={activeTab} onChange={openTab} />
         <button
           onClick={() => go("account")}
           aria-label={auth.user ? "Your account" : "Account and sign in"}
@@ -215,9 +243,9 @@ export default function App() {
             width: 44, // 44 points: Apple's smallest comfortable tap target
             height: 44,
             borderRadius: 999,
-            border: `1px solid ${dark ? "rgba(250,248,244,0.35)" : COLORS.border}`,
-            background: auth.user ? COLORS.teal : "none",
-            color: auth.user ? COLORS.bg : dark ? CREAM : COLORS.dark,
+            border: `1px solid ${COLORS.border}`,
+            background: auth.user ? COLORS.primary : COLORS.white,
+            color: auth.user ? COLORS.white : COLORS.dark,
             cursor: "pointer",
           }}
         >
@@ -227,14 +255,15 @@ export default function App() {
 
       <main id="main" tabIndex={-1} className="app-main">
         {screen !== "claim" && screen !== "review" && <ReadyNotes topics={TOPICS} onOpenTopic={openTopic} />}
-        {screen === "feed" && (
-          <FeedScreen topics={TOPICS} onOpenTopic={openTopic} isSaved={saves.isSaved} onToggleSave={saves.toggle} />
-        )}
-        {screen === "check" && <FactCheckScreen key={search.n} initialQuery={search.query} topics={TOPICS} onOpenTopic={openTopic} user={auth.user} onGoToAccount={() => go("account")} onClaimsAdded={reloadClaims} />}
+        {screen === "check" && <FactCheckScreen query={query} onQuery={setQuery} onAsk={() => go("ask")} topics={TOPICS} onOpenTopic={openTopic} user={auth.user} onGoToAccount={() => go("account")} onClaimsAdded={reloadClaims} />}
+        {screen === "discover" && <DiscoverScreen topics={TOPICS} onOpenTopic={openTopic} isSaved={saves.isSaved} onToggleSave={saves.toggle} />}
+        {screen === "radar" && <RadarScreen topics={TOPICS} onOpenTopic={openTopic} isSaved={saves.isSaved} />}
         {screen === "ask" && <ChatScreen topics={TOPICS} onOpenTopic={openTopic} user={auth.user} onGoToAccount={() => go("account")} onClaimsAdded={reloadClaims} />}
         {screen === "quiz" && <QuizScreen topics={TOPICS} onOpenTopic={openTopic} />}
-        {screen === "saved" && (
-          <SavedScreen
+        {screen === "library" && (
+          <LibraryScreen
+            onSearch={searchFor}
+            onOpenQuiz={() => go("quiz")}
             topics={TOPICS}
             savedIds={saves.savedIds}
             onOpenTopic={openTopic}
@@ -253,7 +282,7 @@ export default function App() {
         {screen === "claim" && (
           <ClaimScreen
             topic={activeTopic}
-            onBack={activeTopic ? goBack : () => go("feed")}
+            onBack={activeTopic ? goBack : () => go("check")}
             saved={activeTopic ? saves.isSaved(activeTopic.id) : false}
             onToggleSave={saves.toggle}
             onOpenHowWeRate={() => go("howWeRate")}
@@ -263,8 +292,8 @@ export default function App() {
         )}
       </main>
 
-      <TabBar active={activeTab} onChange={(next) => go(next)} />
-      {welcome && <Welcome onDone={() => setWelcome(false)} onAsk={() => { setWelcome(false); go("ask"); }} />}
+      <TabBar active={activeTab} onChange={openTab} />
+      {welcome && <Welcome onDone={() => setWelcome(false)} />}
     </div>
   );
 }

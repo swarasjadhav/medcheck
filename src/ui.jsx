@@ -1,7 +1,7 @@
 // Small pieces of UI shared by several screens.
 import React, { useEffect, useRef, useState } from "react";
 import { Bookmark, BookmarkCheck, ExternalLink, Share2 } from "lucide-react";
-import { EVIDENCE_LEVELS, LEVEL_THEMES } from "./evidence-levels.js";
+import { EVIDENCE_LEVELS } from "./evidence-levels.js";
 import { claimUrl } from "./routes.js";
 
 // Names for the colors in index.css, which change in dark mode. They are CSS variables, so an
@@ -9,7 +9,9 @@ import { claimUrl } from "./routes.js";
 export const COLORS = {
   bg: "var(--c-bg)",
   dark: "var(--c-text)", // main text; light in dark mode
-  teal: "var(--c-teal)",
+  primary: "var(--c-primary)", // buttons, links and anything you can tap
+  teal: "var(--c-primary)", // the same color under its old name, still used by several screens
+  signal: "var(--c-signal)", // scientific graphics and accents
   rust: "var(--c-rust)",
   border: "var(--c-border)",
   muted: "var(--c-muted)",
@@ -30,9 +32,8 @@ export const COLORS = {
   infoText: "var(--c-info-text)",
 };
 
-// For parts that are dark in both light and dark mode, like the Feed.
-export const CREAM = "#FAF8F4";
-export const INK = "#1A2E35";
+// Light text for parts that are dark in both light and dark mode, like your own chat messages.
+export const CREAM = "#F5F8FF";
 
 // Each rating's colors on the app's own background: bars, small text, tinted background, thin border.
 export const LEVEL_COLORS = Object.fromEntries(
@@ -42,37 +43,33 @@ export const LEVEL_COLORS = Object.fromEntries(
   ])
 );
 
-export const SERIF = "'Source Serif 4', Georgia, serif";
-export const SANS = "Inter, sans-serif";
+export const SANS = "Inter, system-ui, sans-serif";
+// Headings used to have their own serif font. The name stays so every screen's headings follow this line.
+export const SERIF = SANS;
+// Counts, dates and study details.
+export const MONO = "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace";
 
 // App icon: a magnifying glass with a check mark inside (check the evidence),
 // plus a small medical plus. Same artwork as public/icon.svg.
 export function Logo({ size = 22 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 512 512" aria-hidden="true" focusable="false">
-      <defs>
-        <linearGradient id="mc-bg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#2D7D6E" />
-          <stop offset="1" stopColor="#1F5E52" />
-        </linearGradient>
-      </defs>
-      <rect width="512" height="512" rx="112" fill="url(#mc-bg)" />
-      <circle cx="232" cy="236" r="108" fill="none" stroke="#FAF8F4" strokeWidth="36" />
-      <line x1="312" y1="316" x2="404" y2="408" stroke="#FAF8F4" strokeWidth="42" strokeLinecap="round" />
-      <path d="M184 238 L222 276 L286 198" fill="none" stroke="#FAF8F4" strokeWidth="34" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M396 84 V148 M364 116 H428" fill="none" stroke="#8FC9BC" strokeWidth="24" strokeLinecap="round" />
+      <rect width="512" height="512" rx="112" fill="#204CD1" />
+      <circle cx="232" cy="236" r="108" fill="none" stroke="#F5F8FF" strokeWidth="36" />
+      <line x1="312" y1="316" x2="404" y2="408" stroke="#F5F8FF" strokeWidth="42" strokeLinecap="round" />
+      <path d="M184 238 L222 276 L286 198" fill="none" stroke="#F5F8FF" strokeWidth="34" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M396 84 V148 M364 116 H428" fill="none" stroke="#72F1DF" strokeWidth="24" strokeLinecap="round" />
     </svg>
   );
 }
 
-// The four-bar evidence meter. Screen readers hear "Evidence: Limited evidence, 3 of 4".
 /** The plain verdict ("True", "False"...) for a rating, with one line on what it means. */
 export function Verdict({ level }) {
   const info = EVIDENCE_LEVELS[level];
   if (!info) return null;
   return (
     <p style={{ margin: "0 0 8px", display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: 8 }}>
-      <span style={{ fontFamily: SANS, fontWeight: 700, fontSize: 15, color: LEVEL_COLORS[level].text, background: LEVEL_COLORS[level].tint, border: `1px solid ${LEVEL_COLORS[level].color}`, borderRadius: 999, padding: "3px 12px" }}>
+      <span style={{ fontFamily: SANS, fontWeight: 700, fontSize: 15, color: LEVEL_COLORS[level].text, background: LEVEL_COLORS[level].tint, border: `1px solid ${LEVEL_COLORS[level].color}`, borderRadius: 12, padding: "3px 12px" }}>
         Verdict: {info.verdict}
       </span>
       <span style={{ fontFamily: SANS, fontSize: 13, color: COLORS.muted }}>{info.verdictNote}</span>
@@ -80,38 +77,28 @@ export function Verdict({ level }) {
   );
 }
 
-export function EvidenceMeter({ level, size = "md", onDark = false }) {
+// Where the evidence stands, as a position on a four-step scale that runs from "Contradicts claim"
+// to "Strong evidence". Only the claim's own step is filled, so strong evidence against a claim
+// doesn't look like a nearly empty bar. Screen readers hear "Evidence: Limited evidence, 3 of 4".
+export function EvidenceMeter({ level, size = "md" }) {
   const info = EVIDENCE_LEVELS[level];
-  const height = size === "sm" ? 14 : 20;
+  const small = size === "sm";
   return (
-    <div
-      role="img"
-      aria-label={`Evidence: ${info.label}, ${info.value} of 4`}
-      style={{ display: "flex", alignItems: "center", gap: 8 }}
-    >
+    <div role="img" aria-label={`Evidence: ${info.label}, ${info.value} of 4`} style={{ display: "flex", alignItems: "center", gap: 10 }}>
       <div style={{ display: "flex", gap: 3 }} aria-hidden="true">
-        {[0, 1, 2, 3].map((i) => (
+        {[1, 2, 3, 4].map((step) => (
           <div
-            key={i}
+            key={step}
             style={{
-              width: size === "sm" ? 5 : 7,
-              height: height - i * (size === "sm" ? 2 : 3),
-              alignSelf: "flex-end",
-              borderRadius: 2,
-              background: i < info.value ? (onDark ? LEVEL_THEMES[level].barOnDark : LEVEL_COLORS[level].color) : onDark ? "rgba(250,248,244,0.25)" : COLORS.border,
+              width: small ? 14 : 22,
+              height: small ? 6 : 8,
+              borderRadius: 3,
+              background: step === info.value ? LEVEL_COLORS[level].color : COLORS.border,
             }}
           />
         ))}
       </div>
-      <span
-        aria-hidden="true"
-        style={{
-          fontFamily: SANS,
-          fontSize: size === "sm" ? 12 : 13,
-          fontWeight: 600,
-          color: onDark ? CREAM : LEVEL_COLORS[level].text,
-        }}
-      >
+      <span aria-hidden="true" style={{ fontFamily: SANS, fontSize: small ? 12.5 : 14, fontWeight: 600, color: LEVEL_COLORS[level].text }}>
         {info.label}
       </span>
     </div>
@@ -123,10 +110,8 @@ export function SectionLabel({ children, color = COLORS.muted, style }) {
     <div
       style={{
         fontFamily: SANS,
-        fontSize: 11,
-        fontWeight: 700,
-        letterSpacing: 0.3,
-        textTransform: "uppercase",
+        fontSize: 13,
+        fontWeight: 600,
         color,
         marginBottom: 8,
         ...style,
@@ -140,51 +125,28 @@ export function SectionLabel({ children, color = COLORS.muted, style }) {
 export function ScreenTitle({ title, subtitle }) {
   return (
     <div style={{ marginBottom: 16 }}>
-      <h1 style={{ fontFamily: SERIF, fontSize: 22, fontWeight: 600, color: COLORS.dark, margin: "0 0 4px" }}>
+      <h1 style={{ fontFamily: SANS, fontSize: 28, fontWeight: 700, letterSpacing: -0.9, lineHeight: 1.15, color: COLORS.dark, margin: "0 0 6px" }}>
         {title}
       </h1>
       {subtitle && (
-        <p style={{ fontFamily: SANS, fontSize: 13, color: COLORS.muted, margin: 0, lineHeight: 1.5 }}>{subtitle}</p>
+        <p style={{ fontFamily: SANS, fontSize: 15, color: COLORS.muted, margin: 0, lineHeight: 1.5 }}>{subtitle}</p>
       )}
     </div>
   );
 }
 
-// A claim in a list (Fact Check results, Saved, quiz review). Tinted by its rating.
-export function ClaimRow({ topic, onOpen, trailing }) {
-  const colors = LEVEL_COLORS[topic.verdict] || LEVEL_COLORS.unclear;
+// A claim in a list (Check results, Radar, Library, quiz review). `note` is a small line of detail, like a date.
+export function ClaimRow({ topic, onOpen, trailing, note }) {
   return (
-    <div style={{ display: "flex", alignItems: "stretch", gap: 8, marginBottom: 10 }}>
-      <button
-        onClick={() => onOpen(topic)}
-        style={{
-          flex: 1,
-          display: "block",
-          textAlign: "left",
-          background: colors.tint,
-          border: `1px solid ${colors.line}`,
-          borderLeft: `5px solid ${colors.color}`,
-          borderRadius: 14,
-          padding: "14px 16px",
-          minHeight: 44,
-          cursor: "pointer",
-          boxShadow: "0 1px 2px rgba(26,46,53,0.06)",
-        }}
-      >
-        <span
-          style={{
-            display: "block",
-            fontFamily: SERIF,
-            fontSize: 15.5,
-            fontWeight: 600,
-            color: COLORS.dark,
-            marginBottom: 8,
-            lineHeight: 1.35,
-          }}
-        >
+    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+      <button onClick={() => onOpen(topic)} className="claim-row">
+        <span style={{ display: "block", fontFamily: SANS, fontSize: 15.5, fontWeight: 600, letterSpacing: -0.2, color: COLORS.dark, marginBottom: 10, lineHeight: 1.35 }}>
           {topic.claim}
         </span>
-        <EvidenceMeter level={topic.verdict} size="sm" />
+        <span style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "6px 12px" }}>
+          <EvidenceMeter level={topic.verdict} size="sm" />
+          {note && <span className="meta">{note}</span>}
+        </span>
       </button>
       {trailing}
     </div>
@@ -215,7 +177,7 @@ export function SourceLink({ source }) {
         <div style={{ fontFamily: SANS, fontSize: 13.5, fontWeight: 600, color: COLORS.dark, marginBottom: 3 }}>
           {source.title}
         </div>
-        <div style={{ fontFamily: SANS, fontSize: 12, color: COLORS.muted }}>
+        <div className="meta">
           {[source.type, source.publisher, source.year].filter(Boolean).join(" · ")}
         </div>
       </div>
@@ -230,40 +192,28 @@ export const pillButton = {
   alignItems: "center",
   justifyContent: "center",
   gap: 6,
-  borderRadius: 999,
+  borderRadius: 12,
   padding: "10px 18px",
+  minHeight: 44,
   fontFamily: SANS,
   fontSize: 14,
   fontWeight: 600,
   cursor: "pointer",
 };
 
-export const primaryButton = { ...pillButton, background: COLORS.dark, color: COLORS.bg, border: "none" };
+export const primaryButton = { ...pillButton, background: COLORS.primary, color: COLORS.white, border: "none" };
 /** The one main action on a screen: full width, large and bold. */
-export const bigActionButton = {
-  ...pillButton,
-  width: "100%",
-  gap: 10,
-  padding: "16px 20px",
-  fontSize: 17,
-  fontWeight: 800,
-  background: COLORS.teal,
-  color: COLORS.white,
-  border: "none",
-  borderRadius: 14,
-  boxShadow: "0 4px 14px rgba(37, 107, 94, 0.35)",
-};
+export const bigActionButton = { ...primaryButton, width: "100%", gap: 10, padding: "16px 20px", fontSize: 16, fontWeight: 700 };
 export const secondaryButton = {
   ...pillButton,
   background: COLORS.white,
   color: COLORS.dark,
-  border: `1.5px solid ${COLORS.border}`,
+  border: `1px solid ${COLORS.border}`,
 };
 
-// Bookmark button. `onDark` is for the dark feed cards.
-export function SaveButton({ topic, saved, onToggle, onDark = false, compact = false }) {
+// Bookmark button.
+export function SaveButton({ topic, saved, onToggle, compact = false }) {
   const Icon = saved ? BookmarkCheck : Bookmark;
-  const color = onDark ? CREAM : COLORS.dark;
   return (
     <button
       onClick={() => onToggle(topic.id)}
@@ -273,11 +223,11 @@ export function SaveButton({ topic, saved, onToggle, onDark = false, compact = f
         display: "flex",
         alignItems: "center",
         gap: 6,
-        background: saved ? (onDark ? "rgba(250,248,244,0.14)" : COLORS.selected) : "none",
-        border: `1px solid ${onDark ? "rgba(250,248,244,0.4)" : COLORS.border}`,
-        borderRadius: 999,
+        background: saved ? COLORS.selected : COLORS.white,
+        border: `1px solid ${COLORS.border}`,
+        borderRadius: 12,
         cursor: "pointer",
-        color,
+        color: saved ? COLORS.primary : COLORS.dark,
         fontFamily: SANS,
         fontSize: 13,
         fontWeight: 600,
@@ -340,7 +290,7 @@ export function ShareButton({ topic }) {
           gap: 6,
           background: "none",
           border: `1px solid ${COLORS.border}`,
-          borderRadius: 999,
+          borderRadius: 12,
           cursor: "pointer",
           color: COLORS.dark,
           fontFamily: SANS,

@@ -2,14 +2,14 @@
 // and never again after it's finished or skipped. It doesn't block links people share to a claim.
 // Five short steps, each with an animated illustration (drawn in code, see .wt-* in index.css).
 import React, { useEffect, useRef, useState } from "react";
-import { ChevronLeft, Apple, Pill, Moon, Dumbbell, Search, Smartphone, BadgeCheck, ImageUp, Flame, Sparkles } from "lucide-react";
+import { ChevronLeft, Apple, Pill, Moon, Dumbbell, Search, Smartphone, BadgeCheck, BookOpen, Flame } from "lucide-react";
 import { EVIDENCE_LEVELS, LEVEL_THEMES } from "./evidence-levels.js";
-import { SANS, SERIF } from "./ui.jsx";
+import { SANS } from "./ui.jsx";
 
 const KEY = "medcheck.welcomed.v1";
 
 export function shouldShowWelcome(screen, storage = globalThis.localStorage) {
-  if (screen !== "feed") return false;
+  if (screen !== "check") return false;
   try {
     return !storage?.getItem(KEY);
   } catch {
@@ -17,7 +17,7 @@ export function shouldShowWelcome(screen, storage = globalThis.localStorage) {
   }
 }
 
-const GOLD = "#E9C46A";
+const ACCENT = "#86EFDF";
 
 /* ---------- Illustrations ---------- */
 
@@ -34,13 +34,13 @@ function RisingBars() {
       {bars.map(({ Icon, level, h }, i) => (
         <div key={level} className="wt-bar-col" style={{ animationDelay: `${0.15 + i * 0.12}s` }}>
           <span className="wt-bar-icon" style={{ background: LEVEL_THEMES[level].barOnDark, animationDelay: `${0.5 + i * 0.12}s` }}>
-            <Icon size={15} color="#142228" strokeWidth={2.4} />
+            <Icon size={15} color="#071936" strokeWidth={2.4} />
           </span>
           <span
             className="wt-bar"
             style={{
               height: h,
-              background: `linear-gradient(180deg, ${LEVEL_THEMES[level].barOnDark} 0%, ${LEVEL_THEMES[level].dark[1]} 100%)`,
+              background: LEVEL_THEMES[level].barOnDark,
               animationDelay: `${0.15 + i * 0.12}s`,
             }}
           />
@@ -107,23 +107,22 @@ function BeforeAfter() {
       <span className="wt-ba-arrow">→</span>
       <div>
         {phone(true)}
-        <div className="wt-ba-label" style={{ color: GOLD }}>with MedCheck</div>
+        <div className="wt-ba-label" style={{ color: ACCENT }}>with MedCheck</div>
       </div>
     </div>
   );
 }
 
-// A question, then an answer that types itself in, plus a screenshot chip.
-function AskDemo() {
+// A question, then the sources that come back.
+function SearchDemo() {
   return (
     <div className="wt-ask" aria-hidden="true">
-      <div className="wt-bubble wt-q">Does coffee stunt your growth?</div>
+      <div className="wt-bubble wt-q">Does coffee stain your teeth?</div>
       <div className="wt-bubble wt-a">
-        <span className="wt-a-chip" style={{ background: LEVEL_THEMES.contradicts.barOnDark }}>False</span>
-        <span className="wt-typing">No good study shows it. 3 sources from PubMed and the NIH.</span>
+        <span className="wt-typing">Searching PubMed, Europe PMC, MedlinePlus and ClinicalTrials.gov</span>
       </div>
       <div className="wt-bubble wt-shot">
-        <ImageUp size={16} /> Checking a screenshot…
+        <BookOpen size={16} /> Read the studies yourself
         <span className="wt-scan" />
       </div>
     </div>
@@ -140,7 +139,7 @@ function StreakDemo() {
   return (
     <div className="wt-streak" aria-hidden="true">
       <div className="wt-streak-top">
-        <span style={{ fontFamily: SERIF, fontSize: 17 }}>Your progress</span>
+        <span style={{ fontFamily: SANS, fontWeight: 600, fontSize: 16 }}>Your progress</span>
         <span className="wt-flame"><Flame size={13} /> 7 days</span>
       </div>
       <div className="wt-streak-stats">
@@ -149,7 +148,7 @@ function StreakDemo() {
       </div>
       <div className="wt-grid">
         {cells.map((v, i) => (
-          <span key={i} style={{ background: v ? `rgba(233,196,106,${0.25 + v * 0.75})` : "rgba(244,239,230,0.07)", animationDelay: `${(i % 10) * 0.05 + Math.floor(i / 10) * 0.03}s` }} />
+          <span key={i} style={{ background: v ? `rgba(134,239,223,${0.25 + v * 0.75})` : "rgba(234,240,251,0.07)", animationDelay: `${(i % 10) * 0.05 + Math.floor(i / 10) * 0.03}s` }} />
         ))}
       </div>
     </div>
@@ -178,20 +177,20 @@ const STEPS = [
     next: "Next",
   },
   {
-    title: <>Ask <em>anything</em>. Upload a screenshot.</>,
-    sub: "Answers come only from PubMed and trusted health sites like the CDC, NHS and Mayo Clinic. AI help is always labeled.",
-    art: AskDemo,
+    title: <>Look up <em>anything</em> you've heard.</>,
+    sub: "If we haven't rated it yet, MedCheck searches PubMed and other health research databases and shows you the studies.",
+    art: SearchDemo,
     next: "Next",
   },
   {
     title: <>Learn it, and <em>keep</em> it.</>,
-    sub: "Build a streak with the daily quiz and watch your progress add up on the Saved tab.",
+    sub: "Build a streak with the daily quiz and watch your progress add up in your Library.",
     art: StreakDemo,
     next: "Let's start",
   },
 ];
 
-export default function Welcome({ onDone, onAsk }) {
+export default function Welcome({ onDone }) {
   const [step, setStep] = useState(0);
   const heading = useRef(null);
   const last = step === STEPS.length - 1;
@@ -246,15 +245,9 @@ export default function Welcome({ onDone, onAsk }) {
 
         <div className="wt-actions">
           <button className="welcome-primary" onClick={() => (last ? finish(onDone) : setStep(step + 1))}>
-            {last && <Sparkles size={16} aria-hidden="true" style={{ marginRight: 6, verticalAlign: -2 }} />}
             {next}
           </button>
-          {last && (
-            <button className="welcome-secondary" onClick={() => finish(onAsk)}>
-              Ask a question first
-            </button>
-          )}
-          <p style={{ fontFamily: SANS, fontSize: 12, color: "rgba(244,239,230,0.55)", textAlign: "center", margin: "12px 0 0" }}>
+          <p style={{ fontFamily: SANS, fontSize: 12, color: "rgba(234,240,251,0.55)", textAlign: "center", margin: "12px 0 0" }}>
             MedCheck is for learning, not medical advice.
           </p>
         </div>

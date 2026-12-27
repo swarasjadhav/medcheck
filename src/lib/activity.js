@@ -1,5 +1,5 @@
 // Your progress: what you've read and how you did in the quiz, kept only on this device.
-// Powers the "Your progress" card on the Saved screen (streak, this week's chart, the 12-week grid).
+// Powers the "Your progress" card in the Library (streak, this week's chart, the 12-week grid).
 // Nothing here is sent anywhere.
 
 const KEY = "medcheck.activity.v1";

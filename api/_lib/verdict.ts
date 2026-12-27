@@ -122,7 +122,9 @@ export function assess(input: {
       used.length - reviews - trials - websites && plural(used.length - reviews - trials - websites, "study that watched people", "studies that watched people"),
       websites && plural(websites, "health organization page")].filter(Boolean) as string[];
     why.push(`We counted ${plural(used.length, "source")} that tested this claim in people: ${list(kinds)}.`);
-    why.push(`${count("supports")} found what the claim says, ${count("against")} found no effect or the opposite, ${count("mixed")} had mixed results and ${count("unclear")} didn't give a clear answer.`);
+    const told = ([["supports", "found what the claim says"], ["against", "found no effect or the opposite"], ["mixed", "had mixed results"], ["unclear", "didn't give a clear answer"]] as const)
+      .filter(([f]) => count(f) > 0).map(([f, words]) => `${count(f)} ${words}`);
+    why.push(`${list(told)}.`);
   } else why.push("We found no studies in people that tested this claim well enough to count.");
   if (lab) why.push(`${plural(lab, "lab or animal study", "lab or animal studies")} looked at it too. ${lab === 1 ? "It" : "They"} can suggest how something works, but not whether it happens in people's lives, so ${lab === 1 ? "it doesn't" : "they don't"} count toward the verdict.`);
   else if (uncounted > 0) why.push(`${plural(uncounted, "more paper")} about it didn't count toward the verdict, because case reports and opinion reviews can't test a claim.`);

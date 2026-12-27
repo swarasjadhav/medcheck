@@ -59,7 +59,7 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, o
       if (digest.status === "digest" || digest.status === "not_enough") {
         links = [];
         // No study tests the claim itself: there's nothing to rate, so the slow rating isn't started.
-        const rate = digest.status === "digest" && digest.direct_count > 0;
+        const rate = digest.status === "digest" && digest.direct_count > 0 && !digest.incomplete;
         replace(id, { kind: "links", links, digest, pending: rate });
         ready();
         if (!rate) return;
@@ -71,6 +71,7 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, o
         replace(id, { kind: "text", text: digest.message });
         return;
       } else if (digest.status !== "advice") {
+        // A dose or emergency message, or a search that didn't finish.
         replace(id, { kind: "ai", out: digest });
         return;
       }
@@ -328,7 +329,7 @@ function QuickLinks({ m, topics, onOpenTopic, onAsk }) {
   if (m.digest) {
     return (
       <div>
-        {m.digest.status === "digest" ? <DigestView out={m.digest} onAsk={onAsk} /> : <p style={{ margin: "0 0 8px" }}>{m.digest.message}</p>}
+        {m.digest.status === "digest" ? <DigestView out={m.digest} onAsk={onAsk} claim={m.question} folds={!m.out?.answer} /> : <p style={{ margin: "0 0 8px" }}>{m.digest.message}</p>}
         {m.pending && (
           <p style={{ margin: "8px 0 0", display: "flex", alignItems: "center", gap: 8, ...muted }}>
             <Bot size={16} aria-hidden="true" /> I'm also working out a checked rating. That takes a few minutes, and you can keep chatting.

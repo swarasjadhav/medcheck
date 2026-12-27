@@ -7,6 +7,7 @@ import { COLORS, SANS, SERIF, ClaimRow, ScreenTitle, SectionLabel, secondaryButt
 import { requestClaim } from "../lib/reports.js";
 import { useAiAnswersOn } from "../AiAnswer.jsx";
 import ScreenshotCheck from "../ScreenshotCheck.jsx";
+import { ScholarLink } from "../ResearchDetails.jsx";
 import ResearchSummary from "../ResearchSummary.jsx";
 
 // Shown when we haven't reviewed a claim, so people can check it themselves.
@@ -82,6 +83,7 @@ function NotReviewedCard({ query, closeOnly, aiOn, user, onGoToAccount, topics, 
         Search PubMed for it <ExternalLink size={14} aria-hidden="true" />
         <span className="sr-only">(opens in a new window)</span>
       </a>
+      <div><ScholarLink claim={query} /></div>
       <AskTheTeam query={query} />
     </div>
   );

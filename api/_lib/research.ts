@@ -393,7 +393,7 @@ export async function research(claim: string, deps: ResearchDeps = realDeps(), o
     const s = screen({ title: r.title, abstract: r.abstract, kind, retracted: isRetracted(r) }, claim, ideas, terms, hitCount.get(r.pmid));
     return {
       key: `pmid:${r.pmid}`, pmid: r.pmid, ...(r.pmcid ? { pmcid: r.pmcid } : {}), ...(r.doi ? { doi: r.doi } : {}),
-      title: r.title, journal: r.journal, year: r.year, url: pubmedUrl(r.pmid), kind,
+      title: r.title, journal: r.journal.split(" : ")[0], year: r.year, url: pubmedUrl(r.pmid), kind,
       foundIn: [...(have.has(r.pmid) ? ["PubMed" as const] : []), ...(inEpmc.has(r.pmid) ? ["Europe PMC" as const] : [])],
       ...s, text: r.abstract ? "abstract" : "none", ...(r.notice ? { notice: r.notice } : {}), read: false,
     };

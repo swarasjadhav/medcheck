@@ -5,6 +5,7 @@ import React, { useEffect, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { callApi } from "./lib/api.js";
 import { COLORS, SANS, SectionLabel } from "./ui.jsx";
+import { IncompleteNote, ResearchFolds } from "./ResearchDetails.jsx";
 import { isTrustedLink } from "./lib/trusted-sites.js";
 
 // Only links to the research databases and the trusted health websites are ever shown.
@@ -13,7 +14,7 @@ export const SAFE_SOURCE_LINK = { test: (url) => isTrustedLink(url) };
 const GROUPS = [
   { source: "MedlinePlus", label: "Health pages from MedlinePlus (NIH)" },
   { source: "PubMed", label: "Studies from PubMed" },
-  { source: "Europe PMC", label: "More studies from Europe PMC" },
+  { source: "Europe PMC", label: "More papers from Europe PMC" },
   { source: "ClinicalTrials.gov", label: "Trials testing this, from ClinicalTrials.gov" },
   { source: "Health website", label: "Trusted health websites" },
 ];
@@ -22,6 +23,7 @@ const GROUPS = [
 export function useSourceSearch(query, delayMs = 700) {
   const [state, setState] = useState({ step: "idle", links: [] });
   const claim = query.trim();
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     if (claim.split(/\s+/).length < 2 || claim.length < 5) { setState({ step: "idle", links: [] }); return; }
     let live = true;
@@ -29,15 +31,15 @@ export function useSourceSearch(query, delayMs = 700) {
     const t = setTimeout(() => {
       callApi("check-sources", { claim: claim.slice(0, 200) }).then(
         (out) => live && setState({
-          step: "done", status: out.status, message: out.message,
+          step: "done", status: out.status, message: out.message, research: out.research, incomplete: out.incomplete,
           links: (out.links || []).filter((l) => SAFE_SOURCE_LINK.test(String(l.url))),
         }),
         (e) => live && setState({ step: "error", links: [], error: e.message }),
       );
     }, delayMs);
     return () => { live = false; clearTimeout(t); };
-  }, [claim, delayMs]);
-  return state;
+  }, [claim, delayMs, tries]);
+  return { ...state, again: () => setTries((n) => n + 1) };
 }
 
 export function SourceList({ links }) {
@@ -80,8 +82,9 @@ export default function SourceResults({ query }) {
       {s.step === "done" && s.status === "advice" && (
         <p role="status" style={{ margin: 0 }}>This sounds like a question about your own health, so we don't search for it. Please ask a doctor or pharmacist.</p>
       )}
-      {s.step === "done" && s.status === "links" && !s.links.length && (
-        <p role="status" style={{ margin: 0 }}>We didn't find articles that match every word of this claim. Try fewer or simpler words.</p>
+      {s.step === "done" && <IncompleteNote text={s.incomplete} onRetry={s.again} />}
+      {s.step === "done" && s.status === "links" && !s.links.length && !s.incomplete && (
+        <p role="status" style={{ margin: 0 }}>We searched and didn't find articles close to this claim. That doesn't mean it's true or false. Try fewer or simpler words.</p>
       )}
       {s.links.length > 0 && (
         <>
@@ -94,6 +97,7 @@ export default function SourceResults({ query }) {
           </p>
         </>
       )}
+      {s.step === "done" && <ResearchFolds research={s.research} claim={query} />}
     </div>
   );
 }

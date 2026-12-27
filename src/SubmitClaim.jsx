@@ -40,7 +40,7 @@ export default function SubmitClaim({ user, onGoToAccount, onOpenTopic, onClaims
   if (!aiOn) {
     return (
       <p style={{ marginTop: 16, fontFamily: SANS, fontSize: 13, color: COLORS.muted }}>
-        Soon you'll be able to add a health claim you saw online, and the AI will check it against trusted sources. It isn't turned on in this version of the app yet.
+        Adding a claim you saw online is paused while we choose a new AI service. You can still search for it above and ask our team to check it.
       </p>
     );
   }

@@ -14,7 +14,7 @@ import { draftFromEvidence } from "./_lib/evidence-draft.js";
 import { getEvidence, publicEvidence, type PublicEvidence } from "./_lib/evidence.js";
 import { runDigest } from "./_lib/digest.js";
 import { questionKey } from "./_lib/same-question.js";
-import { makeGen } from "./_lib/gemini.js";
+import { geminiReady, makeGen } from "./_lib/gemini.js";
 import { makeFindSites } from "./_lib/sites.js";
 import { CACHE_DAYS, runAnswer, runQuick, type StoredAnswer } from "./_lib/answer.js";
 import { linksFrom, quickSearch, sourcesFrom } from "./_lib/quicklinks.js";
@@ -34,7 +34,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!startPost(req, res)) return;
   if (process.env.AI_ANSWERS_ENABLED !== "true") return res.status(503).json({ error: "AI answers are turned off right now." });
   const admin = adminClient();
-  if (!admin || !process.env.GEMINI_API_KEY) return res.status(503).json({ error: "AI answers aren't set up yet." });
+  if (!admin || !geminiReady()) return res.status(503).json({ error: "AI answers aren't set up yet." });
   const user = await userFromRequest(admin, req);
   const gen = makeGen();
   const limit = Math.max(0, Number(process.env.AI_DAILY_LIMIT_PER_USER ?? "3")) || 3;

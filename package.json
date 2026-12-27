@@ -15,6 +15,7 @@
     "app:ios": "npx cap open ios"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@capacitor/android": "^8.6.3",
     "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.6.3",

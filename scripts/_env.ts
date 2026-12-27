@@ -17,6 +17,7 @@ export function db() {
 }
 
 export function gemini() {
-  need("GEMINI_API_KEY");
+  if (process.env.CLAUDE_TEAM_DRAFTS === "true") need("ANTHROPIC_API_KEY");
+  else need("GEMINI_API_KEY");
   return makeGen();
 }

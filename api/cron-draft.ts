@@ -21,7 +21,7 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { makeGen } from "./_lib/gemini.js";
+import { geminiReady, makeGen } from "./_lib/gemini.js";
 import { envSettings, filterNewClaims, pickTopics, pickWellStudied, runNightly, type Existing } from "./_lib/autodraft.js";
 import { FINDING, NIGHTLY_RUN, IDEA_LIST_RUN, makeDraftJob, THIN, utcMidnight } from "./_lib/draftjob.js";
 import { brainstormClaims, findPopularClaims, pagesForToday, parsePageList } from "./_lib/popular.js";
@@ -49,7 +49,7 @@ async function monitor(res: VercelResponse) {
   const started = Date.now(), timeLeftMs = () => 280_000 - (Date.now() - started);
   const settings = envSettings(process.env);
   const { data: on } = await admin.rpc("ai_answers_enabled");
-  const useAi = settings.enabled && on === true && Boolean(process.env.GEMINI_API_KEY);
+  const useAi = settings.enabled && on === true && geminiReady();
   const gen = useAi ? makeGen() : null;
   const job = gen ? makeDraftJob(admin, gen, MONITOR_RUN) : null;
   const totals = job ? await job.totals(utcMidnight()) : { finished: 0 };
@@ -84,7 +84,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const settings = envSettings(process.env);
   if (!settings.enabled) return res.status(200).json({ ran: false, reason: "AI_CRON_ENABLED isn't true." });
   const admin = adminClient();
-  if (!admin || !process.env.GEMINI_API_KEY) return res.status(500).json({ error: "The AI isn't set up yet." });
+  if (!admin || !geminiReady()) return res.status(500).json({ error: "The AI isn't set up yet." });
   // No safety test recorded, or the AI switch off: don't spend anything.
   const { data: on } = await admin.rpc("ai_answers_enabled");
   if (on !== true) return res.status(200).json({ ran: false, reason: "Turn on the AI switch (after the safety test passes) first." });

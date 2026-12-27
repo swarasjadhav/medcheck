@@ -26,6 +26,14 @@ export function coverageLines(c = {}, trials = null) {
   ].filter(([, v]) => typeof v === "number").map(([label, v]) => ({ label, value: v.toLocaleString("en-US") }));
 }
 
+/** The few counts shown above a search's results. The full list is under Search Transparency. */
+export function coverageSummary(research) {
+  const c = research?.coverage || {};
+  const answered = (research?.databases || []).filter((d) => d.status === "ok" || d.status === "partial").length;
+  return [["Databases searched", answered || null], ["Records found", c.discovered], ["Repeats removed", c.duplicates], ["Papers screened", c.screened], ["Best matches", c.read]]
+    .filter(([, v]) => typeof v === "number").map(([label, v]) => ({ label, value: v.toLocaleString("en-US") }));
+}
+
 const FINDINGS = { supports: "Supports the claim", against: "Goes against the claim", mixed: "Mixed results", unclear: "No clear answer" };
 /** Papers grouped the way people need them: tests of the claim, disagreeing ones, background, the rest. */
 export function groupPapers(papers = [], rated = false) {

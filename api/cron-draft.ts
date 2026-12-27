@@ -49,7 +49,7 @@ async function monitor(res: VercelResponse) {
   const started = Date.now(), timeLeftMs = () => 280_000 - (Date.now() - started);
   const settings = envSettings(process.env);
   const { data: on } = await admin.rpc("ai_answers_enabled");
-  const useAi = settings.enabled && on === true && Boolean(process.env.GEMINI_API_KEY);
+  const useAi = settings.enabled && on === true && geminiReady();
   const gen = useAi ? makeGen() : null;
   const job = gen ? makeDraftJob(admin, gen, MONITOR_RUN) : null;
   const totals = job ? await job.totals(utcMidnight()) : { finished: 0 };

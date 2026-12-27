@@ -3,7 +3,7 @@
 // claim only show when it's on.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import SubmitClaim from "../SubmitClaim.jsx";
-import { ArrowRight, ArrowUpRight, ClipboardPaste, ExternalLink, Lightbulb, Search, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, ClipboardPaste, ExternalLink, Lightbulb, Phone, Search, X } from "lucide-react";
 import { sameClaims, searchTopics } from "../lib/search.js";
 import { COLORS, SANS, SERIF, ClaimRow, SectionLabel, primaryButton, secondaryButton } from "../ui.jsx";
 import { requestClaim } from "../lib/reports.js";
@@ -63,21 +63,17 @@ function NotReviewedCard({ query, closeOnly, aiOn, user, onGoToAccount, topics, 
   return (
     <div
       style={{
-        padding: "20px 18px",
         fontFamily: SANS,
         color: COLORS.muted,
         fontSize: 14,
         lineHeight: 1.6,
-        background: COLORS.white,
-        border: `1px solid ${COLORS.border}`,
-        borderRadius: 12,
         marginBottom: 16,
       }}
     >
-      <h2 style={{ fontFamily: SERIF, fontSize: 17, fontWeight: 600, color: COLORS.dark, margin: "0 0 6px" }}>
+      <h2 style={{ fontFamily: SERIF, fontSize: 24, fontWeight: 700, letterSpacing: -0.7, color: COLORS.dark, margin: "0 0 6px" }}>
         What the research says
       </h2>
-      <p style={{ margin: "0 0 10px", fontSize: 13 }}>The MedCheck team hasn't reviewed this claim yet, so here's what we found in trusted health sources.</p>
+      <p style={{ margin: "0 0 18px", fontSize: 14.5 }}>The MedCheck team hasn't reviewed this claim yet, so here's what we found in trusted health sources.</p>
       <ResearchSummary query={query} user={user} aiOn={aiOn} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} onClaimsAdded={onClaimsAdded} />
       <div style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 600, color: COLORS.dark, marginBottom: 6 }}>
         <Lightbulb size={15} aria-hidden="true" /> Check it yourself
@@ -238,7 +234,12 @@ export default function FactCheckScreen({ topics, onOpenTopic, user = null, onGo
           {searched ? (nothingFound ? "No reviewed claims match." : `${results.length} claims found.`) : ""}
         </p>
         {crisis && (
-          <p role="alert" style={{ margin: "0 0 20px", padding: "16px 18px", borderRadius: 14, background: COLORS.warnBg, border: `1px solid ${COLORS.warnLine}`, color: COLORS.warnText, fontSize: 15, lineHeight: 1.55 }}>{crisis}</p>
+          <div role="alert" style={{ margin: "0 0 20px", padding: "16px 18px", borderRadius: 14, background: COLORS.warnBg, border: `1px solid ${COLORS.warnLine}`, color: COLORS.warnText, fontSize: 15, lineHeight: 1.55 }}>
+            <p style={{ margin: "0 0 12px" }}>{crisis}</p>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              {["988", "911"].map((n) => <a key={n} href={`tel:${n}`} style={{ ...secondaryButton, textDecoration: "none" }}><Phone size={15} aria-hidden="true" /> Call {n}</a>)}
+            </div>
+          </div>
         )}
         {link && (
           <p role="status" style={{ margin: 0, fontSize: 15, lineHeight: 1.55, color: COLORS.body }}>

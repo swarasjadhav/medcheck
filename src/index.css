@@ -1089,3 +1089,32 @@ a {
   -webkit-line-clamp: 5;
   overflow: hidden;
 }
+
+/* Research coverage on a search's results. */
+.coverage {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(86px, 1fr));
+  gap: 14px 16px;
+  margin: 0;
+  padding: 14px 0;
+  border-top: 1px solid var(--c-border);
+  border-bottom: 1px solid var(--c-border);
+}
+.coverage > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+}
+.coverage dt {
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--c-muted);
+}
+.coverage dd {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.6px;
+  color: var(--c-text);
+  font-variant-numeric: tabular-nums;
+}

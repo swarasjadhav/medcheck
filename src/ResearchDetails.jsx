@@ -5,7 +5,7 @@ import React, { useEffect, useState } from "react";
 import { AlertTriangle, BellRing, Bookmark, ExternalLink, RefreshCw } from "lucide-react";
 import { callApi } from "./lib/api.js";
 import { requestClaim, sendReport } from "./lib/reports.js";
-import { coverageLines, databaseLines, groupPapers, NOTICES, paperLine, scholarUrl, when } from "./lib/research-view.js";
+import { coverageLines, coverageSummary, databaseLines, groupPapers, NOTICES, paperLine, scholarUrl, when } from "./lib/research-view.js";
 import { isTrustedLink } from "./lib/trusted-sites.js";
 import { CONFIDENCE, VERDICTS } from "./lib/verdicts.js";
 import { markSeen, readSeen, updatedClaims } from "./lib/claim-updates.js";
@@ -66,6 +66,20 @@ export function IncompleteNote({ text, onRetry = null }) {
         {onRetry && <div><button type="button" onClick={onRetry} style={{ ...secondaryButton, marginTop: 8, display: "inline-flex", alignItems: "center", gap: 6 }}><RefreshCw size={14} aria-hidden="true" /> Search again</button></div>}
       </div>
     </div>
+  );
+}
+
+/** How much work is behind the answer, always visible. Every number comes from this search. */
+export function ResearchCoverage({ research }) {
+  const items = coverageSummary(research);
+  if (items.length < 2) return null;
+  return (
+    <section aria-label="Research coverage" style={{ margin: "0 0 18px" }}>
+      <SectionLabel>Research coverage</SectionLabel>
+      <dl className="coverage">
+        {items.map((x) => <div key={x.label}><dt>{x.label}</dt><dd>{x.value}</dd></div>)}
+      </dl>
+    </section>
   );
 }
 

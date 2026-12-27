@@ -5,7 +5,7 @@ import React, { useEffect, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { callApi } from "./lib/api.js";
 import { COLORS, SANS, SectionLabel } from "./ui.jsx";
-import { IncompleteNote, ResearchFolds } from "./ResearchDetails.jsx";
+import { IncompleteNote, ResearchCoverage, ResearchFolds } from "./ResearchDetails.jsx";
 import { isTrustedLink } from "./lib/trusted-sites.js";
 
 // Only links to the research databases and the trusted health websites are ever shown.
@@ -69,7 +69,7 @@ export function SourceList({ links }) {
   );
 }
 
-/** The articles block on the Fact Check screen. */
+/** The articles block on the Check page. */
 export default function SourceResults({ query }) {
   const s = useSourceSearch(query);
   if (s.step === "idle") return null;
@@ -86,6 +86,7 @@ export default function SourceResults({ query }) {
       {s.step === "done" && s.status === "links" && !s.links.length && !s.incomplete && (
         <p role="status" style={{ margin: 0 }}>We searched and didn't find articles close to this claim. That doesn't mean it's true or false. Try fewer or simpler words.</p>
       )}
+      {s.step === "done" && <ResearchCoverage research={s.research} />}
       {s.links.length > 0 && (
         <>
           <p style={{ margin: "0 0 8px", fontSize: 13 }}>

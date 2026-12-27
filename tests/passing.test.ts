@@ -9,9 +9,9 @@ import { claimIdeas, countGoodStudies, ideasTerm, rankStudies } from "../api/_li
 import { CUT_OFF, sumRows, THIN } from "../api/_lib/draftjob.js";
 import { FILTERS, type PubMedRecord } from "../api/_lib/pubmed.js";
 import { applyFixes, checkAndFix } from "../api/_lib/repair.js";
-import { enoughToRate, type StudyNote } from "../api/_lib/rubric.js";
+import { enoughToRate, rate, type StudyNote } from "../api/_lib/rubric.js";
 import { mentionsAmount } from "../api/_lib/safety.js";
-import { judge, verifyDraft } from "../api/_lib/verify.js";
+import { CheckSentencesSchema, judge, verifyDraft } from "../api/_lib/verify.js";
 import { saysUnclear } from "../src/lib/rating-check.js";
 import { fakeAsk, GOOD_SUMMARY, RECORDS, SUPPORTING_NOTES } from "./helpers.js";
 
@@ -117,7 +117,7 @@ test("a rating that disagrees with the draft's own text goes to a person, and is
     return { rating, short: "", readers: { first: [n], second: [n], second_category: "general_health_claim" } } as never;
   };
   const reasons = (rating: string, direction: string, reads_as: "claim_holds" | "claim_is_wrong" | "not_settled") =>
-    judge({ reads_as, sentences: [], problems: [] }, draft(rating, direction), 0);
+    judge({ reads_as, reads_as_why: "", sentences: [], problems: [] }, draft(rating, direction), 0);
   assert.deepEqual(reasons("contradicts", "contradicts", "claim_is_wrong").reasons, []);
   assert.deepEqual(reasons("unclear", "unclear", "not_settled").reasons, []);
   assert.match(reasons("contradicts", "contradicts", "claim_holds").reasons.join(), /reads as if the claim holds, but the rating is Contradicts/);
@@ -198,4 +198,29 @@ test("new claims: the best studied first, thin ones skipped, and a busy PubMed s
 test("a skipped claim is remembered but doesn't use up the night's number", () => {
   const row = (claim_text: string, outcome: string) => ({ claim_text, checker: { outcome }, est_cost_usd: 0 });
   assert.deepEqual(sumRows([row("A", THIN), row("B", CUT_OFF), row("C", "no draft: no evidence")]), { tried: 1, spent_usd: 0, done: ["A", "B", "C"], finished: 1 });
+});
+
+// ---- From the Dec 27 accuracy test ----
+
+test("one study against a claim doesn't make it False when other good studies couldn't tell", () => {
+  // Claim 7, "8 glasses of water a day": one review against, two that couldn't tell. The team says Unclear.
+  const water = [note({ direction: "contradicts", link_only: true }), note({ pmid: "2", direction: "unclear" }), note({ pmid: "3", direction: "unclear" })];
+  const r = rate(water);
+  assert.equal(r.rating, "unclear");
+  assert.match(r.trace.at(-1)!, /Only one study goes against it/);
+  // A second study against it settles it, and so does one review with nothing else in doubt.
+  assert.equal(rate([...water, note({ pmid: "4", direction: "no_effect" })]).rating, "contradicts");
+  assert.equal(rate([water[0]]).rating, "contradicts");
+});
+
+test("false claims from the accuracy test are searched under the names papers use", () => {
+  const first = (c: string) => claimIdeas(c).map((i) => i[0]);
+  assert.deepEqual(first("Antibiotics can treat colds and the flu"), ["antibiotics", "colds and the flu"]);
+  assert.deepEqual(first("Cold weather directly causes you to catch a cold"), ["cold weather", "catch a cold"]);
+  // "Dirty skin" and "washing" are one idea here, not two.
+  assert.deepEqual(first("Acne is caused by dirty skin, so washing more will clear it"), ["acne", "dirty skin"]);
+});
+
+test("the checker reads every sentence, and says why, before it says how the text reads", () => {
+  assert.deepEqual(Object.keys(CheckSentencesSchema.shape), ["sentences", "problems", "reads_as_why", "reads_as"]);
 });

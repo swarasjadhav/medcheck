@@ -60,6 +60,7 @@ export const NOTE_RULES = `How to write each note:
 - no_effect: the study tested what the claim says and found no link or no effect. For "X causes Y" or "X helps Y", a study finding X doesn't change Y is no_effect.
 - mixed: some of its results support the claim and some don't. unclear: it doesn't say.
 - Example, for the claim "Coffee causes heart attacks": a review finding no link between coffee and heart attacks is no_effect, never supports, even though it agrees the claim is wrong.
+- Example, for the claim "Raw milk is safer than pasteurized milk": a review of illnesses caused by raw milk is contradicts, never supports. A study can agree that a topic matters and still go against the claim.
 - relevant: true if the study looks at the claim's cause or treatment (or something very close to it) and the claim's outcome, whatever it found, including studies that found no effect. False only if it is about a different cause, treatment or outcome.
 - Match the claim's key words, not just its topic:
   - A claim that something cures or treats a disease is tested only by studies that treat people who have it. Studies of risk or prevention are not about it (relevant: false).

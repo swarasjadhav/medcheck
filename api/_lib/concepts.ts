@@ -57,6 +57,17 @@ export const SAME_IDEA: string[][] = [
   ["energy drinks", "energy drink"],
   ["learning styles", "learning style"],
   ["pickle juice"],
+  ["colds and the flu", "colds and flu", "cold and flu", "common cold", "influenza", "upper respiratory tract infections"],
+  ["catch a cold", "catching a cold", "get a cold", "colds", "common cold", "respiratory infection", "respiratory tract infection"],
+  ["flu", "influenza"],
+  ["cold weather", "cold exposure", "cold temperature", "low temperature", "chilling"],
+  ["dirty skin", "washing", "face washing", "cleansing", "cleanser"],
+  ["knuckles", "knuckle cracking", "joint cracking"],
+  ["herbal", "herbal medicine", "herbal products", "dietary supplements"],
+  ["safer", "safety", "adverse effects", "toxicity"],
+  ["detox", "detoxification", "juice cleanse", "juice cleanses", "cleanses"],
+  ["carrots", "carrot", "beta-carotene", "vitamin a"],
+  ["night vision", "dark adaptation", "night blindness"],
   ["dim light", "low light", "poor lighting", "illumination"],
   ["coconut water"],
   ["muscle memory"],
@@ -69,7 +80,8 @@ const WORDING = new Set(("works work well single day days every just real instan
   "need needed needs higher lower raises lowers increases increase reduces reduce improves improve boosts boost " +
   "prevents prevent stops stop linked aids aid plain common healthy unhealthy harmful " +
   "drink drinking eat eating take taking wear wearing use using before after like way dont cant system " +
-  "protect protects avoid state mind").split(" "));
+  "protect protects avoid state mind treat treats treated directly automatically dramatically permanently " +
+  "caused clear body your remove removes").split(" "));
 
 const MAX_IDEAS = 4;
 const flat = (s: string) => ` ${s.toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9-]+/g, " ").trim()} `;
@@ -84,6 +96,11 @@ export function claimIdeas(claim: string): string[][] {
   for (const { name, group } of names) {
     const at = left.indexOf(` ${name} `);
     if (at < 0) continue;
+    // Two names for one idea in the same claim ("dirty skin ... washing") are one idea.
+    if (found.some((f) => f.names.length === group.length && group.every((n) => f.names.includes(n)))) {
+      left = left.replace(` ${name} `, " ");
+      continue;
+    }
     found.push({ at, names: [name, ...group.filter((n) => n !== name)] });
     // Blanked out, not removed, so the other words keep their places.
     left = left.slice(0, at + 1) + " ".repeat(name.length) + left.slice(at + 1 + name.length);
@@ -91,6 +108,7 @@ export function claimIdeas(claim: string): string[][] {
   for (const word of quickWords(left, 12)) {
     if (WORDING.has(word) || word === "health") continue;
     const group = SAME_IDEA.find((g) => g.includes(word));
+    if (group && found.some((f) => group.every((n) => f.names.includes(n)))) continue;
     const at = left.indexOf(` ${word} `);
     found.push({ at: at < 0 ? left.length : at, names: [word, ...(group ?? []).filter((n) => n !== word)] });
   }

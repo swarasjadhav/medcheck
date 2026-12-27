@@ -38,7 +38,6 @@ Judge only from the abstracts and website pages you are given. When in doubt, ma
 const READS_AS = ["claim_holds", "claim_is_wrong", "not_settled"] as const;
 
 export const CheckSentencesSchema = z.object({
-  reads_as: z.enum(READS_AS),
   sentences: z.array(z.object({
     index: z.number().int(),
     verdict: z.enum(["supported", "partly_supported", "not_supported", "contradicted"]),
@@ -49,6 +48,10 @@ export const CheckSentencesSchema = z.object({
     index: z.number().int(),
     reason: z.string(),
   })),
+  // Last on purpose: the AI writes its answer in this order, so it has read every sentence, and said
+  // why, before it picks one.
+  reads_as_why: z.string(),
+  reads_as: z.enum(READS_AS),
 });
 export type CheckAnswer = z.infer<typeof CheckSentencesSchema>;
 
@@ -231,7 +234,9 @@ export async function verifyDraft(claim: string, draft: Draft, deps: VerifyDeps 
       `- gives_personal_advice: a sentence tells the reader what to do.\n` +
       `- missing_important_caution: the sources give a safety warning a reader needs, and no sentence has it.\n` +
       `Last, "reads_as": reading only the numbered sentences, what would a reader conclude about the claim exactly as it is worded? ` +
-      `claim_holds: it is true, or partly or somewhat true. claim_is_wrong: it is false. not_settled: the research is mixed, thin or doesn't answer it.\n` +
+      `claim_holds: it is true, or partly or somewhat true. claim_is_wrong: it is false. not_settled: the research is mixed, thin, limited, inconclusive or doesn't answer it, even if some studies found an effect. ` +
+      `Compare with the claim's own words: for the claim "Raw milk is safer than pasteurized milk", sentences saying raw milk can carry germs mean claim_is_wrong. ` +
+      `First say why in one short sentence in "reads_as_why", restating the claim.\n` +
       `${wrap("claim", claim)}\n${wrap("sentences", numbered)}\n${abstracts}\n${websites}`, 8000);
     tokens.input += res.usage.input_tokens;
     tokens.output += res.usage.output_tokens;

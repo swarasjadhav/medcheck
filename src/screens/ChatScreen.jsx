@@ -32,7 +32,7 @@ const AI_OFF = "This claim isn't in MedCheck yet, and AI summaries aren't turned
 
 let saved = []; // keeps the conversation while switching screens, until the app is closed
 
-export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, onClaimsAdded }) {
+export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount }) {
   const aiOn = useAiAnswersOn();
   const [messages, setMessages] = useState(saved);
   const [text, setText] = useState("");
@@ -100,7 +100,6 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, o
     }
     try {
       const out = await callApi("ai-answer", { claim: question });
-      if (out.status === "added") onClaimsAdded?.();
       replace(id, links ? { kind: "links", links, pending: false, out } : { kind: "ai", out });
     } catch (e) {
       if (e.message === "consent_needed") replace(id, { kind: "consent" });
@@ -220,9 +219,9 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, o
           maxLength={200}
           autoComplete="off"
           enterKeyHint="send"
-          style={{ flex: 1, minHeight: 44, border: `1px solid ${COLORS.border}`, borderRadius: 999, padding: "0 16px", fontFamily: SANS, fontSize: 16, color: COLORS.dark, background: COLORS.bg }}
+          style={{ flex: 1, minWidth: 0, minHeight: 44, border: `1px solid ${COLORS.border}`, borderRadius: 999, padding: "0 16px", fontFamily: SANS, fontSize: 16, color: COLORS.dark, background: COLORS.bg }}
         />
-        <button type="submit" aria-label="Send" disabled={busy || !text.trim()} style={{ width: 44, height: 44, borderRadius: 999, border: "none", background: COLORS.teal, color: COLORS.white, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", opacity: busy || !text.trim() ? 0.6 : 1 }}>
+        <button type="submit" aria-label="Send" disabled={busy || !text.trim()} style={{ flexShrink: 0, width: 44, height: 44, borderRadius: 999, border: "none", background: COLORS.teal, color: COLORS.white, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", opacity: busy || !text.trim() ? 0.6 : 1 }}>
           <Send size={18} aria-hidden="true" />
         </button>
       </form>

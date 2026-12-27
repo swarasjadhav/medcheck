@@ -90,8 +90,6 @@ export function envSettings(env: Record<string, string | undefined>) {
     dailyBudgetUsd: num(env.AI_CRON_DAILY_BUDGET_USD, 1, 20),
     dailyIdeas: Math.floor(num(env.AI_CRON_DAILY_IDEAS, 25, 50)),
     ideaListBudgetUsd: num(env.AI_IDEA_LIST_BUDGET_USD, 6, 50),
-    /** Publish nightly drafts that pass the AI double-check without waiting for the team. Off by default. */
-    autoPublish: (env.AI_CRON_AUTO_PUBLISH ?? "").trim().toLowerCase() === "true",
   };
 }
 

@@ -1,7 +1,7 @@
 // Settings that differ between the live site, Vercel previews and the phone apps.
 // Set them in Vercel (Project → Settings → Environment Variables) and in a
 // .env.local file on your laptop. See .env.example for the full list.
-const env = import.meta.env;
+const env = import.meta.env || {}; // empty in the unit tests, which run without Vite
 
 // Supabase (accounts and saved claims). If these are empty, the app still works:
 // sign-in is hidden and saved claims stay on the device.

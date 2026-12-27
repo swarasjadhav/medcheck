@@ -176,6 +176,12 @@ async function main() {
     await writeFile(new URL("index.html", dir), html);
   }
 
+  // Vercel sends 404.html, with a real 404 status, for any address the site doesn't have.
+  await writeFile(
+    new URL("404.html", DIST),
+    template.replace(SEO_BLOCK, '<title>Page not found · MedCheck</title>\n    <meta name="robots" content="noindex" />')
+  );
+
   // One page per claim.
   for (const topic of TOPICS) {
     const level = EVIDENCE_LEVELS[topic.verdict].label;

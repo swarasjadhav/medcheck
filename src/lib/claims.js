@@ -3,6 +3,7 @@
 import { TOPICS } from "../topics-data.js";
 import { noDashes } from "./no-dashes.js";
 import { supabase } from "./supabase.js";
+import { usableClaims } from "./usable-claims.js";
 
 const CACHE_KEY = "medcheck.claims.v1";
 
@@ -31,8 +32,8 @@ export function rowToTopic(row) {
 
 export function cachedClaims() {
   try {
-    const saved = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
-    if (Array.isArray(saved) && saved.length) return saved;
+    const saved = usableClaims(JSON.parse(localStorage.getItem(CACHE_KEY) || "null"));
+    if (saved.length) return saved;
   } catch {
     // ignore a broken cache
   }
@@ -47,8 +48,9 @@ export async function loadClaims() {
       .select("id, claim, aliases, verdict, short, explanation, limitations, would_change, caution, reviewed_on, ai_assisted, checked_by, published_at, sources(position, title, publisher, year, url, pmid, study_type)")
       .order("published_at", { ascending: true });
     if (error) throw error;
-    if (!data || data.length === 0) return { topics: cachedClaims(), from: "device" };
-    const topics = data.map(rowToTopic);
+    const topics = usableClaims((data || []).map(rowToTopic));
+    // No claims at all means they were taken down, so an old saved copy must not bring them back.
+    if (!topics.length) return { topics: TOPICS, from: "built-in" };
     try {
       localStorage.setItem(CACHE_KEY, JSON.stringify(topics));
     } catch {

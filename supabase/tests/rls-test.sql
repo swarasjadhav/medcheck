@@ -58,6 +58,11 @@ insert into public.claim_drafts (id, claim_id, content, origin, status) values
   ('11111111-1111-1111-1111-111111111111', 'coffee-growth',
    '{"claim":"Coffee stunts your growth","verdict":"contradicts","short":"No good evidence it does.","explanation":"Studies have not found this.","limitations":"Few studies in teens.","would_change":"Large studies in teens.","aliases":["coffee and height"],"sources":[{"title":"A study","url":"https://pubmed.ncbi.nlm.nih.gov/123/","pmid":"123","year":2020}]}',
    'ai', 'in_review');
+select pg_temp.expect_error($q$insert into public.draft_reviews (draft_id, decision) values ('11111111-1111-1111-1111-111111111111', 'approve')$q$, 'draft marked AI by hand still needs someone else to approve it');
+reset role;
+-- The server sets ai_category when it saves a real AI draft.
+update public.claim_drafts set ai_category = 'general_health_claim' where id = '11111111-1111-1111-1111-111111111111';
+set role authenticated;
 select pg_temp.expect_error($q$update public.claim_drafts set status = 'published'$q$, 'mark published by hand');
 select pg_temp.expect_error($q$select public.publish_draft('11111111-1111-1111-1111-111111111111')$q$, 'publish with 0 approvals');
 insert into public.draft_reviews (draft_id, decision) values ('11111111-1111-1111-1111-111111111111', 'approve');
@@ -86,12 +91,18 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
 insert into public.claim_drafts (id, claim_id, content, origin, status) values
   ('22222222-2222-2222-2222-222222222222', 'no-sources',
    '{"claim":"Claim with no sources","verdict":"limited","short":"s","explanation":"e","limitations":"l","would_change":"w","sources":[]}', 'team', 'in_review');
+select pg_temp.expect_error($q$insert into public.draft_reviews (draft_id, decision) values ('22222222-2222-2222-2222-222222222222', 'approve')$q$, 'team author approves their own draft');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
 insert into public.draft_reviews (draft_id, decision) values ('22222222-2222-2222-2222-222222222222', 'approve');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
 select pg_temp.expect_error($q$select public.publish_draft('22222222-2222-2222-2222-222222222222')$q$, 'publish with no sources');
 insert into public.claim_drafts (id, claim_id, content, origin, status) values
   ('33333333-3333-3333-3333-333333333333', 'one-approval',
    '{"claim":"Claim with one approval","verdict":"limited","short":"s","explanation":"e","limitations":"l","would_change":"w","sources":[{"title":"T","url":"https://pubmed.ncbi.nlm.nih.gov/9/","pmid":"9"}]}', 'team', 'in_review');
+select pg_temp.expect_error($q$insert into public.draft_reviews (draft_id, decision) values ('33333333-3333-3333-3333-333333333333', 'approve')$q$, 'team author approves their own draft');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
 insert into public.draft_reviews (draft_id, decision) values ('33333333-3333-3333-3333-333333333333', 'approve');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
 select pg_temp.check(public.publish_draft('33333333-3333-3333-3333-333333333333') = 'one-approval', 'publish with 1 approval when setting is 1');
 reset role;
 
@@ -119,10 +130,8 @@ insert into public.claim_drafts (id, claim_id, content, origin, status, ai_categ
   ('55555555-5555-5555-5555-555555555555', 'some-medicine', :'aidraft', 'ai', 'in_review', 'treatment_or_medication_claim', true),
   ('66666666-6666-6666-6666-666666666666', 'pub-claim', :'aidraft', 'ai', 'in_review', 'general_health_claim', true),
   ('77777777-7777-7777-7777-777777777777', 'failed-check', :'aidraft', 'ai', 'in_review', 'general_health_claim', false);
-select pg_temp.expect_error($q$select public.auto_publish_ai_draft('44444444-4444-4444-4444-444444444444')$q$, 'auto-publish while switched off (the default)');
-update public.review_settings set ai_auto_publish = true;
-select pg_temp.expect_error($q$select public.auto_publish_ai_draft('44444444-4444-4444-4444-444444444444')$q$, 'auto-publish with no accuracy test recorded');
-update public.review_settings set accuracy_test_passed_on = current_date;
+update public.review_settings set ai_auto_publish = true, accuracy_test_passed_on = current_date;
+select pg_temp.expect_error($q$select public.auto_publish_ai_draft('44444444-4444-4444-4444-444444444444')$q$, 'server publishes an AI draft without a person, even with every switch on');
 reset role;
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
@@ -130,33 +139,34 @@ select pg_temp.expect_error($q$select public.auto_publish_ai_draft('44444444-444
 select pg_temp.expect_error($q$insert into public.claim_drafts (claim_id, content, origin, status, check_passed) values ('x-y', '{}', 'ai', 'in_review', true)$q$, 'team marks a draft as checked by hand');
 select pg_temp.expect_error($q$update public.claim_drafts set check_passed = true where id = '77777777-7777-7777-7777-777777777777'$q$, 'team flips check_passed by hand');
 reset role;
-set role service_role;
-select pg_temp.expect_error($q$select public.auto_publish_ai_draft('55555555-5555-5555-5555-555555555555')$q$, 'auto-publish a medicine claim');
-select pg_temp.expect_error($q$select public.auto_publish_ai_draft('66666666-6666-6666-6666-666666666666')$q$, 'auto-publish over a person-reviewed claim');
-select pg_temp.expect_error($q$select public.auto_publish_ai_draft('77777777-7777-7777-7777-777777777777')$q$, 'auto-publish when the double-check failed');
-reset role;
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
 update public.claim_drafts set content = jsonb_set(content, '{short}', '"edited"') where id = '44444444-4444-4444-4444-444444444444';
 reset role;
 select pg_temp.check(not (select check_passed from public.claim_drafts where id = '44444444-4444-4444-4444-444444444444'), 'editing clears the double-check');
-update public.claim_drafts set content = :'aidraft' where id = '44444444-4444-4444-4444-444444444444';
--- (the server re-runs the double-check on the new text, then sets this)
-update public.claim_drafts set check_passed = true where id = '44444444-4444-4444-4444-444444444444';
-set role service_role;
-select pg_temp.check(public.auto_publish_ai_draft('44444444-4444-4444-4444-444444444444') = 'walking-after-meals', 'auto-publish works when every condition holds');
-reset role;
+-- A claim from before 0011, when the AI check alone was enough.
+insert into public.claims (id, claim, verdict, short, explanation, limitations, would_change, status, ai_assisted, checked_by)
+values ('walking-after-meals', 'Walking after meals lowers blood sugar', 'limited', 's', 'e', 'l', 'w', 'published', true, 'ai_checker');
 select pg_temp.check((select ai_assisted and checked_by = 'ai_checker' from public.claims where id = 'walking-after-meals'), 'auto-published claim is marked not checked by a person');
 select pg_temp.check((select checked_by = 'team' from public.claims where id = 'one-approval'), 'approved claim is marked checked by a person');
 set role anon;
 select pg_temp.check((select count(*) from public.claims where id = 'walking-after-meals') = 1, 'public can see the labeled claim');
 reset role;
 
--- 9. Safety valve: 2 reports pause an AI-checked claim, not a team claim
+-- 9. Safety valve: reports from two people pause an AI-checked claim, not a team claim
+reset request.jwt.claim.sub;
 set role anon;
 insert into public.content_reports (claim_id, reason) values ('walking-after-meals', 'wrong'), ('walking-after-meals', 'wrong');
+select pg_temp.check((select count(*) from public.claims where id = 'walking-after-meals') = 1, 'signed-out reports alone never pause a claim');
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+insert into public.content_reports (claim_id, reason) values ('walking-after-meals', 'wrong');
+select pg_temp.expect_error($q$insert into public.content_reports (claim_id, reason) values ('walking-after-meals', 'wrong')$q$, 'same person reports the same claim twice');
+reset role;
+reset request.jwt.claim.sub;
+set role anon;
 insert into public.content_reports (claim_id, reason) values ('one-approval', 'wrong'), ('one-approval', 'wrong');
-select pg_temp.check((select count(*) from public.claims where id = 'walking-after-meals') = 0, '2 reports pause an AI-checked claim');
+select pg_temp.check((select count(*) from public.claims where id = 'walking-after-meals') = 0, 'reports from two people pause an AI-checked claim');
 select pg_temp.check((select count(*) from public.claims where id = 'one-approval') = 1, '2 reports do not pause a team claim');
 select pg_temp.expect_error($q$select count(*) from public.ai_checks$q$, 'public reads the check log');
 reset role;
@@ -235,5 +245,25 @@ set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';
 select pg_temp.check((select note from public.draft_reviews where draft_id = '88888888-8888-8888-8888-888888888888') = 'Nice sources', 'volunteer reads the team''s note on their draft');
 select pg_temp.check((select status from public.claim_drafts where id = '88888888-8888-8888-8888-888888888888') = 'published', 'volunteer sees their draft was published');
+reset role;
+-- 13. Limits on reports and requests
+reset request.jwt.claim.sub;
+set role anon;
+insert into public.content_reports (claim_id, reason) select 'limit-test', 'other' from generate_series(1, 10);
+select pg_temp.expect_error($q$insert into public.content_reports (claim_id, reason) values ('limit-test', 'other')$q$, '11th open signed-out report on one claim');
+select pg_temp.expect_error($q$insert into public.content_reports (claim_id, reason) select 'claim-' || n, 'other' from generate_series(1, 60) n$q$, 'flood of signed-out reports');
+reset role;
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+insert into public.claim_requests (claim_text) select 'request number ' || n from generate_series(1, 10) n;
+select pg_temp.expect_error($q$insert into public.claim_requests (claim_text) values ('one more request')$q$, '11th request in a day');
+reset role;
+-- 14. With one team account, that person can still publish what they wrote.
+delete from public.team_members where user_id = '00000000-0000-0000-0000-00000000000b';
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+insert into public.claim_drafts (id, claim_id, content, origin, status) values ('99999999-9999-9999-9999-999999999999', 'solo-claim', :'voldraft', 'team', 'in_review');
+insert into public.draft_reviews (draft_id, decision) values ('99999999-9999-9999-9999-999999999999', 'approve');
+select pg_temp.check(public.publish_draft('99999999-9999-9999-9999-999999999999') = 'solo-claim', 'a one-person team can publish');
 reset role;
 \echo ALL RLS CHECKS PASSED

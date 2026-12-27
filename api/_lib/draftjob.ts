@@ -134,10 +134,8 @@ export function makeDraftJob(admin: SupabaseClient, gen: GenFn, startedBy: strin
     /**
      * Drafts, checks and saves one claim for team review, and records it. Errors are recorded, then thrown.
      * nightly: writes a "started" row first and skips a claim that was cut off twice.
-     * autoPublish: publishes a draft that passed the AI double-check (auto_publish_ai_draft); if
-     * the database refuses, the draft stays in Review for the team.
      */
-    draftOne: async (claim: string, userId: string | null = null, opts: { nightly?: boolean; autoPublish?: boolean } = {}): Promise<{ cost_usd: number; outcome: string; claim_id?: string }> => {
+    draftOne: async (claim: string, userId: string | null = null, opts: { nightly?: boolean } = {}): Promise<{ cost_usd: number; outcome: string; claim_id?: string }> => {
       let cost = 0;
       if (opts.nightly) {
         if (wasCutOffTwice(await rows(), claim)) {
@@ -158,12 +156,8 @@ export function makeDraftJob(admin: SupabaseClient, gen: GenFn, startedBy: strin
         }
         const check = await verifyDraft(claim, d, { gen });
         cost += check.cost_usd;
-        let outcome = check.pass ? "waiting for the team: passed the AI check" : "waiting for the team: failed the AI check";
+        const outcome = check.pass ? "waiting for the team: passed the AI check" : "waiting for the team: failed the AI check";
         const saved = await saveAgentDraft(admin, claim, d, check, { createdBy: userId, startedBy, extra: { outcome }, costUsd: cost });
-        if (opts.autoPublish && check.pass) {
-          const { error } = await admin.rpc("auto_publish_ai_draft", { p_draft: saved.draftId });
-          outcome = error ? `waiting for the team: passed the AI check (not auto-published: ${error.message})` : "published: passed the AI check";
-        }
         return { cost_usd: cost, outcome, claim_id: saved.claimId };
       } catch (e) {
         await log(claim, "error", cost, errorReason(e)).catch(() => {});

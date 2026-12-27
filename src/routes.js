@@ -11,6 +11,8 @@
 //   /claim/<id>        The evidence page for one claim, e.g. /claim/vitamin-c-colds
 //   /review            Team review screen (web only, team members only)
 //   /volunteer         Volunteers submit claims for review
+//   anything else      "We couldn't find that page"
+// A new address also has to be added to "rewrites" in vercel.json (tests/routes.test.ts checks this).
 import { publicOrigin } from "./config.js";
 
 const SCREEN_PATHS = {
@@ -25,6 +27,8 @@ const SCREEN_PATHS = {
   volunteer: "/volunteer",
 };
 
+export const ALL_PATHS = Object.values(SCREEN_PATHS);
+
 export function pathFor(screen, claimId) {
   if (screen === "claim" && claimId) return `/claim/${claimId}`;
   return SCREEN_PATHS[screen] || "/";
@@ -36,7 +40,7 @@ export function parsePath(pathname) {
   if (claim) return { screen: "claim", claimId: claim[1].toLowerCase() };
   if (clean === "/account/reset") return { screen: "account", claimId: null };
   const screen = Object.keys(SCREEN_PATHS).find((s) => SCREEN_PATHS[s] === clean);
-  return { screen: screen || "feed", claimId: null };
+  return { screen: screen || "notFound", claimId: null };
 }
 
 // The full link to a claim. Inside the phone apps this is the public web address,

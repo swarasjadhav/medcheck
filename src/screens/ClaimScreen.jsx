@@ -5,6 +5,7 @@ import ReportButton from "../ReportSheet.jsx";
 import RewriteTools from "../RewriteTools.jsx";
 import { useAiAnswersOn } from "../AiAnswer.jsx";
 import { relatedClaims } from "../lib/related.js";
+import NotFoundScreen from "./NotFoundScreen.jsx";
 import { EVIDENCE_LEVELS } from "../evidence-levels.js";
 import { canSpeak, speak, stopSpeaking } from "../lib/speech.js";
 import {
@@ -71,39 +72,15 @@ function ListenButton({ topic }) {
   );
 }
 
-function NotFound({ onBack }) {
-  return (
-    <div
-      style={{
-        flex: 1,
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 14,
-        fontFamily: SANS,
-        color: "#5C574F",
-        fontSize: 14,
-        lineHeight: 1.6,
-        padding: 24,
-        textAlign: "center",
-        background: COLORS.bg,
-      }}
-    >
-      <h1 style={{ fontFamily: SERIF, fontSize: 18, fontWeight: 600, color: COLORS.dark, margin: 0 }}>
-        We couldn't find that claim
-      </h1>
-      The link may be mistyped, or the claim may have moved.
-      <button onClick={onBack} style={{ ...secondaryButton, borderColor: COLORS.teal, color: COLORS.teal }}>
-        Go to the feed
-      </button>
-    </div>
-  );
-}
-
 export default function ClaimScreen({ topic, onBack, saved, onToggleSave, onOpenHowWeRate, topics = [], onOpenTopic }) {
   const aiOn = useAiAnswersOn();
-  if (!topic) return <NotFound onBack={onBack} />;
+  if (!topic) return (
+    <NotFoundScreen
+      title="We couldn't find that claim"
+      text="The link may be mistyped, or we may have taken the claim down while our team checks it."
+      onHome={onBack}
+    />
+  );
 
   const info = EVIDENCE_LEVELS[topic.verdict];
 

@@ -40,7 +40,7 @@ function AskTheTeam({ query }) {
   );
 }
 
-function NotReviewedCard({ query, closeOnly, aiOn, user, onGoToAccount, topics, onOpenTopic, onClaimsAdded }) {
+function NotReviewedCard({ query, closeOnly, aiOn, user, onGoToAccount, topics, onOpenTopic }) {
   return (
     <div
       style={{
@@ -59,7 +59,7 @@ function NotReviewedCard({ query, closeOnly, aiOn, user, onGoToAccount, topics, 
         What the research says
       </h2>
       <p style={{ margin: "0 0 10px", fontSize: 13 }}>The MedCheck team hasn't reviewed this claim yet, so here's what we found in trusted health sources.</p>
-      <ResearchSummary query={query} user={user} aiOn={aiOn} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} onClaimsAdded={onClaimsAdded} />
+      <ResearchSummary query={query} user={user} aiOn={aiOn} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} />
       {!aiOn ? (
         <p style={{ margin: "0 0 12px" }}>
           A summary and rating by AI isn't turned on in this version of the app yet.
@@ -87,7 +87,7 @@ function NotReviewedCard({ query, closeOnly, aiOn, user, onGoToAccount, topics, 
   );
 }
 
-export default function FactCheckScreen({ topics, onOpenTopic, user = null, onGoToAccount, initialQuery = "", onClaimsAdded }) {
+export default function FactCheckScreen({ topics, onOpenTopic, user = null, onGoToAccount, initialQuery = "" }) {
   const [query, setQuery] = useState(initialQuery);
   const aiOn = useAiAnswersOn();
 
@@ -150,13 +150,13 @@ export default function FactCheckScreen({ topics, onOpenTopic, user = null, onGo
         <p role="status" aria-live="polite" className="sr-only">
           {searched ? (nothingFound ? "No reviewed claims match." : `${results.length} claims found.`) : ""}
         </p>
-        {(nothingFound || closeOnly) && <NotReviewedCard query={query} closeOnly={closeOnly} aiOn={aiOn} user={user} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} onClaimsAdded={onClaimsAdded} />}
+        {(nothingFound || closeOnly) && <NotReviewedCard query={query} closeOnly={closeOnly} aiOn={aiOn} user={user} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} />}
         {searched && results.length > 0 && !closeOnly && <SectionLabel>Claims we've reviewed</SectionLabel>}
         {/* Loosely similar claims answer a different question, so they're left out. */}
         {(closeOnly ? [] : results).map((t) => (
           <ClaimRow key={t.id} topic={t} onOpen={onOpenTopic} />
         ))}
-        <SubmitClaim aiOn={aiOn} user={user} onGoToAccount={onGoToAccount} onOpenTopic={onOpenTopic} onClaimsAdded={onClaimsAdded} />
+        <SubmitClaim aiOn={aiOn} user={user} onGoToAccount={onGoToAccount} onOpenTopic={onOpenTopic} />
       </div>
     </div>
   );

@@ -5,7 +5,7 @@
 // Never touches other sites (Supabase, PubMed) or /api.
 //
 // To force every phone to drop old copies after a big change, bump CACHE_VERSION.
-const CACHE_VERSION = 'medcheck-v1';
+const CACHE_VERSION = 'medcheck-v2';
 const APP_SHELL = ['/', '/manifest.webmanifest', '/icon-192.png', '/icon.svg'];
 
 self.addEventListener('install', (event) => {
@@ -32,8 +32,11 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          const copy = response.clone();
-          caches.open(CACHE_VERSION).then((cache) => cache.put(request, copy));
+          // Never save an error page: it would come back the next time there's no internet.
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_VERSION).then((cache) => cache.put(request, copy));
+          }
           return response;
         })
         .catch(() => caches.match(request).then((saved) => saved || caches.match('/')))

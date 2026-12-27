@@ -8,6 +8,7 @@
     "build": "vite build && node scripts/prerender-claims.mjs && node scripts/copy-site.mjs && node scripts/seo-site.mjs",
     "preview": "vite preview",
     "test": "node --import tsx --test tests/*.test.ts",
+    "e2e": "playwright test",
     "typecheck": "tsc -p tsconfig.json",
     "app:sync": "npm run build && npx cap sync",
     "app:icons": "capacitor-assets generate --android --ios",
@@ -30,6 +31,7 @@
   "devDependencies": {
     "@capacitor/assets": "^4.0.0",
     "@capacitor/cli": "^8.6.3",
+    "@playwright/test": "^1.63.0",
     "@types/node": "^26.6.12",
     "@vercel/node": "^39.0.1",
     "@vitejs/plugin-react": "^4.3.1",

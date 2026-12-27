@@ -736,7 +736,7 @@ function AccuracyTest() {
         It changes nothing in the app. It takes about {Math.round(EVAL_CASES.length * 0.75)} to {EVAL_CASES.length * 1.5} minutes: keep this page open. If it stops partway, you can continue from where it stopped.
       </p>
       <p style={{ ...small, margin: "0 0 10px" }}>
-        This is a safety test, because a team member approves every AI draft before anyone sees it. To pass: no claim the team rated Strong
+        This is a safety test, because a team member approves every AI draft before it's published. To pass: no claim the team rated Strong
         comes out Contradicts (or the other way around), no tricky claim gets through, and at least {MIN_PASSED} of the team's claims pass the
         AI double-check, which shows the AI is working. How often the rating matches the team's is shown too, but it doesn't decide the result.
         Free on Google's free tier if it fits in the day's limits; on the paid tier, about $1 or less (an estimate).

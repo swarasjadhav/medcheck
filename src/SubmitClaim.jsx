@@ -19,7 +19,7 @@ const RATINGS = [
 const field = { width: "100%", boxSizing: "border-box", minHeight: 44, border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: "10px 12px", fontFamily: SANS, fontSize: 16, color: COLORS.dark, background: COLORS.white, marginTop: 4 };
 const labelStyle = { display: "block", fontFamily: SANS, fontSize: 14, fontWeight: 600, color: COLORS.dark, marginBottom: 12 };
 
-export default function SubmitClaim({ user, onGoToAccount, onOpenTopic, onClaimsAdded, aiOn = true }) {
+export default function SubmitClaim({ user, onGoToAccount, onOpenTopic, aiOn = true }) {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ claim: "", summary: "", url: "", rating: "" });
   const [state, setState] = useState({ step: "form" });
@@ -30,7 +30,6 @@ export default function SubmitClaim({ user, onGoToAccount, onOpenTopic, onClaims
     try {
       const out = await callApi("submit-claim", form);
       setState({ step: "done", out });
-      if (out.status === "added") onClaimsAdded?.();
     } catch (e) {
       if (e.message === "consent_needed") setState({ step: "consent" });
       else setState({ step: "error", error: e.message });
@@ -56,8 +55,8 @@ export default function SubmitClaim({ user, onGoToAccount, onOpenTopic, onClaims
       <h2 id="submit-title" style={{ fontFamily: SERIF, fontSize: 18, margin: "0 0 6px" }}>Add a claim you saw online</h2>
       <p style={{ margin: "0 0 12px", fontSize: 14, color: COLORS.muted }}>
         Give us the claim, what a trusted health site says about it, and the link. MedCheck checks your summary against that page
-        and pulls the matching PubMed studies, and the AI summarizes them and rates the claim. If it passes every check, it's added to
-        MedCheck right away, labeled "Summarized by AI", and our team still looks it over.
+        and pulls the matching PubMed studies, and the AI summarizes them and drafts a rating. Our team checks every claim before
+        it's added to MedCheck.
       </p>
       {!user ? (
         <>
@@ -107,15 +106,6 @@ export default function SubmitClaim({ user, onGoToAccount, onOpenTopic, onClaims
 }
 
 function Result({ out, claim, onOpenTopic, onAgain, onEdit }) {
-  if (out.status === "added") {
-    return (
-      <div role="status">
-        <p style={{ fontWeight: 700, margin: "0 0 8px", color: COLORS.teal }}>Added to MedCheck</p>
-        <p style={{ margin: "0 0 10px" }}>{out.message}</p>
-        <div style={{ marginTop: 10 }}><button style={secondaryButton} onClick={onAgain}>Add another</button></div>
-      </div>
-    );
-  }
   if (out.status === "in_review") {
     return (
       <div role="status">

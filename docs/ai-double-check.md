@@ -66,7 +66,7 @@ earliest shutdown date for 3.1 Flash-Lite, with 3.5 Flash-Lite as its replacemen
 - Problems inside a study, or a trusted site being out of date.
 - Whether the claim is worded fairly.
 
-That's why every AI claim waits for a person, carries its label, shows its sources and pauses after 2 reports.
+That's why every AI claim waits for a person, carries its label, shows its sources and pauses when more than one person reports it.
 
 ## Never drafted by the AI
 
@@ -76,7 +76,7 @@ team's Requests list instead. General health education and wellness myths (sleep
 exercise and the like) are what the AI may draft. The code (`adviceKind`, the sorting step and the
 checker) refuses the rest. The app never publishes anything by itself: the database function
 `auto_publish_ai_draft` (from `supabase/migrations/0006_ai_checked.sql`) is still there but no code
-calls it.
+calls it, and migration 0011 stops the server from running it.
 
 ## Turning on the AI features: the safety test comes first
 
@@ -137,7 +137,7 @@ Rerun the test after any change to the prompts, the rubric, the trusted-site lis
 |---|---|
 | Written by the team | Reviewed by the MedCheck student team |
 | AI draft, approved by a team member | Drafted with AI help, checked by the MedCheck team |
-| AI summary, no person (only claims added before December 13, 2026) | Summarized by AI |
+| AI summary, no person (only claims added before December 27, 2026; all of them were taken down that day until a person checks them) | Summarized by AI |
 
 New AI claims are never published without a person, so new claims don't get the "Summarized by AI"
 label.
@@ -149,7 +149,7 @@ label.
   read them before launch.
 - Apple and Google may look harder at health content no person checked. In the App Review notes and
   the Google Play listing, say plainly how the checker works and that every AI claim is labeled, shows
-  its sources, has a Report button and pauses after 2 reports.
+  its sources, has a Report button and pauses when more than one person reports it.
 
 ## Sources the summary can use
 

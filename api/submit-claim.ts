@@ -6,7 +6,7 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { draftClaim, readers } from "./_lib/agent.js";
 import { findDirectEvidence } from "./_lib/quicklinks.js";
 import { CONSENT_VERSION } from "./_lib/answer.js";
-import { autoPublish, saveAgentDraft, searchAutoPublishOn } from "./_lib/drafts.js";
+import { saveAgentDraft } from "./_lib/drafts.js";
 import { isKnown, knownClaims } from "./_lib/dedupe.js";
 import { makeGen } from "./_lib/gemini.js";
 import { adminClient, dailyBudgetUsd, startPost, userFromRequest } from "./_lib/server.js";
@@ -62,8 +62,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       verify: (claim, d) => verifyDraft(claim, d, { gen }),
       save: async (claim, d, check, note) => {
         const saved = await saveAgentDraft(admin, claim, d, check, { createdBy: user.id, startedBy: note });
-        const published = check.pass && searchAutoPublishOn() ? await autoPublish(admin, saved.draftId) : false;
-        return { claimId: saved.claimId, published };
+        return saved.claimId;
       },
     });
     if (out.cost_usd) await admin.rpc("add_ai_spend", { p_cost_usd: out.cost_usd });

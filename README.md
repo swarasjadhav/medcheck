@@ -115,6 +115,7 @@ supabase/tests/         Access-rule tests you can run on a local Postgres
 scripts/                Link-preview pages, copying claims to Supabase, drafting new claims, the AI accuracy test
 data/claim-ideas.txt    Claims to draft next (no ratings; the AI and PubMed fill those in)
 tests/                  Unit tests (npm test). No network calls, no AI calls.
+e2e/                    Browser tests on the built app (npm run build, then npm run e2e)
 docs/                   Setup steps and how the AI double-check works
 public/                 App icons, manifest, offline service worker
 website/                The MedCheck website: home, privacy, terms, support, delete account
@@ -151,7 +152,7 @@ Each topic can also have `aliases` (other ways people search for it), `reviewedO
 - Building a verification script that uses the PubMed API and Claude to ask whether a source supports an explanation. We built it but have **not** run it on our final topics, so all of our checking was done by hand.
 - Writing version 2 code (shareable links, accounts, saved claims, search, the new quiz and the website) in pull requests that our team reviewed and tested before merging.
 
-**AI summaries (built, switched off until our accuracy test passes):** the code in `api/` adds an AI that summarizes new claims only from credible sources (PubMed studies, and pages from MedlinePlus, the CDC, NIH, WHO, FDA, Mayo Clinic, Cleveland Clinic, the NHS and Cochrane), and a second AI that checks every sentence against those sources. Every AI draft waits for a person on our team to approve it before anyone sees it. Approved claims are labeled "Drafted with AI help, checked by the MedCheck team", with their sources and a Report button, and pause after two reports. Claims about diagnoses, treatment choices, medicines, doses, or a person's own symptoms or test results are never drafted by the AI; they go to the team. A nightly job finds and drafts new claims for the team the same way, and a Review button drafts the whole idea list. See `docs/ai-double-check.md`. Update this section when it goes live.
+**AI summaries:** the code in `api/` adds an AI that summarizes new claims only from credible sources (PubMed studies, and pages from MedlinePlus, the CDC, NIH, WHO, FDA, Mayo Clinic, Cleveland Clinic, the NHS and Cochrane), and a second AI that checks every sentence against those sources. Every AI draft waits for a person on our team to approve it before it's published. Someone who asks the AI sees its answer right away, labeled "not yet reviewed". Approved claims are labeled "Drafted with AI help, checked by the MedCheck team" with their sources and a Report button. Claims about diagnoses, treatment choices, medicines, doses, or a person's own symptoms or test results are never drafted by the AI; they go to the team. A nightly job finds and drafts new claims for the team the same way, and a Review button drafts the whole idea list. See `docs/ai-double-check.md`.
 
 ## Medical disclaimer
 

@@ -52,12 +52,10 @@ The app keeps the built-in 20 as a backup, so it still works offline or if Supab
 | `AI_SHOW_ANSWERS_NOW` | Optional. Leave empty (on): a checked AI summary and rating is shown to the person right away, labeled "not yet reviewed by the MedCheck team", and still goes to the team's review queue. Set `false` to hide it until a team member approves it. |
 | `TAVILY_API_KEY` | Optional and free. When PubMed and the other databases find fewer than 5 studies on a claim, MedCheck's own code searches the web for pages on the trusted health sites in `src/lib/trusted-sites.js` (CDC, NIH, Mayo Clinic, NHS, Harvard Health and others) and the AI summarizes them with the studies. Get a free key at https://app.tavily.com (no credit card). The free plan gives 1,000 searches a month (checked Dec 24, 2026). It can't charge anything: when the searches run out, Tavily refuses, the web search pauses for an hour, and the app keeps using the research databases alone. Don't turn on pay-as-you-go in Tavily. A thin claim uses 1 search (rarely 2), and summaries are cached for 12 hours. Leave it empty to turn the web search off. Google's own search API can't be used: it's closed to new customers and shuts down on January 1, 2027. |
 | `BRAVE_SEARCH_API_KEY` | Optional, used only when `TAVILY_API_KEY` is empty. Brave Search needs a credit card: $5 of free credit a month, then $5 per 1,000 searches. |
-| `AI_SEARCH_AUTO_PUBLISH` | Optional. Leave empty (on): a claim a person searches or submits is added to MedCheck at once when it passes every check (general health claim, AI double-check passed, database switch on with a passed accuracy test), labeled "Summarized by AI", and pauses after 2 reports. The team still sees it. Set `false` to make every one wait for a team member. |
 | `AI_CRON_DAILY_CLAIMS` | New claims the nightly job finds and drafts a night. Default 25. |
 | `AI_CRON_DAILY_IDEAS` | Ideas from the idea list the nightly job drafts a night, before it looks for new claims. Default 25, at most 50. Set 0 to skip the idea list at night. |
 | `AI_CRON_DAILY_BUDGET_USD` | The nightly job's own daily cap. Default 1. It doesn't count toward `AI_DAILY_BUDGET_USD`. |
 | `AI_IDEA_LIST_BUDGET_USD` | The spending cap for "Draft every idea" in Review, for the whole run. Default 6. It doesn't count toward `AI_DAILY_BUDGET_USD`. |
-| `AI_CRON_AUTO_PUBLISH` | Leave `false`. `true` publishes nightly claims that pass the AI double-check without waiting for the team. See "Publishing without the team" below. |
 | `CRON_SECRET` | A long random password you make up, for example from `openssl rand -hex 32`. |
 
 Add them in Vercel → Project → Settings → Environment Variables, and in your terminal when you run scripts.
@@ -207,13 +205,9 @@ It runs only when all of these are true:
 
 Every claim it tries, and the small cost of finding them, is recorded in the `ai_checks` table (started_by "nightly new claims"), so it never pays for the same claim twice. A claim that hit an error is tried again another night. About 2 to 3 cents a claim at paid-tier prices, so 25 a night is roughly 50 to 75 cents (free on Google's free tier, within its daily limits).
 
-### Publishing without the team
+### Nothing is published without the team
 
-Off by default. Swara chose on Dec 14 to turn it on for the nightly job (it replaces the Dec 13 rule for these claims only). The team had decided on Dec 13 that a person approves every AI rating, and the database's `auto_publish_ai_draft` is locked for the server. To publish nightly claims without waiting for the team, both must change:
-1. In Supabase, run `supabase/migrations/0010_nightly_auto_publish.sql` (one `grant` line).
-2. In Vercel for Production: `AI_CRON_AUTO_PUBLISH=true`, then redeploy.
-
-Then a nightly claim is published at once only when it's a general health claim (never treatments, medicines or doses) and it passed the AI double-check. It shows "Summarized by AI", and 2 reports pause it until someone looks. Everything else still waits in Drafts. To turn it off, set `AI_CRON_AUTO_PUBLISH=false` and redeploy, or `revoke execute on function public.auto_publish_ai_draft(uuid) from service_role;` (takes effect at once).
+Since Dec 27, 2026, no code publishes a claim by itself, and `supabase/migrations/0011_stop_auto_publish.sql` takes away the server's permission to do it. The old Vercel settings `AI_SEARCH_AUTO_PUBLISH` and `AI_CRON_AUTO_PUBLISH` do nothing now and can be deleted.
 
 To pause it at once: Vercel → Project → Settings → Cron Jobs → Disable. To stop it for good, set `AI_CRON_ENABLED=false` and redeploy (a changed variable only applies to a new deployment). Vercel → Project → Cron Jobs shows each run and lets you run it once by hand.
 

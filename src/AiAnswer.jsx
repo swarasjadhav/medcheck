@@ -1,8 +1,9 @@
 // "Ask the AI": for a search that matches no claim the team has reviewed.
 // Shown only when AI answers are switched on (see docs/ai-double-check.md). The AI drafts a rating
 // from PubMed studies and trusted health websites, a second AI checks it, and then it waits for a
-// team member. Nothing the AI wrote is shown until a person approves it; then it appears in the
-// claims list labeled "Drafted with AI help, checked by the MedCheck team". Nothing is sent to the AI until the person agrees
+// team member. The person who asked sees the AI's summary labeled as not yet reviewed (unless
+// AI_SHOW_ANSWERS_NOW=false). It joins the claims list only after a person approves it, labeled
+// "Drafted with AI help, checked by the MedCheck team". Nothing is sent to the AI until the person agrees
 // (Apple guideline 5.1.2(i)).
 import React, { useEffect, useState } from "react";
 import { Bot } from "lucide-react";
@@ -20,8 +21,7 @@ export const CONSENT_TEXT =
   "MedCheck's own code finds the articles in PubMed, Europe PMC, MedlinePlus and ClinicalTrials.gov from your words, " +
   "and when those have little, searches trusted health websites through a web search service (Tavily), which also gets the words you type. " +
   "The AI never searches. It only summarizes those articles and rates the claim, and a second AI checks every sentence against them. " +
-  "If a general health claim passes every check, your question (never your name) is added to MedCheck for everyone, labeled " +
-  "\"Summarized by AI\", and the MedCheck team still looks it over. " +
+  "If your question is a general health claim, it (never your name) goes to the MedCheck team, who may publish it as a claim after checking it. " +
   "Google may keep what is sent and, on its free service, use it to improve its products, so don't type or " +
   "share anything personal. AI can be wrong, so this isn't medical advice.";
 
@@ -62,7 +62,7 @@ export function ConsentBox({ onAgree, onCancel }) {
 
 export const agreeToAi = () => callApi("ai-consent", { agree: true });
 
-export default function AiAnswer({ query, user, onGoToAccount, topics = [], onOpenTopic, autoStart = false, onClaimsAdded }) {
+export default function AiAnswer({ query, user, onGoToAccount, topics = [], onOpenTopic, autoStart = false }) {
   const [state, setState] = useState({ step: "idle" });
   const claim = query.trim();
   useEffect(() => setState({ step: "idle" }), [claim]);
@@ -73,8 +73,6 @@ export default function AiAnswer({ query, user, onGoToAccount, topics = [], onOp
     try {
       const out = await callApi("ai-answer", { claim });
       setState({ step: "done", out });
-      // Added to MedCheck: reload the claims so it shows up in the Feed and search right away.
-      if (out.status === "added") onClaimsAdded?.();
     } catch (e) {
       if (e.message === "consent_needed") setState({ step: "consent" });
       else setState({ step: "error", error: e.message });
@@ -114,18 +112,13 @@ export default function AiAnswer({ query, user, onGoToAccount, topics = [], onOp
   );
 }
 
-/** What the AI search sends back. No AI rating is shown here: a draft that passed every check waits
- *  for a team member to approve it, and only then appears in the claims list. */
+/** What the AI search sends back: the summary, labeled as not yet reviewed, or a waiting message.
+ *  Either way it joins the claims list only after a team member approves it. */
 export function AnswerBody({ out, query = "", topics = [], onOpenTopic }) {
   const related = onOpenTopic ? relatedClaims(topics, query, null, 3, { strict: true }) : [];
   if (out.answer && EVIDENCE_LEVELS[out.answer.rating]) {
     return (
       <div>
-        {out.status === "added" && (
-          <p role="status" style={{ margin: "0 0 10px", padding: "10px 12px", borderRadius: 10, background: "#E6F3EF", color: COLORS.teal, fontWeight: 700 }}>
-            Added to MedCheck: this claim is now in the app for everyone.
-          </p>
-        )}
         <AiSummary answer={out.answer} />
         <NotifyButton claimId={out.claim_id} claim={query} />
         <Related related={related} onOpenTopic={onOpenTopic} />

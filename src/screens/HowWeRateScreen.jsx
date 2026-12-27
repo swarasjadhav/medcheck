@@ -2,6 +2,7 @@
 import React from "react";
 import { ChevronLeft } from "lucide-react";
 import { LEVEL_DEFINITIONS, LEVEL_ORDER } from "../evidence-levels.js";
+import { CONFIDENCE, VERDICTS } from "../lib/verdicts.js";
 import { useAiAnswersOn } from "../AiAnswer.jsx";
 import { COLORS, SANS, Disclaimer, EvidenceMeter, ScreenTitle } from "../ui.jsx";
 
@@ -71,6 +72,22 @@ export default function HowWeRateScreen({ onBack }) {
           </div>
         ))}
 
+        <h2 className="section-heading" style={{ marginTop: 22 }}>Verdict and confidence</h2>
+        <p style={paragraph}>
+          Newer claims also show two separate answers. The verdict says what the evidence shows. The confidence says how sure we
+          can be of it. We never give a percentage, because no honest one exists.
+        </p>
+        {[["Verdict", VERDICTS], ["Confidence", CONFIDENCE]].map(([name, set]) => (
+          <dl key={name} aria-label={name} style={{ ...paragraph, background: COLORS.white, border: `1px solid ${COLORS.border}`, borderRadius: 12, padding: "12px 16px" }}>
+            {Object.values(set).map((x) => <div key={x.label} style={{ marginBottom: 6 }}><dt style={{ fontWeight: 700, display: "inline" }}>{x.label}: </dt><dd style={{ margin: 0, display: "inline" }}>{x.means}</dd></div>)}
+          </dl>
+        ))}
+        <p style={paragraph}>
+          Written rules set the confidence, not an AI. It starts from the best kind of study, then drops for studies that disagree,
+          only watched people, were small, looked at a narrow group, or stand alone, and when a database didn't answer. The rules ask
+          the same kinds of questions as GRADE, a method experts use, but ours is a simpler student version, not a GRADE rating.
+        </p>
+
         <h2 className="section-heading" style={{ marginTop: 22 }}>
           How we review a claim
         </h2>
@@ -96,7 +113,7 @@ export default function HowWeRateScreen({ onBack }) {
         <h2 className="section-heading">Why ratings can change</h2>
         <p style={paragraph}>
           Science keeps going. When important new research comes out, we review the claim again and update its
-          rating and the date on its page.
+          rating and the date on its page. A person decides every change to a published rating.
         </p>
         <Disclaimer />
       </div>

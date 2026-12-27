@@ -4,11 +4,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CONSENT_VERSION } from "../api/_lib/answer.js";
 import { checkDigest, NOT_HEALTH, runDigest, type DigestDeps } from "../api/_lib/digest.js";
-import { capSources, collectSources, type QuickDeps, type SourceItem } from "../api/_lib/quicklinks.js";
+import { sourcesFrom, type SourceItem } from "../api/_lib/quicklinks.js";
+import { research } from "../api/_lib/research.js";
 import { findTrustedPages, makeBraveSearch, makeTavilySearch, parseBrave, parseTavily, relevantText, resetWebPause, SEARCH_SITES, trustedHits, webQuery, type WebHit } from "../api/_lib/websearch.js";
 import { gate } from "../api/_lib/safety.js";
 import type { PubMedRecord } from "../api/_lib/pubmed.js";
-import { fakeAsk } from "./helpers.js";
+import { fakeAsk, fakeSearch } from "./helpers.js";
 
 const { claimProblem } = (await import("../src/lib/claim-check.js")) as { claimProblem: (s: string) => { kind: string; message: string } | null };
 const { isTrustedLink } = (await import("../src/lib/trusted-sites.js")) as { isTrustedLink: (s: string) => boolean };
@@ -93,15 +94,16 @@ const rec = (pmid: string, title: string): PubMedRecord => ({ pmid, title, abstr
 test("trusted websites are searched every time, alongside the databases, and their pages are never cut", async () => {
   let webCalls = 0;
   const web = async () => { webCalls++; return [{ title: "Tea bags for eyes", url: "https://www.nhs.uk/tea", site: "NHS", text: "Cold tea bags can ease puffy eyes." }]; };
-  const thin: QuickDeps = { esearch: async () => ({ count: 0, pmids: [] }), efetch: async () => [], medlineplus: async () => [], web };
-  const list = await collectSources("Do green tea bags help dark circles", thin, 1000);
+  const claim = "Do green tea bags help dark circles";
+  const list = sourcesFrom(await research(claim, fakeSearch({ web }), { ms: 1000 }));
   assert.deepEqual(list.map((s) => [s.id, s.source, s.detail]), [["R1", "Health website", "NHS"]]);
 
   // Plenty of studies (they may all be off-topic): the websites are still searched and kept.
   const many = Array.from({ length: 30 }, (_, i) => String(100 + i));
-  const rich: QuickDeps = { esearch: async () => ({ count: 30, pmids: many }), efetch: async (ids) => ids.map((id) => rec(id, "Green tea and dark circles")), medlineplus: async () => [], web };
   webCalls = 0;
-  const all = await collectSources("Do green tea bags help dark circles", rich, 1000);
+  const all = sourcesFrom(await research(claim, fakeSearch({ web,
+    esearch: async (_t, _n, from = 0) => ({ count: 30, pmids: from ? [] : many }),
+    efetch: async (ids) => ids.map((id) => rec(id, "Green tea and dark circles")) }), { ms: 1000 }));
   assert.equal(webCalls, 1);
   assert.ok(all.length > 5);
   assert.equal(all[all.length - 1].source, "Health website");
@@ -122,13 +124,6 @@ test("the message names only the places really searched", async () => {
 
 test("the web search is given the person's whole question", () => {
   assert.equal(webQuery(["sugar", "children", "behavior"], true, "Is sugar bad for kids' behavior?"), "Is sugar bad for kids' behavior?");
-});
-
-test("the AI reads at most 24 sources, the closest matches", () => {
-  const list = Array.from({ length: 30 }, (_, i) => ({ title: i < 5 ? "unrelated" : "coffee teeth stain" }));
-  const kept = capSources(list, ["coffee", "teeth", "stain"]);
-  assert.equal(kept.length, 24);
-  assert.ok(kept.every((x) => x.title !== "unrelated"));
 });
 
 test("links shown in the app: research databases and trusted sites only", () => {

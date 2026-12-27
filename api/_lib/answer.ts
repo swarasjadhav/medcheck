@@ -7,7 +7,9 @@
 // review queue and appears in the claims list, labeled "Drafted with AI help, checked by the MedCheck
 // team", only after a team member approves it. Everything else goes to the team's Requests list.
 // Diagnosis, treatment choice, medicine, and own-symptom or test-result questions go to Requests, for the team.
-import type { Draft } from "./agent.js";
+import type { RatedDraft } from "./evidence-draft.js";
+import { incompleteMessage, type PublicEvidence } from "./evidence.js";
+import type { Assessment } from "./verdict.js";
 import { adviceKind, gate, normalizeClaim } from "./safety.js";
 import type { QuickLink } from "./quicklinks.js";
 import type { CheckResult } from "./verify.js";
@@ -21,7 +23,10 @@ export const AI_ANSWER_LABEL = "Summarized by AI";
 // 5: articles are now found by code (PubMed, Europe PMC, ClinicalTrials.gov, MedlinePlus), and a
 //    checked AI summary can be shown right away, labeled as not yet reviewed, so everyone is asked again.
 // 6: the AI no longer picks search words, and a claim that passes every check is added to MedCheck at once.
-export const CONSENT_VERSION = 7; // 7: the web search (Tavily) gets the words typed
+// 7: the web search (Tavily) gets the words typed
+// 8: the AI may suggest other names for the claim's words (code still runs every search), and more
+//    databases are searched.
+export const CONSENT_VERSION = 8;
 // Never pay twice for the same question: a checked answer is reused for 180 days, and a question
 // the AI couldn't answer isn't retried for 30 days (the team has it on their list by then).
 export const CACHE_DAYS = 180;
@@ -30,6 +35,7 @@ export const TO_TEAM =
   "The AI couldn't give a checked answer for this one, so we've sent it to the MedCheck team to research.";
 export const NOT_ENOUGH_EVIDENCE =
   "We didn't find enough studies on this exact claim to give a rating, so the AI didn't guess. The sources on this page are everything our search found. We've sent the claim to the MedCheck team to research.";
+export const INCOMPLETE = "The search didn't finish, so we aren't giving a verdict. This doesn't mean there are no studies. Please try again in a few minutes.";
 /** Shown with an AI summary given before a team member has reviewed it. */
 export const UNREVIEWED_LABEL =
   "AI summary of the articles above, not yet reviewed by the MedCheck team. The rating is worked out by code from the studies, and a second AI checked every sentence against them.";
@@ -44,14 +50,16 @@ export type AnswerDeps = {
   /** The newest earlier AI answer for the same words (up to CACHE_DAYS old), shown or not. */
   cached: (normalized: string) => Promise<{ id: string; result: StoredAnswer; created_at: string } | null>;
   takeQuota: () => Promise<boolean>;
-  draft: (claim: string) => Promise<Draft>;
-  verify: (claim: string, d: Draft) => Promise<CheckResult>;
+  draft: (claim: string) => Promise<RatedDraft>;
+  /** Searches first, before anything is counted or paid for. Not complete: nothing is rated. */
+  prepare?: (claim: string) => Promise<PublicEvidence>;
+  verify: (claim: string, d: RatedDraft) => Promise<CheckResult>;
   addSpend: (usd: number) => Promise<void>;
   /** Keeps a private record (ai_drafts). Returns its id, used for reports. */
   record: (claim: string, normalized: string, stored: StoredAnswer, cost: number) => Promise<string | null>;
   /** Saves the answer as a draft claim in the team's review queue. Never publishes it.
    *  Returns the id the claim will have once a team member approves it. */
-  saveDraft: (claim: string, d: Draft, check: CheckResult) => Promise<string | null | undefined | SavedClaim>;
+  saveDraft: (claim: string, d: RatedDraft, check: CheckResult) => Promise<string | null | undefined | SavedClaim>;
   sendToTeam: (claim: string) => Promise<void>;
   /** Show a checked AI summary and rating to the person right away, labeled as not yet reviewed by
    *  the team (Vercel setting AI_SHOW_ANSWERS_NOW, on unless set to "false"). Off: only the waiting
@@ -69,6 +77,9 @@ export type PublicAnswer = {
   limitations: { text: string; refs: number[] }[];
   sources: { title: string; url: string; journal: string; year: number | null; study_type: string | null }[];
   label: string;
+  /** The verdict, the confidence and the reasons for both (verdict.ts). */
+  assessment?: Assessment;
+  research?: PublicEvidence;
 };
 
 export function publicAnswer(d: StoredAnswer): PublicAnswer | null {
@@ -83,6 +94,7 @@ export function publicAnswer(d: StoredAnswer): PublicAnswer | null {
     rating: d.rating, short: d.short, sentences: lines(d.sentences), limitations: lines(d.limitations),
     sources: sources.map((s) => ({ title: s.title, url: s.url, journal: s.journal, year: s.year, study_type: s.study_type })),
     label: UNREVIEWED_LABEL,
+    ...(d.assessment ? { assessment: d.assessment } : {}), ...(d.research ? { research: d.research } : {}),
   };
 }
 
@@ -96,7 +108,7 @@ export type SavedClaim = { claimId: string | null; published: boolean };
 export const ADDED =
   "This claim passed every check, so it's now in MedCheck for everyone, labeled \"Summarized by AI\". A MedCheck team member will still look it over.";
 
-export type StoredAnswer = Draft & { check: { pass: boolean; reasons: string[] }; team_claim_id?: string | null };
+export type StoredAnswer = RatedDraft & { check: { pass: boolean; reasons: string[] }; team_claim_id?: string | null };
 
 export type AnswerResult =
   | { http: number; body: Record<string, unknown> };
@@ -119,9 +131,18 @@ export async function runAnswer(rawClaim: unknown, deps: AnswerDeps): Promise<An
     return { http: 200, body: { status: "sent_to_team", message: TO_TEAM } };
   }
 
+  // A failed database is never treated as "no evidence". It uses none of the person's daily answers.
+  const stopped = (r: PublicEvidence | undefined) =>
+    ({ http: 200, body: { status: "incomplete_search", message: r ? incompleteMessage(r) : INCOMPLETE, retry: true, ...(r ? { research: r } : {}) } });
+  if (deps.prepare && !adviceKind(g.text)) {
+    const r = await deps.prepare(g.text);
+    if (!r.complete) return stopped(r);
+  }
+
   if (!(await deps.takeQuota())) return err(429, "You've reached today's limit for AI answers. Try again tomorrow.");
 
   const d = await deps.draft(g.text);
+  if (d.status === "incomplete_search") { await deps.addSpend(d.cost_usd ?? 0); return stopped(d.research); }
   let cost = d.cost_usd ?? 0;
   let check: CheckResult = { pass: false, reasons: ["The draft didn't pass the code checks."], tokens: { input: 0, output: 0 }, cost_usd: 0 };
   if (d.status === "ai_draft") {
@@ -142,7 +163,7 @@ export async function runAnswer(rawClaim: unknown, deps: AnswerDeps): Promise<An
     await deps.sendToTeam(g.text);
     // Too little evidence: say so plainly instead of guessing.
     const thin = d.status === "no_evidence" && !d.pubmed_failed;
-    return { http: 200, body: { status: "sent_to_team", message: thin ? NOT_ENOUGH_EVIDENCE : TO_TEAM, ...(thin ? { reason: "not_enough_evidence" } : {}), ...claimIdOf(teamClaimId) } };
+    return { http: 200, body: { status: "sent_to_team", message: thin ? NOT_ENOUGH_EVIDENCE : TO_TEAM, ...(thin ? { reason: "not_enough_evidence" } : {}), ...(d.research ? { research: d.research } : {}), ...claimIdOf(teamClaimId) } };
   }
   if (published) return { http: 200, body: { status: "added", message: ADDED, id, ...claimIdOf(teamClaimId), ...answerOf(true, stored) } };
   return { http: 200, body: { status: "in_review", message: IN_REVIEW, id, ...claimIdOf(teamClaimId), ...answerOf(deps.showNow, stored) } };
@@ -159,8 +180,17 @@ export function isFinishedDraft(d: StoredAnswer | null | undefined): boolean {
 }
 
 export type QuickDeps = Pick<AnswerDeps, "enabled" | "userId" | "isBlocked" | "consentVersion"> & {
-  links: (claim: string) => Promise<QuickLink[]>;
+  links: (claim: string) => Promise<QuickLink[] | Found>;
 };
+/** The article list with the record of the search behind it. */
+export type Found = { links: QuickLink[]; research: PublicEvidence };
+/** A failure says so. It never looks like "nothing found". */
+async function linksBody(claim: string, links: (claim: string) => Promise<QuickLink[] | Found>): Promise<Record<string, unknown>> {
+  const out = await links(claim).catch(() => null);
+  if (!out) return { status: "links", links: [], incomplete: INCOMPLETE };
+  if (Array.isArray(out)) return { status: "links", links: out };
+  return { status: "links", ...out, ...(out.research.complete ? {} : { incomplete: incompleteMessage(out.research) }) };
+}
 
 /**
  * The instant first answer (ai-answer with quick: true): links to what MedlinePlus and PubMed have
@@ -176,7 +206,7 @@ export async function runQuick(rawClaim: unknown, deps: QuickDeps): Promise<Answ
   const g = gate(rawClaim);
   if (!g.ok) return { http: 200, body: { status: g.kind, message: g.message } };
   if (adviceKind(g.text)) return { http: 200, body: { status: "advice", links: [] } };
-  return { http: 200, body: { status: "links", links: await deps.links(g.text).catch(() => []) } };
+  return { http: 200, body: await linksBody(g.text, deps.links) };
 }
 
 /**
@@ -186,9 +216,9 @@ export async function runQuick(rawClaim: unknown, deps: QuickDeps): Promise<Answ
  * dose and emergency claims get the gate's message, and questions about a person's own health get
  * no links (status "advice").
  */
-export async function runSourceSearch(rawClaim: unknown, links: (claim: string) => Promise<QuickLink[]>): Promise<AnswerResult> {
+export async function runSourceSearch(rawClaim: unknown, links: (claim: string) => Promise<QuickLink[] | Found>): Promise<AnswerResult> {
   const g = gate(rawClaim);
   if (!g.ok) return { http: 200, body: { status: g.kind, message: g.message } };
   if (adviceKind(g.text)) return { http: 200, body: { status: "advice", links: [] } };
-  return { http: 200, body: { status: "links", links: await links(g.text).catch(() => []) } };
+  return { http: 200, body: await linksBody(g.text, links) };
 }

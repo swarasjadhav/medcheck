@@ -9,6 +9,7 @@ import { COLORS, SANS, SERIF, ClaimRow, SectionLabel, primaryButton, secondaryBu
 import { requestClaim } from "../lib/reports.js";
 import { useAiAnswersOn } from "../AiAnswer.jsx";
 import ScreenshotCheck from "../ScreenshotCheck.jsx";
+import { ScholarLink } from "../ResearchDetails.jsx";
 import ResearchSummary from "../ResearchSummary.jsx";
 import Waves from "../Waves.jsx";
 import { ASSISTANT_NAME } from "../lib/assistant.js";
@@ -95,6 +96,7 @@ function NotReviewedCard({ query, closeOnly, aiOn, user, onGoToAccount, topics, 
         Search PubMed for it <ExternalLink size={14} aria-hidden="true" />
         <span className="sr-only">(opens in a new window)</span>
       </a>
+      <div><ScholarLink claim={query} /></div>
       <AskTheTeam query={query} />
     </div>
   );

@@ -13,15 +13,16 @@ import { COLORS, SERIF, ClaimRow, EvidenceMeter, SectionLabel, Verdict, primaryB
 import { EVIDENCE_LEVELS } from "./evidence-levels.js";
 import { NotifyButton } from "./WaitingClaims.jsx";
 import { Refs } from "./ResearchSummary.jsx";
+import { IncompleteNote, ResearchFolds, VerdictCard } from "./ResearchDetails.jsx";
 
 export const CONSENT_TEXT =
   "To answer, MedCheck sends what you type, or a screenshot you choose, to Google's Gemini, an AI service. " +
   "It doesn't send your name or email, but a screenshot can show names or faces, so crop those out first. " +
-  "MedCheck's own code finds the articles in PubMed, Europe PMC, MedlinePlus and ClinicalTrials.gov from your words, " +
-  "and when those have little, searches trusted health websites through a web search service (Tavily), which also gets the words you type. " +
-  "The AI never searches. It only summarizes those articles and rates the claim, and a second AI checks every sentence against them. " +
-  "If a general health claim passes every check, your question (never your name) is added to MedCheck for everyone, labeled " +
-  "\"Summarized by AI\", and the MedCheck team still looks it over. " +
+  "The AI may suggest scientific names for the words you type. MedCheck's own code then does all the searching, in research databases " +
+  "(PubMed, Europe PMC, MedlinePlus, ClinicalTrials.gov and sometimes OpenAlex) and on trusted health websites through a web search service " +
+  "(Tavily). Those services get the words you type or the suggested names. " +
+  "The AI summarizes what was found, our code works out the rating, and a second AI checks every sentence against the sources. " +
+  "Your question (never your name) and its rating go to the MedCheck team, who may add it to MedCheck for everyone. " +
   "Google may keep what is sent and, on its free service, use it to improve its products, so don't type or " +
   "share anything personal. AI can be wrong, so this isn't medical advice.";
 
@@ -37,6 +38,9 @@ export function useAiAnswersOn() {
   }, []);
   return on;
 }
+
+/** Wait before the one automatic retry of a search that didn't finish. */
+const RETRY_MS = 45_000;
 
 const box = {
   marginTop: 14,
@@ -68,11 +72,17 @@ export default function AiAnswer({ query, user, onGoToAccount, topics = [], onOp
   useEffect(() => setState({ step: "idle" }), [claim]);
   // Started for the person when they already asked (the big button above the sources).
   useEffect(() => { if (autoStart && user && claim.length >= 5) ask(); }, [autoStart, claim]); // eslint-disable-line react-hooks/exhaustive-deps
-  async function ask() {
+  // A database that was busy a moment ago often answers the next time, so one more try is automatic.
+  useEffect(() => {
+    if (state.step !== "done" || state.out.status !== "incomplete_search" || state.retried) return undefined;
+    const t = setTimeout(() => ask(true), RETRY_MS);
+    return () => clearTimeout(t);
+  }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
+  async function ask(retried = false) {
     setState({ step: "asking" });
     try {
       const out = await callApi("ai-answer", { claim });
-      setState({ step: "done", out });
+      setState({ step: "done", out, retried });
       // Added to MedCheck: reload the claims so it shows up in Discover and search right away.
       if (out.status === "added") onClaimsAdded?.();
     } catch (e) {
@@ -102,10 +112,10 @@ export default function AiAnswer({ query, user, onGoToAccount, topics = [], onOp
   if (state.step === "consent") {
     return <div style={box}><ConsentBox onAgree={agree} onCancel={() => setState({ step: "idle" })} /></div>;
   }
-  if (state.step === "done") return <div style={box}><AnswerBody out={state.out} query={claim} topics={topics} onOpenTopic={onOpenTopic} /></div>;
+  if (state.step === "done") return <div style={box}><AnswerBody out={state.out} onRetry={() => ask(true)} query={claim} topics={topics} onOpenTopic={onOpenTopic} /></div>;
   return (
     <div style={box}>
-      <button style={primaryButton} onClick={ask} disabled={state.step === "asking"}>
+      <button style={primaryButton} onClick={() => ask()} disabled={state.step === "asking"}>
         <Bot size={15} aria-hidden="true" style={{ marginRight: 6, verticalAlign: "-2px" }} />
         {state.step === "asking" ? "Working out a checked rating… this can take a few minutes" : "Get a checked rating for this claim"}
       </button>
@@ -116,8 +126,9 @@ export default function AiAnswer({ query, user, onGoToAccount, topics = [], onOp
 
 /** What the AI search sends back. No AI rating is shown here: a draft that passed every check waits
  *  for a team member to approve it, and only then appears in the claims list. */
-export function AnswerBody({ out, query = "", topics = [], onOpenTopic }) {
+export function AnswerBody({ out, onRetry = null, query = "", topics = [], onOpenTopic }) {
   const related = onOpenTopic ? relatedClaims(topics, query, null, 3, { strict: true }) : [];
+  if (out.status === "incomplete_search") return <IncompleteNote text={out.message} onRetry={onRetry} />;
   if (out.answer && EVIDENCE_LEVELS[out.answer.rating]) {
     return (
       <div>
@@ -126,7 +137,7 @@ export function AnswerBody({ out, query = "", topics = [], onOpenTopic }) {
             Added to MedCheck: this claim is now in the app for everyone.
           </p>
         )}
-        <AiSummary answer={out.answer} />
+        <AiSummary answer={out.answer} claim={query} />
         <NotifyButton claimId={out.claim_id} claim={query} />
         <Related related={related} onOpenTopic={onOpenTopic} />
       </div>
@@ -136,6 +147,7 @@ export function AnswerBody({ out, query = "", topics = [], onOpenTopic }) {
     <div>
       <p role="status" style={{ margin: 0 }}>{out.message}</p>
       <NotifyButton claimId={out.claim_id} claim={query} />
+      <ResearchFolds research={out.research} claim={query} />
       <Related related={related} onOpenTopic={onOpenTopic} />
     </div>
   );
@@ -145,13 +157,14 @@ const SAFE_REF = /^https:\/\//;
 
 /** A checked AI summary, shown before the team reviews it. The rating comes from code, every line
  *  names the numbered sources it came from, and the label says plainly that no person has checked it. */
-export function AiSummary({ answer }) {
+export function AiSummary({ answer, claim = "" }) {
   const sources = (answer.sources || []).filter((s) => SAFE_REF.test(String(s.url)));
   return (
     <div role="status">
       <p style={{ margin: "0 0 8px", fontSize: 12, color: COLORS.muted, fontStyle: "italic" }}>{answer.label}</p>
-      <Verdict level={answer.rating} />
-      <div style={{ marginBottom: 8 }}><EvidenceMeter level={answer.rating} /></div>
+      {answer.assessment ? <VerdictCard assessment={answer.assessment} /> : (
+        <><Verdict level={answer.rating} /><div style={{ marginBottom: 8 }}><EvidenceMeter level={answer.rating} /></div></>
+      )}
       <p style={{ margin: "0 0 8px", fontWeight: 600, color: COLORS.dark }}>{answer.short}</p>
       {answer.sentences.map((l, i) => <p key={i} style={{ margin: "0 0 6px" }}>{l.text}<Refs refs={l.refs} prefix="ai-src" /></p>)}
       {answer.limitations?.length > 0 && (
@@ -169,6 +182,7 @@ export function AiSummary({ answer }) {
           </li>
         ))}
       </ol>
+      <ResearchFolds research={answer.research} assessment={answer.assessment} claim={claim} />
       <p style={{ margin: 0, fontSize: 12, color: COLORS.muted }}>AI can be wrong. This is for education only, not medical advice.</p>
     </div>
   );

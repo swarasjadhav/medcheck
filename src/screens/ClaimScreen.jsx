@@ -2,6 +2,7 @@
 import React from "react";
 import { ChevronLeft, ChevronRight, AlertTriangle, Bot, Volume2, Square } from "lucide-react";
 import ReportButton from "../ReportSheet.jsx";
+import { ClaimResearch } from "../ResearchDetails.jsx";
 import RewriteTools from "../RewriteTools.jsx";
 import { useAiAnswersOn } from "../AiAnswer.jsx";
 import { relatedClaims } from "../lib/related.js";
@@ -272,6 +273,8 @@ export default function ClaimScreen({ topic, onBack, saved, onToggleSave, onOpen
             )}
           </div>
         )}
+
+        <ClaimResearch topic={topic} saved={saved} onToggleSave={onToggleSave} />
 
         <h2 className="section-heading" style={{ marginBottom: 10 }}>
           Sources

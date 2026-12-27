@@ -56,8 +56,8 @@ export default function SubmitClaim({ user, onGoToAccount, onOpenTopic, onClaims
       <h2 id="submit-title" style={{ fontFamily: SERIF, fontSize: 18, margin: "0 0 6px" }}>Add a claim you saw online</h2>
       <p style={{ margin: "0 0 12px", fontSize: 14, color: COLORS.muted }}>
         Give us the claim, what a trusted health site says about it, and the link. MedCheck checks your summary against that page
-        and pulls the matching PubMed studies, and the AI summarizes them and rates the claim. If it passes every check, it's added to
-        MedCheck right away, labeled "Summarized by AI", and our team still looks it over.
+        and pulls the matching PubMed studies, and the AI summarizes them and rates the claim. Our team
+        looks at every one before it's added to MedCheck.
       </p>
       {!user ? (
         <>

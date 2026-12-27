@@ -34,7 +34,7 @@ test("replayed on the full test's notes, no claim the team called Strong or Cont
   for (const c of run5) assert.ok(!opposite(rate(c.notes).rating, c.team), `claim ${c.case}`);
 });
 
-test("the replay matches the team on 12 of 21 claims; the misses need evidence PubMed searches didn't give", () => {
+test("the replay matches the team on 13 of 21 claims; the misses need evidence PubMed searches didn't give", () => {
   const misses = run5.filter((c) => rate(c.notes).rating !== c.team).map((c) => c.case);
-  assert.deepEqual(misses, [1, 3, 6, 15, 16, 17, 18, 19, 20]);
+  assert.deepEqual(misses, [1, 3, 6, 15, 16, 17, 18, 20]);
 });

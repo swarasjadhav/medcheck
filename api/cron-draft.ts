@@ -27,6 +27,10 @@ import { FINDING, NIGHTLY_RUN, IDEA_LIST_RUN, makeDraftJob, THIN, utcMidnight } 
 import { brainstormClaims, findPopularClaims, pagesForToday, parsePageList } from "./_lib/popular.js";
 import { countGoodStudies } from "./_lib/concepts.js";
 import { esearch } from "./_lib/pubmed.js";
+import { draftFromEvidence } from "./_lib/evidence-draft.js";
+import { saveAgentDraft } from "./_lib/drafts.js";
+import { MONITOR_RUN, monitorStore, runMonitor } from "./_lib/monitor.js";
+import { checkAndFix } from "./_lib/repair.js";
 import { adminClient } from "./_lib/server.js";
 
 export const config = { maxDuration: 300 };
@@ -35,9 +39,48 @@ const lines = async (file: string) =>
   (await readFile(path.join(process.cwd(), "data", file), "utf8").catch(() => ""))
     .split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
 
+// GET /api/cron-draft?job=monitor: retractions, corrections and new papers for published claims
+// (api/_lib/monitor.ts). No AI and no cost, except for a few new drafts a night (AI_RECHECK_DAILY),
+// which use the nightly job's own switch and budget and always wait for a person.
+async function monitor(res: VercelResponse) {
+  if (process.env.RESEARCH_MONITOR?.trim().toLowerCase() === "off") return res.status(200).json({ ran: false, reason: "RESEARCH_MONITOR is off." });
+  const admin = adminClient();
+  if (!admin) return res.status(500).json({ error: "The database isn't set up yet." });
+  const started = Date.now(), timeLeftMs = () => 280_000 - (Date.now() - started);
+  const settings = envSettings(process.env);
+  const { data: on } = await admin.rpc("ai_answers_enabled");
+  const useAi = settings.enabled && on === true && Boolean(process.env.GEMINI_API_KEY);
+  const gen = useAi ? makeGen() : null;
+  const job = gen ? makeDraftJob(admin, gen, MONITOR_RUN) : null;
+  const totals = job ? await job.totals(utcMidnight()) : { finished: 0 };
+  const out = await runMonitor({
+    ...monitorStore(admin),
+    timeLeftMs,
+    redraftLimit: Math.max(0, settings.recheckDaily - totals.finished),
+    budgetLeftUsd: async () => {
+      const spent = await Promise.all([MONITOR_RUN, NIGHTLY_RUN].map((run) => makeDraftJob(admin, gen!, run).totals(utcMidnight())));
+      return settings.dailyBudgetUsd - spent.reduce((n, t) => n + t.spent_usd, 0);
+    },
+    redraft: gen && job ? async (c) => {
+      const d = await draftFromEvidence(c.claim, { gen, admin, fresh: true });
+      if (d.status !== "ai_draft") {
+        await job.log(c.claim, d.status === "incomplete_search" ? "error" : `no draft: ${d.status}`, d.cost_usd, d.problems?.join(" "));
+        return { cost_usd: d.cost_usd, saved: null };
+      }
+      const { draft, check } = await checkAndFix(c.claim, d, { gen, timeLeftMs });
+      const cost_usd = d.cost_usd + check.cost_usd;
+      const saved = await saveAgentDraft(admin, c.claim, draft, check, { claimId: c.claim_id, startedBy: MONITOR_RUN, extra: { outcome: "waiting for the team: new research" }, costUsd: cost_usd });
+      await admin.from("research_alerts").update({ status: "redrafted" }).eq("claim_id", c.claim_id).eq("status", "new");
+      return { cost_usd, saved };
+    } : null,
+  });
+  return res.status(200).json(out);
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.authorization !== `Bearer ${secret}`) return res.status(401).json({ error: "Not allowed." });
+  if (req.query?.job === "monitor") return monitor(res);
   const settings = envSettings(process.env);
   if (!settings.enabled) return res.status(200).json({ ran: false, reason: "AI_CRON_ENABLED isn't true." });
   const admin = adminClient();

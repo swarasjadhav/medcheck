@@ -9,13 +9,15 @@
 // Every answer is checked by a second AI and saved as a draft for the team. No AI rating is shown:
 // a draft appears in the claims list only after a team member approves it. Order: api/_lib/answer.ts.
 import type { VercelRequest, VercelResponse } from "@vercel/node";
-import { costUsd, draftClaim, makeAsk, readers } from "./_lib/agent.js";
+import { costUsd, makeAsk } from "./_lib/agent.js";
+import { draftFromEvidence } from "./_lib/evidence-draft.js";
+import { getEvidence, publicEvidence, type PublicEvidence } from "./_lib/evidence.js";
 import { runDigest } from "./_lib/digest.js";
 import { normalizeClaim } from "./_lib/safety.js";
 import { makeGen } from "./_lib/gemini.js";
 import { makeFindSites } from "./_lib/sites.js";
 import { CACHE_DAYS, runAnswer, runQuick, type StoredAnswer } from "./_lib/answer.js";
-import { collectSources, findDirectEvidence, findQuickLinks, sourceDeps } from "./_lib/quicklinks.js";
+import { linksFrom, quickSearch, sourcesFrom } from "./_lib/quicklinks.js";
 import { lastWebSearchOk, makeWebSearch, makeWebSiteSearch } from "./_lib/websearch.js";
 import { autoPublish, saveAgentDraft, searchAutoPublishOn } from "./_lib/drafts.js";
 import { adminClient, dailyBudgetUsd, startPost, userFromRequest } from "./_lib/server.js";
@@ -52,19 +54,29 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return data?.version ?? 0;
     },
   };
+  // One answer per request: the summary's names step and its AI call share it.
+  let budget: Promise<boolean> | null = null;
+  const budgetOk = () => (budget ??= (async () => {
+    const { data, error } = await admin.rpc("take_ai_quota", { p_user: null, p_user_limit: 0, p_budget_usd: dailyBudgetUsd() });
+    return !error && data === true;
+  })());
+  const addSpend = async (usd: number) => { await admin.rpc("add_ai_spend", { p_cost_usd: usd }); };
   if (req.body?.digest === true) {
+    let found: PublicEvidence | null = null;
     // Every source code found, each summarized by the AI from its own text, plus an overall summary.
     // One AI call. It counts toward the app's daily AI budget, not the person's daily AI answers.
     try {
       const out = await runDigest(req.body?.claim, {
         ...checks,
         // Code searches; when the databases have little, trusted health websites too (TAVILY_API_KEY).
-        collect: async (claim) => collectSources(claim, sourceDeps()),
-        webSearched: () => Boolean(makeWebSearch()) && lastWebSearchOk(),
-        budgetOk: async () => {
-          const { data, error } = await admin.rpc("take_ai_quota", { p_user: null, p_user_limit: 0, p_budget_usd: dailyBudgetUsd() });
-          return !error && data === true;
+        collect: async (claim) => {
+          const e = await getEvidence(claim, { admin, ask: (await budgetOk()) ? makeAsk(gen) : null, addSpend });
+          found = publicEvidence(e);
+          return sourcesFrom(e);
         },
+        research: () => found,
+        webSearched: () => Boolean(makeWebSearch()) && lastWebSearchOk(),
+        budgetOk,
         ask: makeAsk(gen),
         cached: (claim) => {
           const hit = digestCache.get(normalizeClaim(claim));
@@ -75,7 +87,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           digestCache.set(normalizeClaim(claim), { at: Date.now(), body });
         },
         cost: (u) => costUsd({ input: u.input_tokens, output: u.output_tokens }),
-        addSpend: async (usd) => { await admin.rpc("add_ai_spend", { p_cost_usd: usd }); },
+        addSpend,
       });
       return res.status(out.http).json(out.body);
     } catch {
@@ -84,7 +96,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
   if (req.body?.quick === true) {
     try {
-      const out = await runQuick(req.body?.claim, { ...checks, links: (claim) => findQuickLinks(claim) });
+      const out = await runQuick(req.body?.claim, { ...checks, links: async (claim) => { const e = await quickSearch(claim); return { links: linksFrom(e), research: publicEvidence(e) }; } });
       return res.status(out.http).json(out.body);
     } catch {
       return res.status(200).json({ status: "links", links: [] });
@@ -108,9 +120,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const { data, error } = await admin.rpc("take_ai_quota", { p_user: user!.id, p_user_limit: limit, p_budget_usd: dailyBudgetUsd() });
         return !error && data === true;
       },
-      draft: (claim) => draftClaim(claim, { ...readers(gen), findSites: makeFindSites(null, { webSearch: web ? makeWebSiteSearch(web) : null }), findDirect: (c) => findDirectEvidence(c), codeSearchOnly: true }),
+      prepare: async (claim) => publicEvidence(await getEvidence(claim, { admin, ask: (await budgetOk()) ? makeAsk(gen) : null, addSpend })),
+      draft: (claim) => draftFromEvidence(claim, { gen, admin, findSites: makeFindSites(null, { webSearch: web ? makeWebSiteSearch(web) : null }) }),
       verify: (claim, d) => verifyDraft(claim, d, { gen }),
-      addSpend: async (usd) => { await admin.rpc("add_ai_spend", { p_cost_usd: usd }); },
+      addSpend,
       record: async (claim, normalized, stored, cost) => {
         const { data } = await admin.from("ai_drafts")
           .insert({ user_id: user!.id, claim_text: claim, normalized_claim: normalized, result: stored, est_cost_usd: cost })

@@ -4,12 +4,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CONSENT_VERSION } from "../api/_lib/answer.js";
 import { checkDigest, digestPrompt, DIGEST_LABEL, NOTHING_ABOUT_IT, nothingRelevant, runDigest, type DigestDeps } from "../api/_lib/digest.js";
-import { collectSources, type QuickDeps, type SourceItem } from "../api/_lib/quicklinks.js";
+import { sourcesFrom, type SourceItem } from "../api/_lib/quicklinks.js";
 import type { PubMedRecord } from "../api/_lib/pubmed.js";
-import { fakeAsk } from "./helpers.js";
+import { research } from "../api/_lib/research.js";
+import { fakeAsk, fakeSearch } from "./helpers.js";
 
 const item = (n: number, over: Partial<SourceItem> = {}): SourceItem => ({
-  id: `R${n}`, title: `Study ${n}`, url: `https://pubmed.ncbi.nlm.nih.gov/${n}/`, source: "PubMed", detail: "Review, J, 2020", text: `Abstract ${n}`, ...over,
+  id: `R${n}`, title: `Study ${n}`, url: `https://pubmed.ncbi.nlm.nih.gov/${n}/`, source: "PubMed", detail: "Review, J, 2020", text: `Abstract ${n}. We studied thirty people over 4 weeks.`, ...over,
 });
 const items = [item(1), item(2), item(3)];
 const answer = {
@@ -111,22 +112,41 @@ test("a digest made earlier for the same words is reused at no cost", async () =
 
 const rec = (pmid: string, title: string): PubMedRecord => ({ pmid, title, journal: "J", year: 2020, publicationTypes: [], abstract: `About ${title}` });
 
-test("collecting sources: every kind, with its text, closest titles first, no study twice", async () => {
-  const qd: QuickDeps = {
+test("sources for the summary: every kind, with its text, from one evidence record, no study twice", async () => {
+  const wide = (id: string, title: string, over = {}) => ({ id, source: "MED", pmid: id, title, journal: "J", year: 2021, pubTypes: [], abstract: title, preprint: false, openAccess: false, withdrawn: false, url: `https://europepmc.org/article/MED/${id}`, ...over });
+  const e = await research("Does coffee stain teeth", fakeSearch({
     esearch: async () => ({ count: 2, pmids: ["1", "2"] }),
-    efetch: async (ids) => ids.map((id) => rec(id, id === "2" ? "Coffee and teeth staining" : id === "1" ? "Resin infiltration color" : "Tea stains")),
+    efetch: async (ids) => ids.map((id) => rec(id, id === "2" ? "Coffee and teeth staining" : id === "1" ? "Resin infiltration color" : "Coffee stains on enamel")),
     medlineplus: async () => [{ url: "https://medlineplus.gov/teeth.html", title: "Tooth Disorders", summary: ["Teeth can stain from coffee."] }],
-    europepmc: async () => [
-      { pmid: "2", title: "dup", journal: "J", year: 2020, pubTypes: [], cochrane: false, url: "https://europepmc.org/article/MED/2" },
-      { pmid: "3", title: "Tea stains", journal: "J", year: 2021, pubTypes: [], cochrane: false, url: "https://europepmc.org/article/MED/3" },
-    ],
+    europepmc: async () => ({ count: 3, hits: [wide("2", "dup"), wide("3", "Coffee stains on enamel"),
+      wide("PPR9", "Coffee stain and teeth: a preprint", { source: "PPR", pmid: undefined, preprint: true, url: "https://europepmc.org/article/PPR/PPR9" })] }),
     trials: async () => [{ nctId: "NCT00000001", title: "Coffee staining trial", status: "Completed", hasResults: false, url: "https://clinicaltrials.gov/study/NCT00000001", summary: "Tests coffee on teeth." }],
-  };
-  const list = await collectSources("Does coffee stain teeth", qd);
+  }), { ms: 1000 });
+  const list = sourcesFrom(e);
   assert.deepEqual(list.map((s) => s.id), ["R1", "R2", "R3", "R4", "R5"]);
   assert.deepEqual(list.map((s) => s.source), ["MedlinePlus", "PubMed", "PubMed", "Europe PMC", "ClinicalTrials.gov"]);
   assert.equal(list[1].title, "Coffee and teeth staining");
-  assert.equal(list[4].text, "Tests coffee on teeth.");
+  assert.match(list[3].detail ?? "", /Preprint, not yet checked/);
+  assert.match(list[4].text, /Tests coffee on teeth\..*has not posted results/);
+});
+
+test("a number that isn't in the source it cites is never shown", () => {
+  const d = checkDigest(items, { ...answer, sources: [{ id: "R1", relation: "direct", finding: "supports", summary: "In 75 people, coffee darkened teeth." }],
+    overall: [{ text: "Teeth got 62% darker.", ids: ["R1"] }, { text: "Thirty people were studied over 4 weeks.", ids: ["R1"] }] } as never);
+  assert.equal(d.sources[0].summary, null);
+  assert.deepEqual(d.overall.map((l) => l.text), ["Thirty people were studied over 4 weeks."]);
+});
+
+test("a search that didn't finish says so, is never called 'nothing found', and isn't kept", async () => {
+  const research = { complete: false, databases: [{ name: "PubMed", status: "failed", searches: 1, found: 0 }] } as never;
+  const none = await runDigest("Does coffee stain teeth", deps({ collect: async () => [], research: () => research }).d);
+  assert.equal(none.body.status, "incomplete_search");
+  assert.match(String(none.body.message), /PubMed didn't answer/);
+  let kept = 0;
+  const some = await runDigest("Does coffee stain teeth", deps({ research: () => research, remember: () => { kept++; } }).d);
+  assert.equal(some.body.status, "digest");
+  assert.match(String(some.body.incomplete), /didn't finish/);
+  assert.equal(kept, 0);
 });
 
 test("no AI step chooses search words: the AI is only asked to summarize", async () => {
@@ -134,21 +154,6 @@ test("no AI step chooses search words: the AI is only asked to summarize", async
   const { d } = deps({ ask: fakeAsk({ digest: answer }, log) });
   await runDigest("Do green tea bags help with dark eye circles", d);
   assert.deepEqual(log.map((l) => l.step), ["digest"]);
-});
-
-test("collecting sources: the wider search (PubMed's own synonyms, one word left out at a time) finds what the literal one misses", async () => {
-  const terms: string[] = [];
-  const qd: QuickDeps = {
-    esearch: async (t) => { terms.push(t); return t.startsWith("(green tea dark eye circles)") ? { count: 1, pmids: ["77"] } : { count: 0, pmids: [] }; },
-    efetch: async (ids) => ids.map((id) => rec(id, "Caffeine gel for periorbital hyperpigmentation")),
-    medlineplus: async () => [],
-  };
-  const list = await collectSources("Do green tea bags help with dark eye circles", qd, 1000);
-  assert.deepEqual(list.map((s) => s.title), ["Caffeine gel for periorbital hyperpigmentation"]);
-  // Untagged, so PubMed maps the words to its own subject headings and synonyms.
-  assert.ok(terms.some((t) => t.startsWith("(green tea bags dark eye circles) AND")));
-  // "bags" was left out in one of the searches.
-  assert.ok(terms.some((t) => t.startsWith("(green tea dark eye circles) AND")));
 });
 
 test("our internal source ids never reach the text people read", async () => {

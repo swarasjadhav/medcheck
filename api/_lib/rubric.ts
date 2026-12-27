@@ -162,9 +162,13 @@ export function rate(input: StudyNote[], opts: { linkClaim?: boolean } = {}): { 
       : "Too little good evidence, so: Unclear";
     return { rating: "unclear", trace: [...trace, why] };
   }
+  // One good study against the claim, with nothing else counted against it, doesn't settle it when
+  // two or more good studies looked at the same claim and couldn't tell.
+  const loneAgainst = used.filter(isAgainst).length === 1 &&
+    used.filter((s) => isGood(s) && s.direction === "unclear").length >= 2;
   // Contradicts mirrors Strong: the good studies have to agree, at least 3 of every 4 good studies
   // that found a direction going against the claim.
-  if (against >= 2 * support && strongAgainst && goodAgainst.length >= 3 * (goodFor.length + goodSomeFor.length)) {
+  if (!loneAgainst && against >= 2 * support && strongAgainst && goodAgainst.length >= 3 * (goodFor.length + goodSomeFor.length)) {
     return { rating: "contradicts", trace: [...trace, "Good evidence against, so: Contradicts"] };
   }
   if (keySupport && consistent && !mostlySmall && causalSupport >= 6 && causalSupport >= 2 * against) {
@@ -191,6 +195,9 @@ export function rate(input: StudyNote[], opts: { linkClaim?: boolean } = {}): { 
   }
   if (used.some((s) => linkOnlyFor(s) && s.direction === "supports") && !trialFor) {
     return { rating: "unclear", trace: [...trace, "The studies for it only found a link, which can't show cause, so: Unclear"] };
+  }
+  if (loneAgainst && strongAgainst) {
+    return { rating: "unclear", trace: [...trace, "Only one study goes against it, and other good studies couldn't tell, so: Unclear"] };
   }
   return { rating: "unclear", trace: [...trace, "Evidence is mixed, so: Unclear"] };
 }

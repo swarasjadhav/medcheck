@@ -237,3 +237,33 @@ select pg_temp.check((select note from public.draft_reviews where draft_id = '88
 select pg_temp.check((select status from public.claim_drafts where id = '88888888-8888-8888-8888-888888888888') = 'published', 'volunteer sees their draft was published');
 reset role;
 \echo ALL RLS CHECKS PASSED
+
+-- Research records and the monitor (0013)
+insert into public.research_records (normalized_claim, claim_text, evidence) values ('a claim', 'A claim', '{}');
+insert into public.claim_watch (claim_id) values ('pub-claim');
+insert into public.research_alerts (claim_id, kind, pmid, title) values ('pub-claim', 'retracted', '1', 'T');
+select pg_temp.expect_error($q$insert into public.research_alerts (claim_id, kind, pmid, title) values ('pub-claim', 'retracted', '1', 'T')$q$, 'the same alert twice');
+select pg_temp.check((select count(*) from public.claim_history where claim_id = 'pub-claim' and kind = 'published') = 1, 'publishing a claim is written to its history');
+update public.claims set verdict = 'strong', revision = revision + 1 where id = 'pub-claim';
+select pg_temp.check((select count(*) from public.claim_history where claim_id = 'pub-claim' and old_verdict = 'limited' and new_verdict = 'strong') = 1, 'a changed rating is written to its history');
+set role anon;
+select pg_temp.check((select count(*) from public.claim_history where claim_id = 'pub-claim') = 2, 'anon reads the history of a published claim');
+select pg_temp.check((select count(*) from public.claim_history where claim_id = 'old-claim') = 0, 'anon cannot read the history of a retired claim');
+select pg_temp.expect_error($q$select * from public.research_records$q$, 'anon read research records');
+select pg_temp.expect_error($q$select * from public.research_alerts$q$, 'anon read alerts');
+select pg_temp.expect_error($q$select * from public.claim_watch$q$, 'anon read watch list');
+select pg_temp.expect_error($q$insert into public.claim_history (claim_id, kind) values ('pub-claim', 'updated')$q$, 'anon write history');
+reset role;
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+select pg_temp.check((select count(*) from public.research_alerts) = 0, 'stranger sees no alerts');
+select pg_temp.check((select count(*) from public.research_records) = 0, 'stranger sees no research records');
+update public.research_alerts set status = 'done';
+select pg_temp.expect_error($q$insert into public.research_alerts (claim_id, kind, pmid, title) values ('pub-claim', 'new_study', '2', 'T')$q$, 'stranger add alert');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+select pg_temp.check((select status from public.research_alerts where pmid = '1') = 'new', 'stranger could not close an alert');
+update public.research_alerts set status = 'done' where pmid = '1';
+select pg_temp.check((select status from public.research_alerts where pmid = '1') = 'done', 'team closes an alert');
+select pg_temp.expect_error($q$update public.research_alerts set title = 'x'$q$, 'team rewrite an alert');
+select pg_temp.expect_error($q$select public.log_claim_change()$q$, 'app calls the history trigger');
+reset role;

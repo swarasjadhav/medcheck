@@ -34,6 +34,22 @@ async function waitForSlot(): Promise<void> {
   if (wait > 0) await sleep(wait);
 }
 
+/** Why a database search didn't give an answer. Never the same thing as "no studies". */
+export type SearchFailure = "rate_limited" | "timeout" | "unavailable" | "bad_query" | "restricted";
+export class SearchError extends Error {
+  constructor(public kind: SearchFailure, message: string) { super(message); this.name = "SearchError"; }
+}
+/** What kind of failure an error is, for the database's status. */
+export function failureOf(e: unknown): SearchFailure {
+  if (e instanceof SearchError) return e.kind;
+  const text = `${(e as Error)?.name ?? ""} ${(e as Error)?.message ?? ""}`;
+  if (/timeout|abort|too long/i.test(text)) return "timeout";
+  if (/\b429\b|rate limit/i.test(text)) return "rate_limited";
+  if (/\b40[13]\b/.test(text)) return "restricted";
+  if (/\b400\b/.test(text)) return "bad_query";
+  return "unavailable";
+}
+
 async function eutils(path: string, params: Record<string, string>): Promise<Response> {
   const url = new URL(`${EUTILS}/${path}`);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
@@ -41,18 +57,21 @@ async function eutils(path: string, params: Record<string, string>): Promise<Res
   if (process.env.NCBI_EMAIL) url.searchParams.set("email", process.env.NCBI_EMAIL);
   if (process.env.NCBI_API_KEY) url.searchParams.set("api_key", process.env.NCBI_API_KEY);
 
+  let last = 0;
   for (let attempt = 0; attempt < 4; attempt++) {
     await waitForSlot();
     const res = await fetcher(url, { signal: AbortSignal.timeout(15_000) });
     if (res.ok) return res;
     // 429 = too many requests; 5xx = NCBI is busy. Wait longer each time.
     if (res.status === 429 || res.status >= 500) {
+      last = res.status;
       await sleep(1000 * 2 ** attempt);
       continue;
     }
-    throw new Error(`PubMed ${path} failed with HTTP ${res.status}`);
+    throw new SearchError(res.status === 400 ? "bad_query" : res.status === 401 || res.status === 403 ? "restricted" : "unavailable",
+      `PubMed ${path} failed with HTTP ${res.status}`);
   }
-  throw new Error(`PubMed ${path} kept failing after 4 tries`);
+  throw new SearchError(last === 429 ? "rate_limited" : "unavailable", `PubMed ${path} kept failing after 4 tries`);
 }
 
 // Filters are written in code, so the AI never writes search syntax itself.
@@ -67,7 +86,18 @@ export const FILTERS = {
   any: "hasabstract",
   // Records with an abstract, in English, about people (keeps new, not-yet-indexed records).
   base: "hasabstract AND english[la] NOT (animals[mh] NOT humans[mh])",
+  // The deep search (research.ts): any language and records with no abstract too, so they can be
+  // listed. Code never lets the AI read a study that has no abstract.
+  wide: "NOT (animals[mh] NOT humans[mh])",
+  // Studies that looked and found nothing, so the search doesn't only bring back agreement.
+  noEffect: '("no effect"[tiab] OR "no association"[tiab] OR "not associated"[tiab] OR "no significant difference"[tiab] OR ' +
+    '"no significant effect"[tiab] OR "no evidence"[tiab] OR "did not improve"[tiab] OR "did not increase"[tiab] OR "did not reduce"[tiab] OR "inconsistent"[tiab])',
+  cochrane: '"Cochrane Database Syst Rev"[ta]',
 } as const;
+
+/** Only records PubMed added on or after a day (its own indexing date, not the paper's date), so an
+ *  older paper that PubMed adds today is still found. day: YYYY-MM-DD. */
+export const addedSince = (day: string) => `("${day.replaceAll("-", "/")}"[crdt] : "3000"[crdt])`;
 
 // Only plain words, spaces, hyphens and apostrophes are allowed in a search phrase.
 const SAFE_PHRASE = /^[a-z0-9][a-z0-9 '\-]{1,39}$/i;
@@ -105,7 +135,7 @@ export function buildTerm(topic: string[], outcome: string[], filter: string, fi
   return `${group(a)} AND ${group(b)} AND ${filter} AND ${FILTERS.base}`;
 }
 
-export async function esearch(term: string, retmax = 8): Promise<{ count: number; pmids: string[] }> {
+export async function esearch(term: string, retmax = 8, retstart = 0): Promise<{ count: number; pmids: string[] }> {
   // NCBI sometimes answers 200 with an error inside ("API rate limit exceeded", or
   // esearchresult.ERROR "Search Backend failed") and an empty list. That isn't "no studies":
   // wait and ask again, and if it keeps happening, say PubMed failed.
@@ -114,6 +144,7 @@ export async function esearch(term: string, retmax = 8): Promise<{ count: number
     if (attempt) await sleep(2000 * 2 ** (attempt - 1));
     const res = await eutils("esearch.fcgi", {
       db: "pubmed", term, retmax: String(retmax), retmode: "json", sort: "relevance",
+      ...(retstart ? { retstart: String(retstart) } : {}),
     });
     const body = (await res.json().catch(() => ({ error: "unreadable answer" }))) as {
       error?: string; esearchresult?: { count?: string; idlist?: string[]; ERROR?: string };
@@ -123,7 +154,21 @@ export async function esearch(term: string, retmax = 8): Promise<{ count: number
     const pmids = (body.esearchresult?.idlist ?? []).filter((id) => /^\d{1,9}$/.test(id));
     return { count: Number(body.esearchresult?.count ?? 0), pmids };
   }
-  throw new Error(`PubMed search had an error: ${String(problem).slice(0, 80)}`);
+  throw new SearchError(/rate limit/i.test(String(problem)) ? "rate_limited" : "unavailable", `PubMed search had an error: ${String(problem).slice(0, 80)}`);
+}
+
+/** Results are asked for a page at a time, until `max` or the end. */
+export const PAGE_SIZE = 100;
+export async function esearchPaged(term: string, max: number, search: (term: string, retmax: number, retstart?: number) => Promise<{ count: number; pmids: string[] }> = esearch): Promise<{ count: number; pmids: string[] }> {
+  const pmids: string[] = [];
+  let count = 0;
+  for (let start = 0; start < max; start += PAGE_SIZE) {
+    const page = await search(term, Math.min(PAGE_SIZE, max - start), start);
+    count = page.count;
+    for (const id of page.pmids) if (!pmids.includes(id)) pmids.push(id);
+    if (page.pmids.length === 0 || start + PAGE_SIZE >= count) break;
+  }
+  return { count, pmids };
 }
 
 export type PubMedRecord = {
@@ -134,20 +179,58 @@ export type PubMedRecord = {
   publicationTypes: string[];
   /** For the AI and the team only. Never shown in the public app or stored for the public. */
   abstract: string;
+  /** The abstract's own labeled parts, when it has them ("RESULTS", "CONCLUSIONS"). */
+  sections?: { label: string; text: string }[];
+  doi?: string;
+  pmcid?: string;
+  firstAuthor?: string;
+  language?: string;
+  /** What PubMed says happened to the paper after it was published. */
+  notice?: Notice;
+  /** PMIDs in the paper's reference list, when PubMed has it. Shows which studies a review covers. */
+  references?: string[];
+  /** The results and conclusions from the open-access full text, added when the abstract is thin. */
+  fullText?: string;
 };
+
+/** retracted: withdrawn by the journal. concern: the journal warned readers. corrected: an erratum,
+ *  which often changes little. updated: a newer version exists. */
+export type Notice = { kind: "retracted" | "concern" | "corrected" | "updated"; pmid?: string; ref?: string };
+const NOTICE_TYPES: [string, Notice["kind"]][] = [
+  ["RetractionIn", "retracted"], ["PartialRetractionIn", "concern"], ["ExpressionOfConcernIn", "concern"],
+  ["CorrectedandRepublishedIn", "updated"], ["UpdateIn", "updated"], ["ErratumIn", "corrected"],
+];
 
 const parser = new XMLParser({
   ignoreAttributes: false,
   attributeNamePrefix: "@_",
   stopNodes: ["*.ArticleTitle", "*.AbstractText"],
-  isArray: (name) => ["PubmedArticle", "AbstractText", "PublicationType"].includes(name),
+  isArray: (name) => ["PubmedArticle", "AbstractText", "PublicationType", "CommentsCorrections", "ArticleId", "Reference", "Author", "Language", "ELocationID"].includes(name),
 });
 
 // Text can hold tags like <i>. Keep the words, drop the tags.
 const plain = (v: unknown): string => {
   const raw = typeof v === "object" && v !== null ? String((v as Record<string, unknown>)["#text"] ?? "") : String(v ?? "");
-  return raw.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+  return raw.replace(/<[^>]+>/g, "")
+    .replace(/&#(?:x([0-9a-f]{1,6})|(\d{1,7}));/gi, (_, hex, dec) => { const n = hex ? parseInt(hex, 16) : Number(dec); return n > 31 && n <= 0x10ffff ? String.fromCodePoint(n) : " "; })
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
 };
+
+/** A DOI in one form (lower case, no https://doi.org/), or undefined if it isn't one. Pure. */
+export function cleanDoi(raw: unknown): string | undefined {
+  const d = String(raw ?? "").trim().toLowerCase().replace(/^(https?:\/\/)?(dx\.)?doi\.org\//, "").replace(/^doi:\s*/, "");
+  return /^10\.\d{4,9}\/\S+$/.test(d) ? d : undefined;
+}
+
+/** The most serious thing PubMed records about a paper. Pure. */
+function noticeOf(types: string[], links: any[]): Notice | undefined {
+  for (const [type, kind] of NOTICE_TYPES) {
+    const hit = links.find((l) => l?.["@_RefType"] === type);
+    if (hit) return { kind, ...(plain(hit.PMID) ? { pmid: plain(hit.PMID) } : {}), ...(plain(hit.RefSource) ? { ref: plain(hit.RefSource).slice(0, 200) } : {}) };
+    if (kind === "retracted" && types.includes("Retracted Publication")) return { kind };
+  }
+  return undefined;
+}
 
 export function parsePubMedXml(xml: string): PubMedRecord[] {
   const doc = parser.parse(xml);
@@ -166,6 +249,21 @@ export function parsePubMedXml(xml: string): PubMedRecord[] {
         return (label ? `${label}: ` : "") + plain(p);
       })
       .join(" ");
+    const sections = parts.flatMap((p) => {
+      const label = typeof p === "object" && p !== null ? String(p["@_NlmCategory"] || p["@_Label"] || "") : "";
+      return label ? [{ label: label.toUpperCase(), text: plain(p) }] : [];
+    });
+    const types: string[] = (art.PublicationTypeList?.PublicationType ?? []).map(plain);
+    const idOf = (kind: string): string => plain((a.PubmedData?.ArticleIdList?.ArticleId ?? []).find((x: any) => x?.["@_IdType"] === kind));
+    const doi = cleanDoi(idOf("doi") || plain((art.ELocationID ?? []).find((x: any) => x?.["@_EIdType"] === "doi")));
+    const pmcid = /^PMC\d+$/.test(idOf("pmc")) ? idOf("pmc") : undefined;
+    const lists = [a.PubmedData?.ReferenceList ?? []].flat() as any[];
+    const references = [...new Set(lists.flatMap((l) => (l?.Reference ?? []) as any[])
+      .flatMap((r) => (r?.ArticleIdList?.ArticleId ?? []) as any[])
+      .filter((x) => x?.["@_IdType"] === "pubmed").map((x) => plain(x)).filter((x) => /^\d{1,9}$/.test(x)))];
+    const author = art.AuthorList?.Author?.[0];
+    const notice = noticeOf(types, cit.CommentsCorrectionsList?.CommentsCorrections ?? []);
+    const language = plain((art.Language ?? [])[0]);
     const date = art.Journal?.JournalIssue?.PubDate ?? {};
     const yearText = date.Year ?? date.MedlineDate;
     const year = yearText ? Number(String(yearText).slice(0, 4)) : NaN;
@@ -174,8 +272,14 @@ export function parsePubMedXml(xml: string): PubMedRecord[] {
       title: plain(art.ArticleTitle),
       journal: plain(art.Journal?.Title),
       year: Number.isFinite(year) ? year : null,
-      publicationTypes: (art.PublicationTypeList?.PublicationType ?? []).map(plain),
+      publicationTypes: types,
       abstract,
+      ...(sections.length > 1 ? { sections } : {}),
+      ...(doi ? { doi } : {}), ...(pmcid ? { pmcid } : {}),
+      ...(plain(author?.LastName) ? { firstAuthor: plain(author.LastName) } : {}),
+      ...(language ? { language } : {}),
+      ...(notice ? { notice } : {}),
+      ...(references.length ? { references } : {}),
     });
   }
   return out;
@@ -183,10 +287,18 @@ export function parsePubMedXml(xml: string): PubMedRecord[] {
 
 export async function efetch(pmids: string[]): Promise<PubMedRecord[]> {
   const ids = pmids.filter((id) => /^\d{1,9}$/.test(id));
-  if (ids.length === 0) return [];
-  const res = await eutils("efetch.fcgi", { db: "pubmed", id: ids.join(","), rettype: "abstract", retmode: "xml" });
-  return parsePubMedXml(await res.text());
+  const out: PubMedRecord[] = [];
+  // NCBI takes about 200 ids in one request.
+  for (let i = 0; i < ids.length; i += 200) {
+    const res = await eutils("efetch.fcgi", { db: "pubmed", id: ids.slice(i, i + 200).join(","), rettype: "abstract", retmode: "xml" });
+    out.push(...parsePubMedXml(await res.text()));
+  }
+  return out;
 }
+
+/** True for a paper that may not count as evidence any more. */
+export const isRetracted = (r: Pick<PubMedRecord, "notice" | "publicationTypes">) =>
+  r.notice?.kind === "retracted" || r.publicationTypes.includes("Retracted Publication");
 
 /** Best evidence first: reviews and guidelines, then trials, then observational studies. */
 export async function findEvidence(topic: string[], outcome: string[], max = 15, opts: { subjectHeadings?: boolean } = {}): Promise<PubMedRecord[]> {
@@ -221,6 +333,10 @@ export function studyTypeFromPubMed(types: string[]): string | null {
   if (t.some((x) => x.includes("guideline"))) return "Guideline";
   if (t.includes("randomized controlled trial")) return "Randomized trial";
   if (t.includes("review")) return "Review";
+  if (t.some((x) => x.includes("clinical trial"))) return "Clinical trial";
+  if (t.includes("observational study")) return "Observational study";
+  if (t.includes("case reports")) return "Case report";
+  if (t.includes("editorial") || t.includes("comment") || t.includes("letter")) return "Editorial or letter";
   return null;
 }
 

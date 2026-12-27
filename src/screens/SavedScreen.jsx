@@ -4,6 +4,7 @@ import { Bookmark } from "lucide-react";
 import { accountsEnabled } from "../lib/supabase.js";
 import { COLORS, SANS, ClaimRow, SaveButton, secondaryButton } from "../ui.jsx";
 import { WaitingList } from "../WaitingClaims.jsx";
+import { UpdateNotes } from "../ResearchDetails.jsx";
 
 export default function SavedScreen({ topics, savedIds, onOpenTopic, onToggleSave, user, syncError, onGoToAccount }) {
   // Keep the order people saved them in (newest first), and skip ids we no longer have.
@@ -21,6 +22,7 @@ export default function SavedScreen({ topics, savedIds, onOpenTopic, onToggleSav
         </p>
       )}
 
+      <UpdateNotes topics={topics} savedIds={savedIds} onOpenTopic={onOpenTopic} />
       <WaitingList topics={topics} />
 
       {saved.length === 0 ? (

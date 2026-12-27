@@ -94,7 +94,7 @@ async function accuracy(admin: SupabaseClient, req: VercelRequest, res: VercelRe
   try {
     // A practice retest sends back the PMIDs the earlier run found, so the claim is rated from the same studies.
     const raw = req.body?.pmids;
-    const pmids = Array.isArray(raw) ? raw.map(String).filter((p) => /^\d{1,9}$/.test(p)).slice(0, 25) : undefined;
+    const pmids = Array.isArray(raw) ? raw.map(String).filter((p) => /^\d{1,9}$/.test(p)).slice(0, 60) : undefined;
     const row = await runEvalCase(EVAL_CASES[index], makeGen(undefined, { retryBudgetMs: 150_000 }), { pmids });
     // The test's cost is recorded with the rest of the day's AI spending.
     await admin.rpc("add_ai_spend", { p_cost_usd: row.cost_usd });

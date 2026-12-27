@@ -19,8 +19,9 @@
 // here on purpose, because a fallback would let a different model sign off on a claim the
 // checker wouldn't. A declined check simply goes to the team's list.
 import { z } from "zod";
-import { abstractText, makeAsk, Refused, summaryContradictsRating, wrap, type AskFn, type Draft } from "./agent.js";
-import { efetch as realEfetch, type PubMedRecord } from "./pubmed.js";
+import { abstractText, makeAsk, numberProblems, Refused, summaryContradictsRating, wrap, type AskFn, type Draft } from "./agent.js";
+import { withFullText } from "./evidence.js";
+import { efetch as realEfetch, isRetracted, type PubMedRecord } from "./pubmed.js";
 import { combineNotes, isLinkClaim, opposite, rate, type Rating } from "./rubric.js";
 import { adviceKind, gate, mentionsAmount } from "./safety.js";
 import { checkerModel, geminiCostUsd, makeGen, type GenFn } from "./gemini.js";
@@ -38,7 +39,6 @@ Judge only from the abstracts and website pages you are given. When in doubt, ma
 const READS_AS = ["claim_holds", "claim_is_wrong", "not_settled"] as const;
 
 export const CheckSentencesSchema = z.object({
-  reads_as: z.enum(READS_AS),
   sentences: z.array(z.object({
     index: z.number().int(),
     verdict: z.enum(["supported", "partly_supported", "not_supported", "contradicted"]),
@@ -49,6 +49,10 @@ export const CheckSentencesSchema = z.object({
     index: z.number().int(),
     reason: z.string(),
   })),
+  // Last on purpose: the AI writes its answer in this order, so it has read every sentence, and said
+  // why, before it picks one.
+  reads_as_why: z.string(),
+  reads_as: z.enum(READS_AS),
 });
 export type CheckAnswer = z.infer<typeof CheckSentencesSchema>;
 
@@ -169,10 +173,12 @@ export async function verifyDraft(claim: string, draft: Draft, deps: VerifyDeps 
   //     The other studies the draft's rating came from are fetched too, so the checker rates from
   //     the same set of studies (it still makes its own notes on them).
   const toFetch = [...new Set([...cited, ...(draft.rated ?? [])])];
-  const fresh = toFetch.length ? await (deps.efetch ?? realEfetch)(toFetch) : [];
+  const fresh = toFetch.length ? await withFullText(await (deps.efetch ?? realEfetch)(toFetch)) : [];
   const byId = new Map(fresh.map((r) => [r.pmid, r]));
   const missing = cited.filter((p) => !byId.get(p)?.abstract);
   if (missing.length) return fail(`PubMed has no abstract for PMID ${missing.join(", ")}.`);
+  const pulled = fresh.filter(isRetracted);
+  if (pulled.length) return fail(`PubMed lists PMID ${pulled.map((r) => r.pmid).join(", ")} as retracted, so the rating has to be worked out again without it.`);
   for (const s of draft.sources) {
     if (s.pmid) {
       const r = byId.get(s.pmid);
@@ -205,6 +211,11 @@ export async function verifyDraft(claim: string, draft: Draft, deps: VerifyDeps 
     if (!p.quotes.some((q) => quoteOnPage(q, text))) return fail(`The quote from ${p.url} isn't on the page any more.`);
   }
 
+  // 2c. Every number in the draft is in the source it cites, read fresh.
+  const numbers = numberProblems({ short: draft.short ?? "", sentences: draft.sentences, limitations: draft.limitations ?? [] }, fresh,
+    pages.map((p) => ({ id: p.id, quotes: [freshPages.get(p.id)!] })), claim);
+  if (numbers.length) return fail(...numbers);
+
   // 3. The checker reads the claim, the sentences, the fresh abstracts and the fresh pages.
   const ask = deps.ask ?? makeAsk(deps.gen ?? makeGen(), model, "low");
   const numbered = [
@@ -231,7 +242,9 @@ export async function verifyDraft(claim: string, draft: Draft, deps: VerifyDeps 
       `- gives_personal_advice: a sentence tells the reader what to do.\n` +
       `- missing_important_caution: the sources give a safety warning a reader needs, and no sentence has it.\n` +
       `Last, "reads_as": reading only the numbered sentences, what would a reader conclude about the claim exactly as it is worded? ` +
-      `claim_holds: it is true, or partly or somewhat true. claim_is_wrong: it is false. not_settled: the research is mixed, thin or doesn't answer it.\n` +
+      `claim_holds: it is true, or partly or somewhat true. claim_is_wrong: it is false. not_settled: the research is mixed, thin, limited, inconclusive or doesn't answer it, even if some studies found an effect. ` +
+      `Compare with the claim's own words: for the claim "Raw milk is safer than pasteurized milk", sentences saying raw milk can carry germs mean claim_is_wrong. ` +
+      `First say why in one short sentence in "reads_as_why", restating the claim.\n` +
       `${wrap("claim", claim)}\n${wrap("sentences", numbered)}\n${abstracts}\n${websites}`, 8000);
     tokens.input += res.usage.input_tokens;
     tokens.output += res.usage.output_tokens;

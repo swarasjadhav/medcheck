@@ -21,6 +21,9 @@ someone's own health are stopped before any search.
 With AI off, a new claim gets the list of studies and no verdict. Code doesn't guess a verdict from titles
 or key words: "no evidence of harm" and "evidence of harm" share most of their words.
 
+Claude can draft for the team in Review when `CLAUDE_TEAM_DRAFTS=true` (off by default). It never serves
+visitors or the nightly check, and Gemini stays paused unless `GEMINI_ENABLED=true`.
+
 To add another AI service later, write one function of the type `GenFn` in `api/_lib/gemini.ts` and return
 it from `makeGen()`. Every AI call goes through it. Check the service's rules on users under 18, health
 topics and data first, then run the accuracy test and the verdict benchmark before turning it on.

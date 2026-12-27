@@ -1,6 +1,8 @@
 // POST /api/ai-answer  { claim: string, quick?: true }
 // quick: true is the instant first answer: links to what MedlinePlus and PubMed have on the claim,
 // no AI and no rating, shown in a few seconds while the full draft below runs (api/_lib/quicklinks.ts).
+// summary: true is the short summary by Claude (api/_lib/summary.ts), with its own switch,
+// CLAUDE_PUBLIC_SUMMARIES. While that is on, everything else in this file is off.
 // The AI answer for a search that matched no published claim. Off unless BOTH are true:
 //   - Vercel setting AI_ANSWERS_ENABLED=true (a fast off switch, no app update needed), and
 //   - the database AI switch is on, with a passed safety test recorded (review_settings.ai_auto_publish,
@@ -14,7 +16,10 @@ import { draftFromEvidence } from "./_lib/evidence-draft.js";
 import { getEvidence, publicEvidence, type PublicEvidence } from "./_lib/evidence.js";
 import { runDigest } from "./_lib/digest.js";
 import { questionKey } from "./_lib/same-question.js";
-import { geminiReady, makeGen } from "./_lib/gemini.js";
+import { geminiCostUsd, geminiReady, makeGen } from "./_lib/gemini.js";
+import { CLAUDE_CHECKER_MODEL, CLAUDE_DRAFT_MODEL, claudePublicReady, makeClaudeGen } from "./_lib/claude.js";
+import { runSummary } from "./_lib/summary.js";
+import { requestOnce, savedSummary, saveSummary } from "./_lib/summary-store.js";
 import { makeFindSites } from "./_lib/sites.js";
 import { CACHE_DAYS, runAnswer, runQuick, type StoredAnswer } from "./_lib/answer.js";
 import { linksFrom, quickSearch, sourcesFrom } from "./_lib/quicklinks.js";
@@ -34,9 +39,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!startPost(req, res)) return;
   if (process.env.AI_ANSWERS_ENABLED !== "true") return res.status(503).json({ error: "AI answers are turned off right now." });
   const admin = adminClient();
-  if (!admin || !geminiReady()) return res.status(503).json({ error: "AI answers aren't set up yet." });
+  const summary = req.body?.summary === true;
+  if (!admin || !(summary ? claudePublicReady() : geminiReady())) return res.status(503).json({ error: "AI answers aren't set up yet." });
   const user = await userFromRequest(admin, req);
-  const gen = makeGen();
   const limit = Math.max(0, Number(process.env.AI_DAILY_LIMIT_PER_USER ?? "3")) || 3;
 
   const checks = {
@@ -54,6 +59,33 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return data?.version ?? 0;
     },
   };
+  if (summary) {
+    const claude = makeClaudeGen(claudePublicReady());
+    const perDay = Math.max(1, Math.floor(Number(process.env.CLAUDE_SUMMARIES_PER_DAY)) || 10);
+    try {
+      const out = await runSummary(req.body?.claim, {
+        ...checks,
+        saved: (key) => savedSummary(admin, key),
+        // The same quick search as the list of articles on the page. No AI picks the words.
+        collect: async (claim) => { const e = await quickSearch(claim); return e.complete ? sourcesFrom(e) : null; },
+        takeQuota: async () => {
+          const { data, error } = await admin.rpc("take_ai_quota", { p_user: user!.id, p_user_limit: perDay, p_budget_usd: dailyBudgetUsd() });
+          return !error && data === true;
+        },
+        write: makeAsk(claude, CLAUDE_DRAFT_MODEL, "low"),
+        check: makeAsk(claude, CLAUDE_CHECKER_MODEL),
+        cost: (step, u) => geminiCostUsd(step === "write" ? CLAUDE_DRAFT_MODEL : CLAUDE_CHECKER_MODEL, { input: u.input_tokens, output: u.output_tokens }),
+        addSpend: async (usd) => { await admin.rpc("add_ai_spend", { p_cost_usd: usd }); },
+        save: (claim, key, s, cost) => saveSummary(admin, claim, key, s, cost),
+        sendToTeam: (claim) => requestOnce(admin, claim),
+      });
+      return res.status(out.http).json(out.body);
+    } catch {
+      return res.status(500).json({ error: "The summary didn't work this time. The sources are still here to read." });
+    }
+  }
+
+  const gen = makeGen();
   // One answer per request: the summary's names step and its AI call share it.
   let budget: Promise<boolean> | null = null;
   const budgetOk = () => (budget ??= (async () => {

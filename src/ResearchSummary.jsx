@@ -6,6 +6,7 @@ import React, { useEffect, useState } from "react";
 import { Sparkles } from "lucide-react";
 import { callApi } from "./lib/api.js";
 import AiAnswer, { ConsentBox, agreeToAi } from "./AiAnswer.jsx";
+import ShortSummary from "./ShortSummary.jsx";
 import SourceResults from "./SourceResults.jsx";
 import { IncompleteNote, ResearchFolds } from "./ResearchDetails.jsx";
 import { isTrustedLink } from "./lib/trusted-sites.js";
@@ -124,6 +125,7 @@ function BigButton({ onClick, children, busy = false }) {
 export default function ResearchSummary({ query, searchNow = false, user, aiOn, onGoToAccount, topics = [], onOpenTopic, onClaimsAdded }) {
   const claim = query.trim();
   const [state, setState] = useState({ step: "idle" });
+  const [found, setFound] = useState(false);
   useEffect(() => setState({ step: "idle" }), [claim]);
   const long = claim.split(/\s+/).length >= 2 && claim.length >= 5;
 
@@ -193,7 +195,8 @@ export default function ResearchSummary({ query, searchNow = false, user, aiOn, 
   return (
     <>
       {action}
-      <SourceResults query={query} searchNow={searchNow} />
+      {!aiOn && found && <ShortSummary key={claim} claim={claim} user={user} onGoToAccount={onGoToAccount} />}
+      <SourceResults query={query} searchNow={searchNow} onFound={setFound} />
     </>
   );
 }

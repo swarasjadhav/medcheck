@@ -1,12 +1,13 @@
-// Claude (Anthropic), for the team's drafting tools only: Review > Add claims, Requests and the
-// accuracy test. Off unless CLAUDE_TEAM_DRAFTS=true and ANTHROPIC_API_KEY are both set in Vercel.
-//
-// What it is never used for:
-//   - Visitor features (Ask answers, screenshots, simpler words, translations, submitted claims) and the
-//     nightly job. They check geminiReady(), which is false whenever this is on.
-//   - Text a visitor typed. isVisitorsText() blocks it in api/team-draft.ts, and api/team-tools.ts
-//     leaves people's requests out of the batch.
-// Every draft still waits for a team member. An adult has to own the Anthropic account.
+// Claude (Anthropic) has two separate switches, both off by default and both needing ANTHROPIC_API_KEY:
+//   - CLAUDE_TEAM_DRAFTS=true: the team's drafting tools (Review > Add claims, Requests and the accuracy
+//     test). A visitor's own words are left out (isVisitorsText), unless that person agreed to Claude and
+//     their claim was already summarized (summary-store.ts). Every draft waits for a team member.
+//   - CLAUDE_PUBLIC_SUMMARIES=true: the short summary a signed-in person can get for a claim MedCheck
+//     hasn't rated (summary.ts), after they agree to it. It gives no rating. AI_ANSWERS_ENABLED and the
+//     database switch must be on too.
+// Everything else (screenshots, simpler words, translations, submitted claims, the Ask chat and the
+// nightly job) checks geminiReady(), which is false whenever either Claude switch is on.
+// An adult has to own the Anthropic account.
 //
 // Models: Haiku 5.5 drafts, and Sonnet 5.6 (a different, stronger model) checks. Prices below are from
 // Anthropic's pricing page, checked Dec 27, 2026. There is no free tier.
@@ -34,13 +35,15 @@ export function claudeCostUsd(model: string, u: { input: number; output: number 
 }
 
 export const claudeReady = () => process.env.CLAUDE_TEAM_DRAFTS === "true" && Boolean(process.env.ANTHROPIC_API_KEY);
+/** The short summaries for the people who use the app. */
+export const claudePublicReady = () => process.env.CLAUDE_PUBLIC_SUMMARIES === "true" && Boolean(process.env.ANTHROPIC_API_KEY);
 
 /** Room for the model's thinking, which counts toward max_tokens on top of the answer itself. */
 const THINKING_ROOM = 8_000;
 
 /** Pure: the request sent to Anthropic. Only the prompt goes out, with nothing about who asked. */
 export function claudeRequest(req: GenRequest): Anthropic.MessageCreateParamsNonStreaming {
-  if (req.image || req.googleSearch) throw new Error("Claude is only used for the team's drafts, not for pictures or web search.");
+  if (req.image || req.googleSearch) throw new Error("MedCheck doesn't use Claude for pictures or web search.");
   return {
     model: req.model,
     max_tokens: req.maxTokens * 2 + THINKING_ROOM,
@@ -66,8 +69,8 @@ export function fromClaude(res: Pick<Anthropic.Message, "content" | "stop_reason
   };
 }
 
-export function makeClaudeGen(): GenFn {
-  if (!claudeReady()) throw new Error("Claude isn't turned on for team drafts.");
+export function makeClaudeGen(ready = claudeReady()): GenFn {
+  if (!ready) throw new Error("Claude isn't turned on for this.");
   // The SDK itself waits and retries when Anthropic is busy or asks it to slow down.
   const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: 60_000, maxRetries: 2 });
   return async (req) => fromClaude(await client.messages.create(claudeRequest(req)));

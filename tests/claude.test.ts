@@ -1,5 +1,5 @@
-// Claude is for the team's drafts only: off by default, out of reach of every visitor feature, and
-// never sent a visitor's own words.
+// Claude is off by default, and with it on every visitor feature but the short summary stays off
+// (tests/summary.test.ts covers that one).
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
@@ -9,7 +9,7 @@ import { makeAsk, NotesSchema, Refused, SortSchema, SummarySchema } from "../api
 import { claudeReady, claudeRequest, friendlyClaudeError, fromClaude, isVisitorsText } from "../api/_lib/claude.js";
 import { checkerModel, draftModel, friendlyGeminiError, geminiCostUsd, geminiReady, makeGen, teamAiReady, toGeminiSchema } from "../api/_lib/gemini.js";
 
-const NAMES = ["CLAUDE_TEAM_DRAFTS", "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "GEMINI_ENABLED", "GEMINI_API_KEY", "GEMINI_MODEL", "GEMINI_CHECKER_MODEL"];
+const NAMES = ["CLAUDE_TEAM_DRAFTS", "CLAUDE_PUBLIC_SUMMARIES", "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "GEMINI_ENABLED", "GEMINI_API_KEY", "GEMINI_MODEL", "GEMINI_CHECKER_MODEL"];
 async function withEnv(env: Record<string, string>, run: () => unknown) {
   const before = NAMES.map((n) => [n, process.env[n]] as const);
   for (const n of NAMES) delete process.env[n];
@@ -32,10 +32,17 @@ test("Claude needs both its switch and a key", async () => {
 
 test("visitor features stay off while Claude is on, even with Gemini's switch on", async () => {
   await withEnv({ ...ON, GEMINI_ENABLED: "true", GEMINI_API_KEY: "k" }, () => assert.equal(geminiReady(), false));
+  await withEnv({ CLAUDE_PUBLIC_SUMMARIES: "true", ANTHROPIC_API_KEY: "k", GEMINI_ENABLED: "true", GEMINI_API_KEY: "k" }, () => {
+    assert.equal(geminiReady(), false);
+    assert.equal(teamAiReady(), false); // the two Claude switches are separate
+    assert.throws(() => makeGen());
+  });
   for (const f of ["ai-answer", "ai-screenshot", "ai-rewrite", "ai-consent", "submit-claim", "cron-draft"]) {
     const src = readFileSync(`api/${f}.ts`, "utf8");
     assert.match(src, /geminiReady\(\)/, f);
-    assert.doesNotMatch(src, /teamAiReady|claude\.js/, f);
+    assert.doesNotMatch(src, /teamAiReady|claudeReady/, f);
+    // Only the short summary and its agreement know about Claude.
+    if (!f.startsWith("ai-answer") && f !== "ai-consent") assert.doesNotMatch(src, /claude\.js/, f);
   }
 });
 
@@ -87,7 +94,7 @@ test("every object in a schema is closed, as Anthropic requires, and pictures ar
   };
   const base = { model: "claude-haiku-5-5", system: "s", prompt: "p", maxTokens: 100 };
   for (const s of [NotesSchema, SummarySchema]) closed((claudeRequest({ ...base, jsonSchema: toGeminiSchema(s) }).output_config as any).format.schema);
-  assert.throws(() => claudeRequest({ ...base, image: { mimeType: "image/png", data: "x" } }), /team's drafts/);
+  assert.throws(() => claudeRequest({ ...base, image: { mimeType: "image/png", data: "x" } }), /pictures/);
   assert.equal(fromClaude({ content: [], stop_reason: "max_tokens", usage: { input_tokens: 1, output_tokens: 1 } } as any).finishReason, "MAX_TOKENS");
 });
 

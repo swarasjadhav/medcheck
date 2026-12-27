@@ -28,6 +28,7 @@ import { IDEA_LIST_RUN, makeDraftJob } from "./_lib/draftjob.js";
 import { knownClaims } from "./_lib/dedupe.js";
 import { GEMINI_PAUSED, teamAiReady, friendlyGeminiError, isDailyLimit, isGoogleServerError, isRateLimit, isTimeout, makeGen } from "./_lib/gemini.js";
 import { claudeReady } from "./_lib/claude.js";
+import { alreadySummarized } from "./_lib/summary-store.js";
 import { findPopularClaims, pagesForToday, parsePageList } from "./_lib/popular.js";
 import { adminClient, dailyBudgetUsd, isTeamMember, startPost, userFromRequest } from "./_lib/server.js";
 import { EVAL_CASES } from "../src/lib/accuracy-score.js";
@@ -60,8 +61,11 @@ async function batch(admin: SupabaseClient, req: VercelRequest, res: VercelRespo
     knownClaims(admin),
     lines("claim-ideas.txt"),
   ]);
-  // Visitors' own words are never sent to Claude (api/_lib/claude.ts), so their requests are left out.
-  const requests = (claudeReady() ? [] : reqRows ?? []).map((r) => r.claim_text as string);
+  // Visitors' own words aren't sent to Claude (api/_lib/claude.ts), so with Claude on only the requests
+  // it already summarized, for someone who agreed to that, are drafted.
+  const asked = (reqRows ?? []).map((r) => r.claim_text as string);
+  const agreed = claudeReady() ? await alreadySummarized(admin, asked) : null;
+  const requests = agreed ? asked.filter((c) => agreed.has(c)) : asked;
 
   let popular: string[] = [];
   if (pickTopics(requests, [], known, count).length < count) {

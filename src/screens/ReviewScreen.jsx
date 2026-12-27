@@ -193,6 +193,21 @@ const loadDrafts = () =>
 const loadRequests = () => supabase.from("claim_requests").select("id, claim_text, status, created_at").eq("status", "new").order("created_at").limit(100);
 const loadReports = () => supabase.from("content_reports").select("id, claim_id, ai_draft_id, reason, details, status, created_at").eq("status", "new").order("created_at").limit(100);
 
+// The short AI summaries people were shown (api/_lib/summary-store.ts), so the team can read them.
+const loadSummaries = () => supabase.from("ai_drafts").select("id, claim_text, result").like("normalized_claim", "summary:%").order("created_at", { ascending: false }).limit(500);
+function SummaryShown({ row }) {
+  const { sentences = [], sources = [] } = row?.result ?? {};
+  if (!sentences.length) return null;
+  return (
+    <details style={{ margin: "0 0 10px" }}>
+      <summary style={small}>The AI summary people saw</summary>
+      <p style={{ ...small, margin: "6px 0" }}>{row.claim_text}</p>
+      {sentences.map((s, i) => <p key={i} style={{ margin: "6px 0" }}>{s.text} [{s.refs.join(", ")}]</p>)}
+      <ol style={{ ...small, paddingLeft: 20 }}>{sources.map((s) => <li key={s.url}><a href={s.url} target="_blank" rel="noreferrer">{s.title}</a></li>)}</ol>
+    </details>
+  );
+}
+
 // Publishes every draft that already has an approval, no warning and nobody asking for changes,
 // after a confirm step that lists how many go out and which are skipped and why. Each one still goes
 // through publish_draft, so the database checks the approvals itself.
@@ -433,6 +448,7 @@ function DraftAllIdeas({ onPublished }) {
 
 function Requests() {
   const { rows, error, refresh } = useTable(loadRequests);
+  const { rows: summaries } = useTable(loadSummaries);
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(null);
   const draft = async (r) => {
@@ -465,6 +481,7 @@ function Requests() {
         <article key={r.id} style={card}>
           <div style={small}>{new Date(r.created_at).toLocaleDateString()}</div>
           <p style={{ margin: "6px 0 10px" }}>"{r.claim_text}"</p>
+          <SummaryShown row={summaries?.find((s) => s.claim_text === r.claim_text)} />
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button disabled={busy === r.id} onClick={() => draft(r)} style={primaryButton}>
               {busy === r.id ? "Drafting… (up to 2 minutes)" : "Draft with AI"}
@@ -479,6 +496,7 @@ function Requests() {
 
 function Reports() {
   const { rows, error, refresh } = useTable(loadReports);
+  const { rows: summaries } = useTable(loadSummaries);
   const setStatus = async (id, status) => {
     await supabase.from("content_reports").update({ status }).eq("id", id);
     refresh();
@@ -493,6 +511,7 @@ function Reports() {
         {r.claim_id ? <a href={`/claim/${r.claim_id}`}>{r.claim_id}</a> : "An AI draft"}
         {r.details ? `: ${r.details}` : ""}
       </p>
+      {r.ai_draft_id && <SummaryShown row={summaries?.find((s) => s.id === r.ai_draft_id)} />}
       <div style={{ display: "flex", gap: 8 }}>
         <button onClick={() => setStatus(r.id, "fixed")} style={secondaryButton}>Fixed</button>
         <button onClick={() => setStatus(r.id, "no_change")} style={secondaryButton}>No change needed</button>

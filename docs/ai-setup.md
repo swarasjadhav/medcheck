@@ -42,7 +42,9 @@ The app keeps the built-in 20 as a backup, so it still works offline or if Supab
 | Setting | Where it comes from |
 |---|---|
 | `NCBI_API_KEY`, `NCBI_EMAIL` | NCBI account → API Key Management. Free. Strongly recommended now: the article search runs for every visitor, and without a key all of Vercel shares NCBI's limit of 3 requests a second. With a key MedCheck gets its own 10 a second. |
-| `CLAUDE_TEAM_DRAFTS` | Leave unset until an adult has set up the Anthropic account. `true`, together with `ANTHROPIC_API_KEY`, lets the team's Review tools draft with Claude. Visitor features and the nightly job never use it. See "Turning on Claude for team drafts" below. |
+| `CLAUDE_TEAM_DRAFTS` | Leave unset until an adult has set up the Anthropic account. `true`, together with `ANTHROPIC_API_KEY`, lets the team's Review tools draft with Claude. Visitor features and the nightly job don't use this switch. See "Turning on Claude for team drafts" below. |
+| `CLAUDE_PUBLIC_SUMMARIES` | Leave unset. `true`, with `ANTHROPIC_API_KEY`, `AI_ANSWERS_ENABLED` and the database switch, gives signed-in people a short Claude summary for a claim MedCheck hasn't rated. See "Turning on Claude summaries for everyone" below. |
+| `CLAUDE_SUMMARIES_PER_DAY` | Optional. New summaries one person can ask for in a day. Default 10. Saved summaries don't count. |
 | `ANTHROPIC_API_KEY` | From the Claude Console. The account must belong to a parent or teacher. Server only, never in a `VITE_` variable. |
 | `GEMINI_ENABLED` | Leave unset. Gemini has been paused since Dec 27, 2026, because Google's Gemini API terms don't allow apps that people under 18 are likely to use. Unless this is `true`, no part of MedCheck calls Gemini, including the team-only tools that `AI_ANSWERS_ENABLED` and `AI_CRON_ENABLED` don't stop. |
 | `GEMINI_API_KEY` | Google AI Studio, see "Getting the Gemini key" below. A parent or teacher owns the account. Server only. |
@@ -85,6 +87,39 @@ A parent or teacher does steps 1 to 3, because the account and the payment are t
 6. In the app, run Review > Accuracy test. Don't publish anything Claude drafted until the test passes.
 
 Drafts use Claude Haiku 5.5 ($0.10 in and $0.50 out per million tokens) and the double-check uses Claude Sonnet 5.6 ($2 and $10). `AI_DAILY_BUDGET_USD` (default $0.50) limits a day's drafts, and `AI_IDEA_LIST_BUDGET_USD` (default $6) limits "Draft every idea". To stop at any time, set `CLAUDE_TEAM_DRAFTS` to `false` and redeploy.
+
+### Turning on Claude summaries for everyone
+
+Someone who checks a claim MedCheck hasn't rated gets 2 to 4 short sentences on what the studies found,
+with links. No rating: those wait for the team. It is off until all of this is done, in this order.
+
+1. An adult finishes "Turning on Claude for team drafts" above, including a passed accuracy test.
+2. The same adult reads Anthropic's [rules for apps that serve minors](https://support.claude.com/en/articles/9307344) and the FTC's [child-privacy plan](https://www.ftc.gov/business-guidance/resources/childrens-online-privacy-protection-rule-six-step-compliance-plan-your-business), then checks and corrects the draft child-privacy statement.
+3. Put the approved statement in `website/privacy.html`, replace that page's Gemini wording, and update `website/ai.html`. Deploy the website before the next steps.
+4. Try it where only the team can see it. In Vercel, add these to **Preview** only: `ANTHROPIC_API_KEY` (sensitive), `CLAUDE_PUBLIC_SUMMARIES` = `true` and `AI_ANSWERS_ENABLED` = `true`. Preview also needs the Supabase settings.
+5. Run the line the accuracy test shows in Supabase (SQL Editor). This is the database switch. Production stays off, because its own settings are still off.
+6. Redeploy the preview. Sign in, look up 20 claims MedCheck hasn't rated, and open the sources behind every sentence. Go on only if every sentence matches its sources. The accuracy test covers the team's drafts, not these summaries, so don't skip this.
+7. Add `CLAUDE_PUBLIC_SUMMARIES` = `true` to **Production**, change `AI_ANSWERS_ENABLED` to `true` there, and redeploy. Leave `GEMINI_ENABLED`, `AI_CRON_ENABLED` and `AI_SEARCH_AUTO_PUBLISH` off.
+8. Each week, a team member reads Review > Requests and Review > Reports. Both show the summary people saw.
+
+**To stop at any time:** set `CLAUDE_PUBLIC_SUMMARIES` to `false` and redeploy.
+
+What it does to keep people safe:
+
+- Only signed-in people who agreed and gave a birth month that makes them 13 or older. The month isn't saved.
+- Emergencies get the emergency numbers. Doses, questions about someone's own health, and names or contact details are stopped by code before anything is sent.
+- Claude writes from the studies the search found. Code drops a sentence with a source or number it can't find, or that reads as advice or a verdict. A second Claude model then drops what the sources don't back up.
+- Every summary says it was written by AI and not checked by the team, explains how to use it safely, and can be reported. One report hides it until someone on the team marks it "Fixed" (a new one gets written) or "No change needed" (it comes back).
+
+What happens to the words people type: before this, a visitor's words never went to Claude. With it on, and
+only after that person agrees, the claim goes to Claude without their name or email. The claim and its
+summary are kept for 180 days with no account attached, and the claim goes to Review > Requests once, so
+the library grows from real searches. The team can then draft it with Claude. A claim with words like
+"my" or "her" still gets a summary, but its words aren't kept or sent to the team.
+
+Cost: about 1 to 3 cents for a new question (an estimate until it has run with a real key), and nothing
+for a saved one. `AI_DAILY_BUDGET_USD` stops new summaries and team drafts together once the day's total
+is reached.
 
 ### The research search (no AI, no key needed)
 

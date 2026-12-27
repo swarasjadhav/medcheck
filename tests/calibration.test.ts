@@ -28,7 +28,7 @@ test("both the drafter and the checker are given the same note rules", async () 
   assert.ok(log.find((l) => l.step === "notes")!.prompt.includes(NOTE_RULES));
   const checkLog: typeof log = [];
   const agree = { category: "general_health_claim", studies: SUPPORTING_NOTES, websites: [],
-    sentences: [0, 1, 2, 3].map((index) => ({ index, verdict: "supported", reason: "ok" })), problems: ["none"] };
+    sentences: [0, 1, 2, 3].map((index) => ({ index, verdict: "supported", reason: "ok" })), reads_as: "claim_holds", problems: [] };
   await verifyDraft("Walking after meals lowers blood sugar", d, { ask: fakeAsk({ check: agree }, checkLog), efetch: async (ids) => RECORDS.filter((r) => ids.includes(r.pmid)) });
   // The checker's model is the second reader while drafting, with the same rules.
   const second = log.find((l) => l.step === "check_notes")!;
@@ -47,7 +47,7 @@ test("the checker reads every study the rating came from, not only the cited one
   assert.deepEqual(d.rated, ["11111111", "22222222", "33333333", "44444444"]);
   let asked: string[] = [];
   const agree = { category: "general_health_claim", studies: notes, websites: [],
-    sentences: [0, 1, 2, 3].map((index) => ({ index, verdict: "supported", reason: "ok" })), problems: ["none"] };
+    sentences: [0, 1, 2, 3].map((index) => ({ index, verdict: "supported", reason: "ok" })), reads_as: "claim_holds", problems: [] };
   const r = await verifyDraft("Walking after meals lowers blood sugar", d, {
     ask: fakeAsk({ check_notes: agree, check: agree }), efetch: async (ids) => { asked = ids; return records.filter((x) => ids.includes(x.pmid)); },
   });

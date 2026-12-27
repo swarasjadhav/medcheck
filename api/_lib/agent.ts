@@ -21,7 +21,7 @@ import { summaryContradictsRating } from "../../src/lib/rating-check.js";
 export { summaryContradictsRating };
 import { checkerModel, DECLINED, draftModel, geminiCostUsd, toGeminiSchema, type GenFn } from "./gemini.js";
 import { designFromPubMed, findEvidence as realFindEvidence, pubmedUrl, studyTypeFromPubMed, type PubMedRecord } from "./pubmed.js";
-import { combineNotes, isLinkClaim, noteLine, opposite, rate, weight, type Rating, type StudyNote } from "./rubric.js";
+import { combineNotes, enoughToRate, isLinkClaim, noteLine, opposite, rate, weight, type Rating, type StudyNote } from "./rubric.js";
 import { DOSE_OR_ADVICE_TEXT, adviceKind } from "./safety.js";
 import { noDashes } from "./text.js";
 import type { SitePage, SiteSearchFn } from "./sites.js";
@@ -125,7 +125,7 @@ export const SummarySchema = z.object({
 export type Usage = { input_tokens: number; output_tokens: number };
 /** One structured AI call. Tests pass a fake; the server uses makeAsk(makeGen()). */
 export type AskFn = <T extends z.ZodType>(
-  step: "sort" | "words" | "notes" | "site_notes" | "summary" | "check_notes" | "check" | "screenshot" | "rewrite" | "rewrite_check" | "digest",
+  step: "sort" | "words" | "notes" | "site_notes" | "summary" | "check_notes" | "check" | "screenshot" | "rewrite" | "rewrite_check" | "digest" | "fix",
   schema: T, system: string, prompt: string, maxTokens: number,
 ) => Promise<{ data: z.infer<T>; usage: Usage }>;
 
@@ -260,6 +260,10 @@ export type AgentDeps = {
    *  (the claim's own words in PubMed, with PubMed's own synonyms, and Europe PMC), and the AI only
    *  reads and summarizes what was found. The team chose this on Dec 17. */
   codeSearchOnly?: boolean;
+  /** The nightly job and the idea list: stop before writing when too few good studies tested the
+   *  claim (enoughToRate in rubric.ts), instead of drafting another "Unclear". A person's own search
+   *  still gets its answer. */
+  skipThin?: boolean;
   /** Tests skip the real wait before a PubMed retry. */
   sleep?: (ms: number) => Promise<unknown>;
 };
@@ -420,6 +424,11 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
     if (opposite(firstRating, secondRating)) {
       return done({ status: "failed_validation", category, rating, ...both, trace,
         problems: [`The two readers' notes point opposite ways (${firstRating} and ${secondRating}), so the team should look at this claim.`] });
+    }
+
+    if (deps.skipThin && !enoughToRate(studies, rating)) {
+      return done({ status: "no_evidence", category, rating, ...both, trace,
+        problems: ["Too few good studies tested this claim to give readers a useful answer."] });
     }
 
     // Only sources the notes call relevant to this exact claim go on to the summary, so an

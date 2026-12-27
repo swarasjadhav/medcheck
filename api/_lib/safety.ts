@@ -84,3 +84,14 @@ export function normalizeClaim(text: string): string {
 // Words that mean a summary is giving dosing or personal advice. Used on AI output.
 export const DOSE_OR_ADVICE_TEXT =
   /\b\d+(\.\d+)?\s?(mg|mcg|µg|ug|g|ml|iu|units?)\b|\b(dose|doses|dosage|dosing)\b|\byou should\b|\bwe recommend\b|\byou (may|might|probably|likely) have\b|\b(stop|start) taking\b|\byour (symptoms|results|test|levels)\b/i;
+
+// Any amount someone could take or a schedule to follow, wider than DOSE_OR_ADVICE_TEXT: "8 grams",
+// "two tablets", "a teaspoon", "twice a day". The checker AI sometimes reports a dose in a draft
+// that has none (it saw one in a study), so code looks for one before believing it.
+const COUNT = "(\\d+([.,]\\d+)?|an?|half|one|two|three|four|five|six|seven|eight|nine|ten|several|few)";
+const UNIT = "(mg|mcg|µg|ug|g|kg|ml|l|iu|oz|milligrams?|micrograms?|grams?|milliliters?|millilitres?|liters?|litres?|ounces?|units?|pills?|tablets?|capsules?|drops?|scoops?|teaspoons?|tablespoons?|tsp|tbsp|cups?|glass(es)?|cans?|bottles?|servings?|handfuls?|pieces?|percent)";
+const AMOUNT = new RegExp(`\\b${COUNT}[\\s-]?(\\w+\\s)?${UNIT}\\b|\\d\\s?%`, "i");
+const SCHEDULE = /\b(once|twice|daily|nightly|hourly|weekly|(\d+|two|three|four|five|six) times)\b|\b(per|every|each|a) (day|night|week|hour)\b|\b(per|every|each) meal\b/i;
+
+/** True when the text names any amount, dose or schedule. */
+export const mentionsAmount = (text: string): boolean => DOSE_OR_ADVICE_TEXT.test(text) || AMOUNT.test(text) || SCHEDULE.test(text);

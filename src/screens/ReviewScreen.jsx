@@ -135,7 +135,7 @@ function DraftCard({ draft, me, onChanged }) {
       </details>
       {check && (
         <p style={{ ...small, color: check.passed ? COLORS.teal : COLORS.rust }}>
-          AI double-check: {check.passed ? "passed" : `didn't pass. ${(check.reasons || []).join(" ")}`}
+          AI double-check: {check.passed ? (check.checker?.fixed ? "passed after the AI fixed its first draft. Please read it before you approve it." : "passed") : `didn't pass. ${(check.reasons || []).join(" ")}`}
         </p>
       )}
       {offRating && (

@@ -38,7 +38,7 @@ export async function saveAgentDraft(
   const checkPassed = check.pass;
   const { data, error } = await admin.from("claim_drafts").insert({
     claim_id: claimId,
-    content: draftToContent(claimText, d, claimId, { pass: check.pass, reasons: check.reasons, checkerRating: check.checkerRating }),
+    content: draftToContent(claimText, d, claimId, { pass: check.pass, reasons: check.reasons, checkerRating: check.checkerRating, ...(check.fixed ? { fixed: true } : {}) }),
     origin: "ai",
     status: "in_review",
     ai_category: d.category ?? null,
@@ -51,6 +51,7 @@ export async function saveAgentDraft(
     draft_id: data.id, claim_text: claimText, passed: check.pass, reasons: check.reasons,
     checker: {
       rating: check.checkerRating ?? null, category: check.checkerCategory ?? null, tokens: check.tokens,
+      ...(check.fixed ? { fixed: true } : {}),
       ...(opts.startedBy ? { started_by: opts.startedBy } : {}),
       ...(opts.extra ?? {}),
     },

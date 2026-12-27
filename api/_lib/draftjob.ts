@@ -19,7 +19,7 @@ import { knownClaims, remember, type Known } from "./dedupe.js";
 import { saveAgentDraft } from "./drafts.js";
 import { friendlyGeminiError, isDailyLimit, isRateLimit, type GenFn } from "./gemini.js";
 import { makeFindSites } from "./sites.js";
-import { verifyDraft } from "./verify.js";
+import { checkAndFix } from "./repair.js";
 
 export const IDEA_LIST_RUN = "idea list";
 export const NIGHTLY_RUN = "nightly new claims";
@@ -29,6 +29,8 @@ export const FINDING = "finding new claims";
 export const STARTED = "started";
 /** The outcome of a claim skipped because it ran past Vercel's time limit twice. Never tried again. */
 export const CUT_OFF = "skipped: cut off by the time limit twice";
+/** The outcome of a new claim skipped, before any AI, because PubMed has too few good studies on it. */
+export const THIN = "skipped: not enough studies";
 /** A "started" row newer than this, with nothing after it, means a run is still working on it. */
 export const RUN_LOCK_MS = 6 * 60_000;
 
@@ -38,12 +40,12 @@ const outcomeOf = (r: JobRow) => String((r.checker as { outcome?: string } | nul
 /** Pure: what a job's rows add up to. Finding and started rows count toward spending, not toward claims. */
 export function sumRows(rows: JobRow[]) {
   const claims = rows.filter((r) => ![FINDING, STARTED].includes(outcomeOf(r)));
-  const tried = claims.filter((r) => outcomeOf(r) !== CUT_OFF);
+  const tried = claims.filter((r) => ![CUT_OFF, THIN].includes(outcomeOf(r)));
   return {
     /** Claims the AI worked on to the end (drafted, sent to the team, no evidence, or an error). */
     tried: tried.length,
     spent_usd: Math.round(rows.reduce((s, r) => s + Number(r.est_cost_usd ?? 0), 0) * 1e6) / 1e6,
-    /** Claims tried without an error, or cut off twice: never tried again. */
+    /** Claims tried without an error, cut off twice, or with too few studies: never tried again. */
     done: claims.filter((r) => outcomeOf(r) !== "error").map((r) => String(r.claim_text ?? "")),
     /** Claims finished without an error (what counts toward a night's number). */
     finished: tried.filter((r) => outcomeOf(r) !== "error").length,
@@ -135,9 +137,10 @@ export function makeDraftJob(admin: SupabaseClient, gen: GenFn, startedBy: strin
      * Drafts, checks and saves one claim for team review, and records it. Errors are recorded, then thrown.
      * nightly: writes a "started" row first and skips a claim that was cut off twice.
      * autoPublish: publishes a draft that passed the AI double-check (auto_publish_ai_draft); if
-     * the database refuses, the draft stays in Review for the team.
+     * the database refuses, the draft stays in Review for the team. A draft the AI had to fix after
+     * a first failed check always waits for the team.
      */
-    draftOne: async (claim: string, userId: string | null = null, opts: { nightly?: boolean; autoPublish?: boolean } = {}): Promise<{ cost_usd: number; outcome: string; claim_id?: string }> => {
+    draftOne: async (claim: string, userId: string | null = null, opts: { nightly?: boolean; autoPublish?: boolean; timeLeftMs?: () => number } = {}): Promise<{ cost_usd: number; outcome: string; claim_id?: string }> => {
       let cost = 0;
       if (opts.nightly) {
         if (wasCutOffTwice(await rows(), claim)) {
@@ -147,20 +150,20 @@ export function makeDraftJob(admin: SupabaseClient, gen: GenFn, startedBy: strin
         await log(claim, STARTED, 0);
       }
       try {
-        const d = await draftClaim(claim, { ...readers(gen), findSites: makeFindSites(null), findDirect: (c) => findDirectEvidence(c), codeSearchOnly: true });
+        const d = await draftClaim(claim, { ...readers(gen), findSites: makeFindSites(null), findDirect: (c) => findDirectEvidence(c), codeSearchOnly: true, skipThin: true });
         cost = d.cost_usd;
         if (d.status !== "ai_draft") {
           // Questions that need a qualified person go to the team's Requests, like a person's search would.
           if (d.status === "team_only") await admin.from("claim_requests").insert({ user_id: userId, claim_text: claim });
           const outcome = d.status === "team_only" ? "sent to the team's Requests" : `no draft: ${String(d.status).replaceAll("_", " ")}`;
-          await log(claim, outcome, cost);
+          await log(claim, outcome, cost, d.problems?.join(" "));
           return { cost_usd: cost, outcome };
         }
-        const check = await verifyDraft(claim, d, { gen });
+        const { draft, check } = await checkAndFix(claim, d, { gen, timeLeftMs: opts.timeLeftMs });
         cost += check.cost_usd;
-        let outcome = check.pass ? "waiting for the team: passed the AI check" : "waiting for the team: failed the AI check";
-        const saved = await saveAgentDraft(admin, claim, d, check, { createdBy: userId, startedBy, extra: { outcome }, costUsd: cost });
-        if (opts.autoPublish && check.pass) {
+        let outcome = check.fixed ? "waiting for the team: the AI fixed it, then it passed the AI check" : check.pass ? "waiting for the team: passed the AI check" : "waiting for the team: failed the AI check";
+        const saved = await saveAgentDraft(admin, claim, draft, check, { createdBy: userId, startedBy, extra: { outcome }, costUsd: cost });
+        if (opts.autoPublish && check.pass && !check.fixed) {
           const { error } = await admin.rpc("auto_publish_ai_draft", { p_draft: saved.draftId });
           outcome = error ? `waiting for the team: passed the AI check (not auto-published: ${error.message})` : "published: passed the AI check";
         }

@@ -15,6 +15,7 @@ import { FILTERS, esearch, efetch, pubmedUrl, studyTypeFromPubMed, type PubMedRe
 import { searchMedlinePlus, type Topic } from "./medlineplus.js";
 import { searchEuropePmc, type EuropePmcHit } from "./europepmc.js";
 import { searchTrials, type Trial } from "./clinicaltrials.js";
+import { claimIdeas, ideasTerm, rankStudies } from "./concepts.js";
 import { findTrustedPages, makeWebSearch, type WebPage } from "./websearch.js";
 
 export type QuickLink = {
@@ -168,24 +169,42 @@ export async function findQuickLinks(claim: string, deps: QuickDeps = realDeps, 
 
 /** Most studies the direct search adds to what the AI reads. Keeps the AI's reading (and cost) small. */
 export const MAX_DIRECT_STUDIES = 15;
+/** Most studies looked at before keeping the best MAX_DIRECT_STUDIES. Fetching them is one free request. */
+const MAX_CANDIDATES = 40;
+
+/** PMIDs for the claim's ideas under any of the names papers use (concepts.ts), best designs first. */
+async function ideaPubMedIds(claim: string, deps: Pick<QuickDeps, "esearch">, max: number): Promise<string[]> {
+  const ideas = claimIdeas(claim);
+  if (ideas.length < 2) return [];
+  const ids: string[] = [];
+  for (const filter of [FILTERS.reviews, FILTERS.trials, FILTERS.any]) {
+    if (ids.length >= max) break;
+    const { pmids } = await deps.esearch(ideasTerm(ideas, filter), 10);
+    for (const p of pmids) if (!ids.includes(p) && ids.length < max) ids.push(p);
+  }
+  return ids;
+}
 
 /**
  * The studies the direct search finds (PubMed, plus Europe PMC's PubMed-indexed finds), as full
  * PubMed records with abstracts, for the drafter. Code picks the search words from the claim itself,
- * so this doesn't depend on the AI choosing good search words. Never throws: [] if both fail.
+ * so this doesn't depend on the AI choosing good search words. The best matches are kept
+ * (rankStudies). Never throws: [] if every search fails.
  */
 export async function findDirectEvidence(claim: string, deps: QuickDeps = realDeps, ms = 15_000): Promise<PubMedRecord[]> {
   const words = quickWords(claim);
   if (words.length < 2) return [];
-  const [pm, wide, ep] = await Promise.all([
+  const [byIdea, pm, wide, ep] = await Promise.all([
+    withTimeout(ideaPubMedIds(claim, deps, 20), ms, [] as string[]),
     withTimeout(directPubMedIds(words, deps), ms, [] as string[]),
     withTimeout(relaxedPubMedIds(quickWords(claim, WIDE_WORDS), deps, 6), ms, [] as string[]),
     deps.europepmc ? withTimeout(deps.europepmc(words, 8), ms, [] as EuropePmcHit[]) : Promise.resolve([] as EuropePmcHit[]),
   ]);
   const cochrane = ep.filter((h) => h.cochrane).map((h) => h.pmid);
-  const ids = [...new Set([...cochrane, ...pm, ...ep.map((h) => h.pmid), ...wide])].slice(0, MAX_DIRECT_STUDIES);
+  const ids = [...new Set([...cochrane, ...pm, ...byIdea, ...ep.map((h) => h.pmid), ...wide])].slice(0, MAX_CANDIDATES);
   if (!ids.length) return [];
-  return withTimeout(deps.efetch(ids), ms, [] as PubMedRecord[]);
+  const records = await withTimeout(deps.efetch(ids), ms, [] as PubMedRecord[]);
+  return rankStudies(records, claim, MAX_DIRECT_STUDIES);
 }
 
 /** A source for the AI to read and summarize: its link, plus the text the AI may use (an abstract,

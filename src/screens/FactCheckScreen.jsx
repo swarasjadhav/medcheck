@@ -1,12 +1,12 @@
-// Fact Check: look up any health claim, first in the claims MedCheck has rated, then in the research
-// databases. Everything here works with AI off; the screenshot checker, Ask and adding a
-// claim only show when it's on.
-import React, { useEffect, useMemo, useState } from "react";
-import SubmitClaim from "../SubmitClaim.jsx";
-import { ArrowUpRight, BadgeCheck, BookOpen, Bot, ClipboardPaste, ExternalLink, FileQuestion, Lightbulb, Phone } from "lucide-react";
+// Fact Check: search, or pick a topic to browse. A search looks first in the claims MedCheck has rated, then in the research
+// databases. Everything here works with AI off; the screenshot checker and Ask
+// only show when it's on.
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ArrowUpRight, BadgeCheck, BookOpen, Bot, ChevronRight, ClipboardPaste, ExternalLink, FileQuestion, Lightbulb, Phone, Plus, TrendingUp } from "lucide-react";
 import { sameClaims, searchTopics } from "../lib/search.js";
 import { COLORS, ClaimCard, ClaimRow, secondaryButton } from "../ui.jsx";
 import SearchBox from "../SearchBox.jsx";
+import { TopicClaims, TopicTiles } from "../Topics.jsx";
 import { requestClaim } from "../lib/reports.js";
 import { useAiAnswersOn } from "../AiAnswer.jsx";
 import ScreenshotCheck from "../ScreenshotCheck.jsx";
@@ -58,7 +58,21 @@ function AskTheTeam({ query }) {
   );
 }
 
-function NotReviewedCard({ query, searchNow, closeOnly, aiOn, user, onGoToAccount, topics, onOpenTopic, onClaimsAdded }) {
+/** Opens "Add a claim", with what was searched for already filled in. */
+function AddClaimCard({ query = "", onAddClaim }) {
+  return (
+    <button type="button" className="card add-claim-card" onClick={() => onAddClaim(query)}>
+      <span className="status-icon"><Plus size={21} strokeWidth={2.1} aria-hidden="true" /></span>
+      <span>
+        <b>{query ? "Know the evidence? Add this claim" : "Add a claim"}</b>
+        <span>Send it to our team with your rating and sources.</span>
+      </span>
+      <ArrowUpRight size={18} aria-hidden="true" />
+    </button>
+  );
+}
+
+function NotReviewedCard({ onAddClaim, query, searchNow, closeOnly, aiOn, user, onGoToAccount, topics, onOpenTopic, onClaimsAdded }) {
   return (
     <div className="appear" style={{ color: COLORS.muted, fontSize: 14.5, lineHeight: 1.6, marginBottom: 16 }}>
       <div className="card status">
@@ -71,6 +85,7 @@ function NotReviewedCard({ query, searchNow, closeOnly, aiOn, user, onGoToAccoun
       {/* An AI summary, when there is one, goes first in here, above the articles. */}
       <ResearchSummary query={query} searchNow={searchNow} user={user} aiOn={aiOn} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} onClaimsAdded={onClaimsAdded} />
       <AskTheTeam query={query} />
+      <AddClaimCard query={query.trim()} onAddClaim={onAddClaim} />
       <details className="tips">
         <summary><Lightbulb size={15} aria-hidden="true" /> Check it yourself</summary>
         <ul>
@@ -118,10 +133,11 @@ function WhoSaysSo() {
 }
 
 /** Below the search box before anyone has typed. */
-function Start({ onPick }) {
+function Start({ topics, onPickTopic, onPick, onAddClaim, onOpenNew }) {
   const [searches, setSearches] = useState(readSearches);
   return (
     <>
+      <TopicTiles topics={topics} onPick={onPickTopic} />
       {searches.length > 0 && (
         <section aria-labelledby="recent-title" className="page-section">
           <div className="section-row">
@@ -135,12 +151,21 @@ function Start({ onPick }) {
         <h2 id="common-title">Common questions</h2>
         <Questions list={COMMON_QUESTIONS} onPick={onPick} />
       </section>
+      <AddClaimCard onAddClaim={onAddClaim} />
+      <button type="button" className="card quiet-link" onClick={onOpenNew}>
+        <TrendingUp size={20} color={COLORS.primary} aria-hidden="true" />
+        <span style={{ flex: 1 }}><strong>What's new in the evidence</strong><span>Newly checked claims, recent studies and ratings that changed.</span></span>
+        <ChevronRight size={18} color={COLORS.muted} aria-hidden="true" />
+      </button>
       <WhoSaysSo />
     </>
   );
 }
 
-export default function FactCheckScreen({ topics, onOpenTopic, user = null, onGoToAccount, query, onQuery, asked, onSearch, onAsk, onClaimsAdded, isSaved, onToggleSave }) {
+let topicScroll = 0; // how far down a topic's list was, so Back from a claim returns there
+
+export default function FactCheckScreen({ topics, onOpenTopic, user = null, onGoToAccount, query, onQuery, asked, onSearch, onAsk, onClaimsAdded, isSaved, onToggleSave, onAddClaim, onOpenNew, browse, onBrowse, onSwipe }) {
+  const page = useRef(null);
   const aiOn = useAiAnswersOn();
   const [pasteNote, setPasteNote] = useState("");
 
@@ -177,6 +202,9 @@ export default function FactCheckScreen({ topics, onOpenTopic, user = null, onGo
   }, [text, searched, crisis]);
 
   const open = (topic) => { remember(); onOpenTopic(topic); };
+  // `browse` is the topic that's open: { id, level }, or null. Opening or closing one starts at the top.
+  const openBrowse = (view) => { topicScroll = 0; onBrowse(view); page.current.scrollTop = 0; };
+  useLayoutEffect(() => { if (browse && page.current) page.current.scrollTop = topicScroll; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const canPaste = typeof navigator !== "undefined" && Boolean(navigator.clipboard?.readText);
   const paste = async () => {
     setPasteNote("");
@@ -189,8 +217,16 @@ export default function FactCheckScreen({ topics, onOpenTopic, user = null, onGo
     }
   };
 
+  if (browse && !text) {
+    return (
+      <div className="page" ref={page} onScroll={(e) => { topicScroll = e.currentTarget.scrollTop; }}>
+        <TopicClaims topics={topics} view={browse} onChange={onBrowse} onClose={() => openBrowse(null)} onSwipe={onSwipe} onOpen={onOpenTopic} isSaved={isSaved} onToggleSave={onToggleSave} />
+      </div>
+    );
+  }
+
   return (
-    <div className="page">
+    <div className="page" ref={page}>
       <section className="deep check-panel">
         <h1>Fact check a claim</h1>
         <p>Heard it online or from a friend? See what the research says.</p>
@@ -221,8 +257,8 @@ export default function FactCheckScreen({ topics, onOpenTopic, user = null, onGo
             MedCheck can't open links yet. Type or paste what the post or page claims, and we'll look that up.
           </p>
         )}
-        {!text && <Start onPick={onSearch} />}
-        {!crisis && (nothingFound || closeOnly) && <NotReviewedCard query={query} searchNow={asked === text} closeOnly={closeOnly} aiOn={aiOn} user={user} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} onClaimsAdded={onClaimsAdded} />}
+        {!text && <Start topics={topics} onPickTopic={(id) => openBrowse({ id, level: null })} onOpenNew={onOpenNew} onPick={onSearch} onAddClaim={onAddClaim} />}
+        {!crisis && (nothingFound || closeOnly) && <NotReviewedCard onAddClaim={onAddClaim} query={query} searchNow={asked === text} closeOnly={closeOnly} aiOn={aiOn} user={user} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} onClaimsAdded={onClaimsAdded} />}
         {/* Loosely similar claims answer a different question, so they're left out. */}
         {!crisis && !closeOnly && results.length > 0 && (
           <div className="appear">
@@ -240,12 +276,7 @@ export default function FactCheckScreen({ topics, onOpenTopic, user = null, onGo
             )}
           </div>
         )}
-        {aiOn && (
-          <>
-            <button type="button" className="text-button" onClick={onAsk}>Ask {ASSISTANT_NAME} a question instead</button>
-            <SubmitClaim aiOn user={user} onGoToAccount={onGoToAccount} onOpenTopic={onOpenTopic} onClaimsAdded={onClaimsAdded} />
-          </>
-        )}
+        {aiOn && <button type="button" className="text-button" onClick={onAsk}>Ask {ASSISTANT_NAME} a question instead</button>}
       </div>
     </div>
   );

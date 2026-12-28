@@ -11,12 +11,14 @@ import { summaryContradictsRating } from "../lib/rating-check.js";
 import { sortForPublishAll } from "../lib/publish-all.js";
 import { clearProgress, loadLastRun, loadProgress, needsRetest, resultsText, retestAccuracy, runAccuracy, saveLastRun, saveProgress } from "../lib/accuracy-run.js";
 import PausedClaims from "../PausedClaims.jsx";
+import SubmittedClaims from "../SubmittedClaims.jsx";
 import { ResearchFolds, VerdictCard } from "../ResearchDetails.jsx";
 import { BackButton, COLORS, LEVEL_COLORS, SANS, SERIF, ScreenTitle, primaryButton, secondaryButton } from "../ui.jsx";
 
 const TABS = [
   { id: "add", label: "Add claims" },
   { id: "drafts", label: "Drafts" },
+  { id: "users", label: "From users" },
   { id: "paused", label: "Paused claims" },
   { id: "requests", label: "Requests" },
   { id: "reports", label: "Reports" },
@@ -190,6 +192,7 @@ const loadDrafts = () =>
     .from("claim_drafts")
     .select("id, claim_id, content, origin, status, created_at, draft_reviews(reviewer_id, decision, note), ai_checks(passed, reasons, checker, created_at)")
     .in("status", ["editing", "in_review"])
+    .neq("origin", "request") // claims people added have their own tab, From users
     .order("created_at", { ascending: true })
     .limit(50);
 const loadRequests = () => supabase.from("claim_requests").select("id, claim_text, status, created_at").eq("status", "new").order("created_at").limit(100);
@@ -903,6 +906,7 @@ export default function ReviewScreen({ user, onPublished, onBack }) {
         <div role="tabpanel">
           {tab === "add" && <><DraftAllIdeas onPublished={onPublished} /><AddClaims onPublished={onPublished} /></>}
           {tab === "drafts" && <Drafts me={user.id} onPublished={onPublished} />}
+          {tab === "users" && <SubmittedClaims onPublished={onPublished} />}
           {tab === "paused" && <PausedClaims onPublished={onPublished} />}
           {tab === "requests" && <Requests />}
           {tab === "reports" && <Reports />}
@@ -918,7 +922,7 @@ export default function ReviewScreen({ user, onPublished, onBack }) {
   return (
     <div className="page" style={{ "--column": "860px" }}>
       <BackButton onClick={onBack} />
-      <ScreenTitle title="Team review" subtitle="Drafts, requests and reports. Every AI draft is labeled." />
+      <ScreenTitle title="Team review" subtitle="Drafts, claims from users, requests and reports. Every AI draft is labeled." />
       {body}
     </div>
   );

@@ -8,7 +8,7 @@
 //
 // POST /api/check-sources  { pmids: string[] }
 //   For volunteers and the team: looks up up to 8 PubMed IDs and returns each study's title,
-//   journal, year and type, so a submitted source is real and correctly described.
+//   journal, year and type, and whether it was withdrawn, so a source is real and correctly described.
 //
 // POST /api/check-sources  { evidence: claimId }
 //   For everyone: the search, the reasons and the history behind a published claim.
@@ -16,7 +16,7 @@
 // Never returns abstracts (they can be copyrighted).
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { runSourceSearch, type Found } from "./_lib/answer.js";
-import { efetch, NLM_CREDIT, pubmedUrl, studyTypeFromPubMed } from "./_lib/pubmed.js";
+import { efetch, isRetracted, NLM_CREDIT, pubmedUrl, studyTypeFromPubMed } from "./_lib/pubmed.js";
 import { claimEvidence } from "./_lib/claim-evidence.js";
 import { publicEvidence } from "./_lib/evidence.js";
 import { linksFrom, quickSearch } from "./_lib/quicklinks.js";
@@ -113,7 +113,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       results: pmids.map((pmid) => {
         const r = found.get(pmid);
         return r
-          ? { pmid, found: true, title: r.title, journal: r.journal, year: r.year, study_type: studyTypeFromPubMed(r.publicationTypes), url: pubmedUrl(pmid) }
+          ? { pmid, found: true, title: r.title, journal: r.journal, year: r.year, study_type: studyTypeFromPubMed(r.publicationTypes), url: pubmedUrl(pmid), retracted: isRetracted(r) }
           : { pmid, found: false };
       }),
     });

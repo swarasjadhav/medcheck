@@ -1,5 +1,6 @@
 // The "Paused claims" list in Review: which paused claims need the closest look, and how one goes back
 // into the app. Plain code, no AI. The database still checks the approval (publish_draft).
+import { orderedSources } from "./source-edit.js";
 import { saysUnclear, SAYS_UNCLEAR, summaryContradictsRating } from "./rating-check.js";
 
 const NOT = /\b(not|no|never|none|cannot|can't|isn't|aren't|doesn't|don't|didn't|won't|without|little|rarely|unlikely|harmful|negative|contradicts?|myth|false|unsupported)\b/i;
@@ -32,9 +33,8 @@ export function draftContent(row, edits = {}) {
   return {
     claim: row.claim, aliases: row.aliases || [], verdict: row.verdict, short: row.short, explanation: row.explanation,
     limitations: row.limitations, would_change: row.would_change, caution: row.caution || "",
+    sources: orderedSources(row.sources),
     ...edits,
-    sources: (row.sources || []).slice().sort((a, b) => a.position - b.position)
-      .map(({ title, publisher, year, url, pmid, study_type }) => ({ title, publisher, year, url, pmid, study_type })),
   };
 }
 
@@ -49,12 +49,19 @@ export async function putBack(db, row, edits, note) {
   if (now?.status !== "paused") throw new Error("Someone else already handled this claim. Refresh the list.");
   const open = ok(await db.from("claim_drafts").select("id").eq("claim_id", row.id).in("status", ["editing", "in_review"]).limit(1));
   if (open.length) return { published: false, message: "This claim already has a draft waiting. Finish it under Drafts." };
-  const draft = ok(await db.from("claim_drafts").insert({ claim_id: row.id, content: draftContent(row, edits), origin: "ai", status: "in_review" }).select("id").single());
+  return publishAsTeam(db, row.id, draftContent(row, edits), note, "Approved. It's back in the app.");
+}
+
+/** Saves a claim as a draft, adds this person's approval and publishes it. The database counts the approvals.
+ * @returns {Promise<{ published: boolean, message: string }>} */
+export async function publishAsTeam(db, claimId, content, note, message) {
+  const ok = ({ data, error }) => { if (error) throw error; return data; };
+  const draft = ok(await db.from("claim_drafts").insert({ claim_id: claimId, content, origin: "ai", status: "in_review" }).select("id").single());
   try {
     ok(await db.from("draft_reviews").insert({ draft_id: draft.id, decision: "approve", note: note || null }));
     ok(await db.rpc("publish_draft", { p_draft: draft.id }));
   } catch (e) {
     return { published: false, message: `Not published yet: ${e.message}. It's waiting under Drafts.` };
   }
-  return { published: true, message: "Approved. It's back in the app." };
+  return { published: true, message };
 }

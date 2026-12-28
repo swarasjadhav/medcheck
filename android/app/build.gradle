@@ -1,5 +1,14 @@
 apply plugin: 'com.android.application'
 
+// Release signing. Put your upload key details in android/key.properties (never commit it,
+// .gitignore already blocks it). Without that file, release builds are left unsigned and
+// Android Studio's Build > Generate Signed Bundle still works. See docs/launch.md.
+def keyPropsFile = rootProject.file('key.properties')
+def keyProps = new Properties()
+if (keyPropsFile.exists()) {
+    keyPropsFile.withInputStream { keyProps.load(it) }
+}
+
 android {
     namespace = "io.github.swarasjadhav.medcheck"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -16,8 +25,21 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (keyPropsFile.exists()) {
+            release {
+                storeFile rootProject.file(keyProps['storeFile'])
+                storePassword keyProps['storePassword']
+                keyAlias keyProps['keyAlias']
+                keyPassword keyProps['keyPassword']
+            }
+        }
+    }
     buildTypes {
         release {
+            if (keyPropsFile.exists()) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

@@ -13,7 +13,7 @@ const PILES = [
   { id: "unclear", label: "Unclear" },
   { id: "other", label: "Others" },
 ];
-const FIELDS = [
+export const FIELDS = [
   { id: "short", label: "One-line summary", rows: 3 },
   { id: "explanation", label: "What the evidence says", rows: 7 },
   { id: "limitations", label: "Limitations", rows: 4 },
@@ -22,9 +22,9 @@ const FIELDS = [
 ];
 const MIN_REASON = 20;
 const PAGE = 10;
-const card = { background: COLORS.white, boxShadow: "var(--shadow)", borderRadius: 16, padding: 16, marginBottom: 12, fontFamily: SANS, fontSize: 14, lineHeight: 1.55, color: COLORS.body };
-const small = { fontSize: 12.5, color: COLORS.muted };
-const field = { display: "block", width: "100%", boxSizing: "border-box", marginTop: 4, padding: 10, borderRadius: 8, border: `1px solid ${COLORS.border}`, background: COLORS.white, color: COLORS.dark, fontFamily: SANS, fontSize: 16, lineHeight: 1.45 };
+export const card = { background: COLORS.white, boxShadow: "var(--shadow)", borderRadius: 16, padding: 16, marginBottom: 12, fontFamily: SANS, fontSize: 14, lineHeight: 1.55, color: COLORS.body };
+export const small = { fontSize: 12.5, color: COLORS.muted };
+export const field = { display: "block", width: "100%", boxSizing: "border-box", marginTop: 4, padding: 10, borderRadius: 8, border: `1px solid ${COLORS.border}`, background: COLORS.white, color: COLORS.dark, fontFamily: SANS, fontSize: 16, lineHeight: 1.45 };
 
 const load = () => supabase.from("claims")
   .select("id, claim, aliases, verdict, short, explanation, limitations, would_change, caution, status, sources(position, title, publisher, year, url, pmid, study_type)")

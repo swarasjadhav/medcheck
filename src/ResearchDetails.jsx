@@ -2,14 +2,15 @@
 // what was searched, every source, and what changed over time. All of it comes from the research record
 // the server keeps (api/_lib/evidence.ts). The simple answer stays on top; these open on a tap.
 import React, { useEffect, useState } from "react";
-import { AlertTriangle, BellRing, Bookmark, ExternalLink, RefreshCw } from "lucide-react";
+import { AlertTriangle, BellRing, Bookmark, ExternalLink, RefreshCw, ScanSearch } from "lucide-react";
 import { callApi } from "./lib/api.js";
 import { requestClaim, sendReport } from "./lib/reports.js";
-import { coverageLines, coverageSummary, databaseLines, groupPapers, NOTICES, paperLine, scholarUrl, when } from "./lib/research-view.js";
+import { coverageLines, databaseLines, groupPapers, NOTICES, paperLine, scholarUrl, when } from "./lib/research-view.js";
 import { isTrustedLink } from "./lib/trusted-sites.js";
 import { CONFIDENCE, VERDICTS } from "./lib/verdicts.js";
 import { markSeen, readSeen, updatedClaims } from "./lib/claim-updates.js";
 import { EVIDENCE_LEVELS } from "./evidence-levels.js";
+import EvidenceXray, { XrayPictures, XrayScanning } from "./EvidenceXray.jsx";
 import { COLORS, LevelIcon, LevelSteps, SANS, SectionLabel, primaryButton, secondaryButton } from "./ui.jsx";
 
 const small = { fontFamily: SANS, fontSize: 13, lineHeight: 1.5, color: COLORS.muted, margin: "0 0 8px" };
@@ -72,20 +73,6 @@ export function IncompleteNote({ text, onRetry = null }) {
         {onRetry && <div><button type="button" onClick={onRetry} style={{ ...secondaryButton, marginTop: 8, display: "inline-flex", alignItems: "center", gap: 6 }}><RefreshCw size={14} aria-hidden="true" /> Search again</button></div>}
       </div>
     </div>
-  );
-}
-
-/** How much work is behind the answer. Every number comes from this search. */
-export function ResearchCoverage({ research }) {
-  const items = coverageSummary(research);
-  if (items.length < 2) return null;
-  return (
-    <section aria-label="Research coverage" style={{ margin: "0 0 18px" }}>
-      <SectionLabel>Research coverage</SectionLabel>
-      <dl className="coverage">
-        {items.map((x) => <div key={x.label}><dt>{x.label}</dt><dd>{x.value}</dd></div>)}
-      </dl>
-    </section>
   );
 }
 
@@ -185,29 +172,17 @@ export const ScholarLink = ({ claim }) => (
   </a>
 );
 
-/** Everything behind a search result, folded. */
+/** Everything behind a search or a rating, in the Evidence X-Ray. */
 export function ResearchFolds({ research, assessment = null, claim = "", claimId = null, report = true }) {
   if (!research && !assessment) return null;
   return (
-    <div style={{ margin: "12px 0", borderBottom: `1px solid ${COLORS.border}` }}>
+    <EvidenceXray research={research} assessment={assessment}>
+      <XrayPictures research={research} assessment={assessment} />
       <WhyVerdict assessment={assessment} />
       <AllSources research={research} rated={Boolean(assessment)} />
       <SearchTransparency research={research} />
       {report && <ReportMissing claim={claim} claimId={claimId} />}
-    </div>
-  );
-}
-
-/** The same, behind one tap, so a search's result page stays short. */
-export function ResearchDetailsFold({ research, claim }) {
-  if (!research) return null;
-  return (
-    <div style={{ margin: "14px 0 0", borderBottom: `1px solid ${COLORS.border}` }}>
-      <Fold title="How we searched">
-        <ResearchCoverage research={research} />
-        <ResearchFolds research={research} claim={claim} />
-      </Fold>
-    </div>
+    </EvidenceXray>
   );
 }
 
@@ -249,41 +224,51 @@ export function ClaimResearch({ topic, saved, onToggleSave }) {
         <IncompleteNote text={`${e.notices.some((x) => x.kind === "retracted") ? "A study used here has been retracted by its journal" : "A journal has raised a concern about a study used here"} (PubMed ${e.notices.map((x) => x.pmid).join(", ")}). The team is reviewing this claim, so read the rating with care.`} />
       )}
       {e?.assessment && <VerdictCard assessment={e.assessment} rating={false} />}
-      <div style={{ borderBottom: `1px solid ${COLORS.border}` }}>
-        <Fold title="More about the research">
-          {!e?.assessment && e && <p style={small}><strong>Confidence: not assessed yet.</strong> This claim has our four-level rating above. It was rated before MedCheck kept a full record of each search, so there's no confidence level or list of steps for it. Its sources are below.</p>}
-          <div style={{ borderBottom: `1px solid ${COLORS.border}` }}>
-            <WhyVerdict assessment={e?.assessment} />
-            <AllSources research={e?.research} rated={Boolean(e?.assessment)} />
-            <SearchTransparency research={e?.research} />
-            {(e?.history?.length > 0 || e?.watch) && (
-              <Fold title="View evidence history">
-                {e.watch?.last_checked_at && <p style={body}>Last checked for new studies {when(e.watch.last_checked_at)}{e.watch.last_complete === false ? ", but the search didn't finish. It will run again" : ""}.{e.new_studies > 0 ? ` ${e.new_studies} new ${e.new_studies === 1 ? "study is" : "studies are"} waiting for the team to read.` : ""}</p>}
-                {e.history?.length > 0 && <HistoryList history={e.history} />}
-              </Fold>
-            )}
-            <Fold title="Look for newer research">
-              <p style={body}>Searches the databases again right now. It doesn't change the rating: the team reviews new studies first.</p>
-              <button type="button" onClick={search} disabled={fresh.step === "searching"} style={secondaryButton}>{fresh.step === "searching" ? "Searching…" : "Search now"}</button>
-              {fresh.step === "error" && <p role="alert" style={{ ...body, color: COLORS.rust }}>{fresh.error}</p>}
-              {out && (
-                <div role="status" style={{ marginTop: 10 }}>
-                  <IncompleteNote text={out.incomplete} />
-                  {out.message && <p style={body}>{out.message}</p>}
-                  {notHere.length > 0 && <><p style={body}>Studies close to this claim that aren't cited on this page:</p><ul style={{ margin: 0, paddingLeft: 18 }}>{notHere.map((p) => <PaperItem key={p.key} p={p} />)}</ul></>}
-                  {out.status === "links" && !out.incomplete && !notHere.length && <p style={body}>Nothing close to this claim that isn't already cited here.</p>}
-                </div>
-              )}
-              <div><ScholarLink claim={topic.claim} /></div>
-            </Fold>
-            <ReportMissing claimId={topic.id} claim={topic.claim} />
-          </div>
-          <button type="button" aria-pressed={saved} onClick={() => onToggleSave(topic.id)} style={{ ...(saved ? secondaryButton : primaryButton), marginTop: 12, display: "inline-flex", alignItems: "center", gap: 6 }}>
-            <Bookmark size={15} aria-hidden="true" /> {saved ? "Following this claim" : "Follow this claim"}
-          </button>
-          <p style={{ ...small, margin: "6px 0 0" }}>Following saves the claim and shows you a note in MedCheck when it's reviewed again.</p>
-        </Fold>
-      </div>
+      <EvidenceXray research={e?.research} assessment={e?.assessment}>
+        {!e?.assessment && e && <p className="xray-note"><strong>Confidence: not assessed yet.</strong> This claim has our four-level rating above. It was rated before MedCheck kept a full record of each search.{!out && " You can still scan the research databases for it now."}</p>}
+        <XrayPictures research={e?.research} assessment={e?.assessment} />
+        <section aria-label="Scan the research">
+          {fresh.step !== "done" && (
+            <>
+              <button type="button" onClick={search} disabled={fresh.step === "searching"} style={{ ...(e?.research ? secondaryButton : primaryButton), width: "100%", minHeight: 50 }}>
+                <ScanSearch size={18} aria-hidden="true" /> {fresh.step === "searching" ? "Scanning…" : e?.research ? "Look for newer research" : "Scan the research now"}
+              </button>
+              <p style={{ ...small, margin: "8px 0 0" }}>Free, and it takes a few seconds. It doesn't change the rating: our team reviews new studies first.</p>
+            </>
+          )}
+          {fresh.step === "searching" && <XrayScanning />}
+          {fresh.step === "error" && <p role="alert" style={{ ...body, color: COLORS.rust }}>{fresh.error}</p>}
+          {out && (
+            <div role="status">
+              <IncompleteNote text={out.incomplete} onRetry={search} />
+              {out.message && <p style={body}>{out.message}</p>}
+              {out.research && <p className="xray-note">This is a search we ran just now. The studies in it aren't what the rating is based on, and it doesn't change the rating.</p>}
+            </div>
+          )}
+        </section>
+        {out?.research && (
+          <>
+            <XrayPictures research={out.research} rated />
+            {notHere.length > 0 && <Fold title="Close studies this page doesn't cite"><ul style={{ margin: 0, paddingLeft: 18 }}>{notHere.map((p) => <PaperItem key={p.key} p={p} />)}</ul></Fold>}
+            {out.status === "links" && !out.incomplete && !notHere.length && <p style={body}>Nothing close to this claim that isn't already cited here.</p>}
+          </>
+        )}
+        <WhyVerdict assessment={e?.assessment} />
+        <AllSources research={e?.research ?? out?.research} rated={Boolean(e?.assessment)} />
+        <SearchTransparency research={e?.research ?? out?.research} />
+        {(e?.history?.length > 0 || e?.watch) && (
+          <Fold title="View evidence history">
+            {e.watch?.last_checked_at && <p style={body}>Last checked for new studies {when(e.watch.last_checked_at)}{e.watch.last_complete === false ? ", but the search didn't finish. It will run again" : ""}.{e.new_studies > 0 ? ` ${e.new_studies} new ${e.new_studies === 1 ? "study is" : "studies are"} waiting for the team to read.` : ""}</p>}
+            {e.history?.length > 0 && <HistoryList history={e.history} />}
+          </Fold>
+        )}
+        <ReportMissing claimId={topic.id} claim={topic.claim} />
+        <ScholarLink claim={topic.claim} />
+        <button type="button" aria-pressed={saved} onClick={() => onToggleSave(topic.id)} style={{ ...secondaryButton, width: "100%", marginTop: 8 }}>
+          <Bookmark size={15} aria-hidden="true" /> {saved ? "Following this claim" : "Follow this claim"}
+        </button>
+        <p style={{ ...small, margin: "6px 0 0" }}>Following saves the claim and shows you a note in MedCheck when it's reviewed again.</p>
+      </EvidenceXray>
     </section>
   );
 }

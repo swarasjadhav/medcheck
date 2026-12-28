@@ -32,7 +32,7 @@ test("Claude needs both its switch and a key", async () => {
 
 test("visitor features stay off while Claude is on, even with Gemini's switch on", async () => {
   await withEnv({ ...ON, GEMINI_ENABLED: "true", GEMINI_API_KEY: "k" }, () => assert.equal(geminiReady(), false));
-  for (const f of ["ai-answer", "ai-screenshot", "ai-rewrite", "ai-consent", "submit-claim", "cron-draft"]) {
+  for (const f of ["ai-answer", "ai-screenshot", "ai-rewrite", "ai-consent", "cron-draft"]) {
     const src = readFileSync(`api/${f}.ts`, "utf8");
     assert.match(src, /geminiReady\(\)/, f);
     assert.doesNotMatch(src, /teamAiReady|claude\.js/, f);

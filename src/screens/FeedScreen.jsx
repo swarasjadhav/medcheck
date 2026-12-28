@@ -1,21 +1,19 @@
-// Feed: the home page. One claim fills the screen, and a swipe up brings the next. Search, the topics
-// and the ratings are one tap away, on a page of their own, so they never get in the way of swiping.
+// Feed: the home page. One claim fills the screen, and a swipe up brings the next. Search and the
+// topics are one tap away, on Fact Check, so they never get in the way of swiping.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Apple, ArrowRight, ArrowUp, Bone, ChevronDown, ChevronRight, ChevronUp, CupSoda, Eye, Leaf, Moon, RotateCcw, Search, Syringe, Thermometer, TrendingUp, X } from "lucide-react";
-import { EVIDENCE_LEVELS, LEVEL_ORDER, LEVEL_THEMES } from "../evidence-levels.js";
+import { AlertTriangle, ArrowRight, ArrowUp, ChevronDown, ChevronUp, CirclePlus, RotateCcw, Search, X } from "lucide-react";
+import { EVIDENCE_LEVELS } from "../evidence-levels.js";
 import DailyMyth from "../DailyMyth.jsx";
-import SearchBox from "../SearchBox.jsx";
+import { TOPIC_LOOKS } from "../Topics.jsx";
 import { categoriesOf, groupByCategory } from "../lib/categories.js";
 import { dailyMyth } from "../lib/daily-myth.js";
 import { feedSlides } from "../lib/feed.js";
 import { isFairQuestion } from "../lib/quiz.js";
-import { BackButton, COLORS, LevelIcon, LevelSteps, ReviewedBy, SaveButton, ShareButton } from "../ui.jsx";
-
-const ICONS = { food: Apple, drinks: CupSoda, vitamins: Leaf, colds: Thermometer, medicine: Syringe, eyes: Eye, mind: Moon, body: Bone };
+import { LevelIcon, LevelSteps, ReviewedBy, SaveButton, ShareButton } from "../ui.jsx";
 
 // Kept outside the component, so Back from a claim returns to the same card and topic. `card` is the
 // card on screen, or null at the start.
-const START = { category: null, level: null, browsing: false, card: null };
+const START = { category: null, level: null, card: null };
 let last = { ...START };
 const listeners = new Set();
 /** Tapping Feed while on it starts it over. */
@@ -24,19 +22,24 @@ export function resetFeed() {
   listeners.forEach((f) => f());
 }
 
+/** Show only one topic, one rating, or both, the next time the Feed opens. */
+export function showInFeed({ category = null, level = null }) {
+  last = { ...START, category, level };
+}
+
 const keyOf = (slide) => slide.topic?.id ?? slide.kind;
 
-function Slide({ label, children, style }) {
-  return <article className="slide" aria-label={label} style={style}><div className="slide-card">{children}</div></article>;
+function Slide({ label, children, className = "", style }) {
+  return <article className={`slide ${className}`} aria-label={label} style={style}><div className="slide-card">{children}</div></article>;
 }
 
 function ClaimSlide({ topic, place, total, category, first, onOpen, saved, onToggleSave }) {
   const label = EVIDENCE_LEVELS[topic.verdict].label;
-  const Icon = ICONS[category?.id];
+  const { Icon, hue } = TOPIC_LOOKS[category?.id] ?? TOPIC_LOOKS.all;
   return (
-    <Slide label={`Claim ${place} of ${total}`} style={{ "--glow": LEVEL_THEMES[topic.verdict].barOnDark }}>
+    <Slide label={`Claim ${place} of ${total}`} className={`level-${topic.verdict}`} style={{ "--hue": hue }}>
       <div className="slide-body">
-        <p className="slide-topic">{Icon && <Icon size={16} aria-hidden="true" />}{category?.label ?? "Health claim"}</p>
+        <p className="slide-topic"><Icon size={16} aria-hidden="true" />{category?.label ?? "Health claim"}</p>
         <h2>{topic.claim}</h2>
         <p className="slide-rating">
           <span><LevelIcon level={topic.verdict} size={18} /><span className="sr-only">Evidence rating: </span>{label}</span>
@@ -56,58 +59,7 @@ function ClaimSlide({ topic, place, total, category, first, onOpen, saved, onTog
   );
 }
 
-/** Search, topics and ratings. Picking one goes back to swiping, with only those claims. */
-function Browse({ topics, groups, view, onPick, onClose, onSearch, onOpenNew }) {
-  const [text, setText] = useState("");
-  useEffect(() => {
-    const onKey = (e) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-  return (
-    <div className="page">
-      <BackButton onClick={onClose} />
-      <header className="page-head"><h1>Search or pick a topic</h1></header>
-      <SearchBox id="feed-search" value={text} onChange={setText} onSubmit={() => text.trim() && onSearch(text)} placeholder="Look up a health claim" />
-      <section aria-labelledby="topics-title" className="page-section" style={{ marginTop: 28 }}>
-        <h2 id="topics-title">Topics</h2>
-        <div className="topic-grid">
-          {groups.map((g) => {
-            const Icon = ICONS[g.id];
-            return (
-              <button key={g.id} type="button" className="topic-tile" aria-pressed={g.id === view.category} onClick={() => onPick({ category: g.id })}>
-                <span className="topic-icon"><Icon size={19} strokeWidth={1.9} aria-hidden="true" /></span>
-                <span>{g.label}<small>{g.claims.length} {g.claims.length === 1 ? "claim" : "claims"}</small></span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-      <section aria-labelledby="ratings-title" className="page-section">
-        <h2 id="ratings-title">Evidence ratings</h2>
-        <div className="topic-grid">
-          {LEVEL_ORDER.map((level) => {
-            const count = topics.filter((t) => t.verdict === level).length;
-            if (!count) return null;
-            return (
-              <button key={level} type="button" className={`topic-tile level-${level}`} aria-pressed={view.level === level} onClick={() => onPick({ level })}>
-                <span className="topic-icon" style={{ background: "var(--lv-tint)", color: "var(--lv-text)" }}><LevelIcon level={level} size={19} /></span>
-                <span>{EVIDENCE_LEVELS[level].label}<small>{count} {count === 1 ? "claim" : "claims"}</small></span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-      <button type="button" className="card quiet-link" onClick={onOpenNew}>
-        <TrendingUp size={20} color={COLORS.primary} aria-hidden="true" />
-        <span style={{ flex: 1 }}><strong>What's new in the evidence</strong><span>Newly checked claims, recent studies and ratings that changed.</span></span>
-        <ChevronRight size={18} color={COLORS.muted} aria-hidden="true" />
-      </button>
-    </div>
-  );
-}
-
-export default function FeedScreen({ topics, onOpenTopic, onSearch, isSaved, onToggleSave, onOpenNew }) {
+export default function FeedScreen({ topics, onOpenTopic, onBrowse, isSaved, onToggleSave, onAddClaim }) {
   const [view, setView] = useState(last);
   const [at, setAt] = useState(0); // the card on screen
   const scroller = useRef(null);
@@ -118,7 +70,7 @@ export default function FeedScreen({ topics, onOpenTopic, onSearch, isSaved, onT
   const picked = groups.find((g) => g.id === view.category);
   const filtered = Boolean(picked || view.level);
   const slides = useMemo(() => {
-    const claims = picked ? picked.claims : view.level ? topics.filter((t) => t.verdict === view.level) : topics;
+    const claims = (picked ? picked.claims : topics).filter((t) => !view.level || t.verdict === view.level);
     return feedSlides(claims, filtered ? null : dailyMyth(mythTopics)?.topic);
   }, [topics, picked, view.level, filtered, mythTopics]);
   const total = slides.filter((s) => s.kind === "claim").length;
@@ -134,7 +86,7 @@ export default function FeedScreen({ topics, onOpenTopic, onSearch, isSaved, onT
     if (!scroller.current) return;
     const i = last.card ? slides.findIndex((s) => keyOf(s) === last.card) : 0;
     scroller.current.children[Math.max(i, 0)]?.scrollIntoView({ behavior: "instant", block: "start" });
-  }, [slides, view.browsing]);
+  }, [slides]);
   // Which card is on screen, for the arrows and for coming back to it.
   useEffect(() => {
     const el = scroller.current;
@@ -148,21 +100,18 @@ export default function FeedScreen({ topics, onOpenTopic, onSearch, isSaved, onT
     }), { root: el, threshold: 0.55 });
     cards.forEach((c) => seen.observe(c));
     return () => seen.disconnect();
-  }, [slides, view.browsing]);
-
-  if (view.browsing) {
-    return <Browse topics={topics} groups={groups} view={view} onClose={() => change({ browsing: false })} onSearch={onSearch} onOpenNew={onOpenNew} onPick={(p) => change({ category: null, level: null, ...p, browsing: false, card: null })} />;
-  }
+  }, [slides]);
 
   const step = (by) => scroller.current?.querySelectorAll(".slide")[at + by]?.scrollIntoView({ behavior: "smooth", block: "start" });
   const showAll = () => change({ category: null, level: null, card: null });
+  const showing = [picked?.label, view.level && EVIDENCE_LEVELS[view.level].label].filter(Boolean).join(": ");
   let place = 0;
   return (
     <div className="feed">
       <h1 className="sr-only">Health claims and how strong the evidence is</h1>
       <div className="feed-bar">
-        <button type="button" className="feed-find" onClick={() => change({ browsing: true })}><Search size={17} aria-hidden="true" /> {filtered ? "Search" : "Search or pick a topic"}</button>
-        {filtered && <button type="button" className="feed-filter" onClick={showAll} aria-label={`Showing ${picked ? picked.label : EVIDENCE_LEVELS[view.level].label}. Show all claims`}>{picked ? picked.label : EVIDENCE_LEVELS[view.level].label} <X size={15} aria-hidden="true" /></button>}
+        <button type="button" className="feed-find" onClick={onBrowse}><Search size={17} aria-hidden="true" /> {filtered ? "Search" : "Search or pick a topic"}</button>
+        {filtered && <button type="button" className="feed-filter" onClick={showAll} aria-label={`Showing ${showing}. Show all claims`}><span>{showing}</span> <X size={15} aria-hidden="true" /></button>}
       </div>
       <div className="feed-scroller" ref={scroller} tabIndex={0} role="region" aria-label="Claims, one at a time">
         {slides.map((s, i) => {
@@ -171,9 +120,10 @@ export default function FeedScreen({ topics, onOpenTopic, onSearch, isSaved, onT
             return (
               <Slide key="end" label="The end">
                 <div className="slide-body">
-                  <h2>That's every claim{picked ? ` in ${picked.label.toLowerCase()}` : view.level ? " with this rating" : " we've checked"}.</h2>
-                  <p className="slide-short">Heard something else? Search for it and we'll show you what the research says.</p>
-                  <button type="button" className="slide-open" onClick={() => change({ browsing: true })}><Search size={17} aria-hidden="true" /> Search or pick a topic</button>
+                  <h2>That's every claim{filtered ? " here" : " we've checked"}.</h2>
+                  <p className="slide-short">Heard something else? Search for it, or send it to our team to check.</p>
+                  <button type="button" className="slide-open" onClick={onBrowse}><Search size={17} aria-hidden="true" /> Search or pick a topic</button>
+                  <button type="button" className="slide-again" onClick={onAddClaim}><CirclePlus size={16} aria-hidden="true" /> Add a claim</button>
                   <button type="button" className="slide-again" onClick={filtered ? showAll : resetFeed}><RotateCcw size={16} aria-hidden="true" /> {filtered ? "Show all claims" : "Back to the start"}</button>
                 </div>
               </Slide>

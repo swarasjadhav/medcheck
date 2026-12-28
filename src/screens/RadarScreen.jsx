@@ -4,11 +4,13 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { ArrowRight, ExternalLink } from "lucide-react";
 import { evidenceChanges, loadHistory, newestClaims, newestStudies, ratingCounts, shortDate } from "../lib/radar.js";
+import { kindMeans } from "../lib/study-kinds.js";
 import { supabase } from "../lib/supabase.js";
 import { isTrustedLink } from "../lib/trusted-sites.js";
 import { BackButton, COLORS, LEVEL_COLORS, ClaimRow, LevelIcon, RatingBadge, ScreenTitle, Skeleton, secondaryButton } from "../ui.jsx";
 
 const FIRST = 5;
+const lowerFirst = (s) => s[0].toLowerCase() + s.slice(1);
 
 function Section({ id, title, note, children }) {
   return (
@@ -111,7 +113,7 @@ export default function RadarScreen({ topics, onOpenTopic, isSaved, onBack }) {
         )}
 
         {studies.length > 0 && (
-          <Section id="radar-studies" title="Newest studies behind our ratings" note="The most recent papers our checked claims cite.">
+          <Section id="radar-studies" title="Newest studies behind our ratings" note="The most recent papers our checked claims cite, and what each one is part of.">
             <div className="card entries">{studies.map(({ topic, source }) => (
               <div key={source.pmid} className="entry">
                 <div className="meta" style={{ marginBottom: 4 }}>{[source.year, source.type, source.publisher].filter(Boolean).join(" · ")}</div>
@@ -119,9 +121,13 @@ export default function RadarScreen({ topics, onOpenTopic, isSaved, onBack }) {
                   {source.title} <ExternalLink size={13} aria-hidden="true" style={{ verticalAlign: "-1px" }} />
                   <span className="sr-only">(opens in a new window)</span>
                 </a>
-                <button className="text-button" style={{ color: COLORS.muted, fontWeight: 500 }} onClick={() => onOpenTopic(topic)}>
-                  Used in: {topic.claim}
-                </button>
+                {kindMeans(source.type) && <p style={{ margin: "6px 0 0", fontSize: 14, lineHeight: 1.5, color: COLORS.muted }}>{source.type}: {lowerFirst(kindMeans(source.type))}.</p>}
+                <div style={{ margin: "12px 0 0", padding: "12px 14px", borderRadius: 12, background: COLORS.tipBg, fontSize: 14, lineHeight: 1.5, color: COLORS.body }}>
+                  <p style={{ margin: "0 0 8px" }}><strong style={{ color: COLORS.dark }}>Why it matters:</strong> it's one of {topic.sources.length === 1 ? "the sources" : `the ${topic.sources.length} sources`} behind our rating of "{topic.claim}."</p>
+                  <RatingBadge level={topic.verdict} />
+                  <p style={{ margin: "8px 0 0" }}>All the evidence together: {topic.short}</p>
+                </div>
+                <button className="text-button" onClick={() => onOpenTopic(topic)}>See the evidence<span className="sr-only"> on {topic.claim}</span></button>
               </div>
             ))}</div>
             <p className="meta" style={{ margin: "12px 0 0" }}>Study details from PubMed, courtesy of the U.S. National Library of Medicine.</p>

@@ -1,10 +1,9 @@
-// Claims people search or submit are added to MedCheck at once when they pass every check, and the
+// Claims people search are added to MedCheck at once when they pass every check, and the
 // AI never picks search words. No network calls, no AI calls.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { draftClaim, type Draft } from "../api/_lib/agent.js";
 import { ADDED, CONSENT_VERSION, runAnswer, type AnswerDeps } from "../api/_lib/answer.js";
-import { ADDED_SUBMISSION, checkSubmission, precheck, type SubmissionDeps } from "../api/_lib/submission.js";
 import type { CheckResult } from "../api/_lib/verify.js";
 import { fakeAsk, GOOD_SUMMARY, RECORDS, SUPPORTING_NOTES } from "./helpers.js";
 
@@ -37,29 +36,6 @@ test("not published (switch off, database refused, or the check failed) means it
   assert.equal(off.body.status, "in_review");
   const failed = await runAnswer("Walking after meals lowers blood sugar", deps({ verify: async () => ({ ...pass, pass: false, reasons: ["no"] }) }));
   assert.equal(failed.body.status, "sent_to_team");
-});
-
-const sub = () => {
-  const r = precheck({ claim: "Sugar makes kids hyperactive", url: "https://www.cdc.gov/sugar/kids.html", rating: "contradicts",
-    summary: "The CDC page says studies have not found that sugar makes children hyperactive, even in kids whose parents think it does." });
-  if (!r.ok) throw new Error("bad fixture");
-  return r.sub;
-};
-const page = `<html><body><main><p>${"Studies have not found that sugar makes children hyperactive, even when parents believe it does. ".repeat(5)}</p></main></body></html>`;
-const subDeps = (published: boolean): SubmissionDeps => ({
-  gen: async () => ({ text: JSON.stringify({ page_is_about_claim: true, sentences: [{ text: "Studies have not found it.", said_on_page: true }] }), finishReason: "STOP", blockReason: null, web: [], usage: { input_tokens: 1, output_tokens: 1 } }),
-  readPage: async () => page,
-  draft: async () => ({ ...good, rating: "contradicts" }),
-  verify: async () => pass as never,
-  save: async () => ({ claimId: "sugar-makes-kids-hyperactive", published }),
-});
-
-test("a submitted claim with its source is added to MedCheck when it passes every check", async () => {
-  const r = await checkSubmission(sub(), subDeps(true));
-  assert.equal(r.status, "added");
-  assert.equal(r.message, ADDED_SUBMISSION);
-  const waiting = await checkSubmission(sub(), subDeps(false));
-  assert.equal(waiting.status, "in_review");
 });
 
 test("with code-only search, the AI is never asked for search words: studies come only from the code's search", async () => {

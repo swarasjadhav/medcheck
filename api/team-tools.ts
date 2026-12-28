@@ -22,6 +22,10 @@
 //   For "Add many" in New claims: adds prepared claims from src/lib/new-claims.js. Medicines and
 //   treatments are refused. Rules: api/_lib/bulk-new.ts. No AI.
 //
+// { action: "totals" }
+//   For the Totals tab: how many claims, accounts, requests and reports there are. Totals only, nothing
+//   about one person. Rules: api/_lib/team-totals.ts. No AI.
+//
 // { action: "accuracy", index: number, pmids?: string[] }
 //   Runs one case of the accuracy test (the same test as scripts/eval-agent.ts) with the server's
 //   Gemini key and returns the result. The "Accuracy test" tab calls it once per case and scores
@@ -33,6 +37,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { bulkFix } from "./_lib/bulk-fix.js";
 import { bulkNew } from "./_lib/bulk-new.js";
+import { teamTotals } from "./_lib/team-totals.js";
 import { PubMedBusy, runEvalCase } from "./_lib/accuracy.js";
 import { envSettings, pickTopics } from "./_lib/autodraft.js";
 import { IDEA_LIST_RUN, makeDraftJob } from "./_lib/draftjob.js";
@@ -57,7 +62,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const admin = adminClient();
   const bulk = ["bulk-fix", "bulk-undo", "bulk-new"].includes(req.body?.action);
   if (!admin) return res.status(503).json({ error: "Not set up yet." });
-  if (!bulk && !teamAiReady()) {
+  const totals = req.body?.action === "totals";
+  if (!bulk && !totals && !teamAiReady()) {
     return res.status(503).json({ error: GEMINI_PAUSED });
   }
   const user = await userFromRequest(admin, req);
@@ -68,6 +74,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(200).json(await bulkFix(admin, req.body.ids, req.body.action === "bulk-undo"));
     } catch (e) {
       return res.status(400).json({ error: e instanceof Error ? e.message : "That didn't work. Please try again." });
+    }
+  }
+  if (totals) {
+    try {
+      return res.status(200).json(await teamTotals(admin));
+    } catch (e) {
+      console.error("team totals failed", e);
+      return res.status(502).json({ error: "Couldn't count right now. Please try again." });
     }
   }
   if (req.body?.action === "batch") return batch(admin, req, res);

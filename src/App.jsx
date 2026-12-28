@@ -32,7 +32,7 @@ const TABS = [
   { id: "feed", label: "Feed", Icon: Home },
   { id: "check", label: "Fact Check", Icon: FileSearch },
   { id: "ask", label: "Ask", Icon: MessageCircle },
-  { id: "quiz", label: "Quiz", Icon: HelpCircle },
+  { id: "quiz", label: "Myth or Fact", Icon: HelpCircle },
   { id: "saved", label: "Saved", Icon: Bookmark },
 ];
 // Screens without their own tab light up the one they're reached from.
@@ -43,7 +43,7 @@ const PAGE_TITLES = {
   check: "Fact check a health claim · MedCheck",
   add: "Add a claim · MedCheck",
   ask: "Ask Sage · MedCheck",
-  quiz: "Quiz · MedCheck",
+  quiz: "Myth or Fact · MedCheck",
   saved: "Saved · MedCheck",
   radar: "What's new in the evidence · MedCheck",
   account: "Account · MedCheck",
@@ -136,11 +136,12 @@ export default function App() {
   const openTopic = (topic) => go("claim", topic.id);
   // "Add a claim", with the words already typed in Fact Check when there are any.
   const addClaim = (text = "") => { startForm(text); go("add"); };
-  // Signing in from that form brings the person back to it, with what they wrote still there.
-  const backToAdd = useRef(false);
-  useEffect(() => { if (screen !== "account" && screen !== "add") backToAdd.current = false; }, [screen]);
+  // Signing in from that form, or from a search, brings the person back with what they typed still there.
+  const backTo = useRef(null);
+  const signInFrom = (from) => { backTo.current = from; go("account"); };
+  useEffect(() => { if (screen !== "account" && screen !== backTo.current) backTo.current = null; }, [screen]);
   useEffect(() => {
-    if (auth.user && screen === "account" && backToAdd.current) { backToAdd.current = false; go("add"); }
+    if (auth.user && screen === "account" && backTo.current) { const to = backTo.current; backTo.current = null; go(to); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auth.user]);
   // After the AI adds a claim, reload the list so it shows up in the Feed, search and the chat.
@@ -247,8 +248,8 @@ export default function App() {
 
       <main id="main" tabIndex={-1} className="app-main">
         {screen !== "claim" && screen !== "review" && <ReadyNotes topics={TOPICS} onOpenTopic={openTopic} />}
-        {screen === "check" && <FactCheckScreen isSaved={saves.isSaved} onToggleSave={saves.toggle} query={query} onQuery={setQuery} asked={asked} onSearch={search} onAsk={() => go("ask")} topics={TOPICS} onOpenTopic={openTopic} user={auth.user} onGoToAccount={() => go("account")} onClaimsAdded={reloadClaims} onAddClaim={addClaim} onOpenNew={() => go("radar")} browse={browse} onBrowse={setBrowse} onSwipe={swipeTopic} />}
-        {screen === "add" && <AddClaimScreen topics={TOPICS} user={auth.user} onBack={goBack} onOpenTopic={openTopic} onGoToAccount={() => { backToAdd.current = true; go("account"); }} />}
+        {screen === "check" && <FactCheckScreen isSaved={saves.isSaved} onToggleSave={saves.toggle} query={query} onQuery={setQuery} asked={asked} onSearch={search} onAsk={() => go("ask")} topics={TOPICS} onOpenTopic={openTopic} user={auth.user} onGoToAccount={() => signInFrom("check")} onClaimsAdded={reloadClaims} onAddClaim={addClaim} onOpenNew={() => go("radar")} browse={browse} onBrowse={setBrowse} onSwipe={swipeTopic} />}
+        {screen === "add" && <AddClaimScreen topics={TOPICS} user={auth.user} onBack={goBack} onOpenTopic={openTopic} onGoToAccount={() => signInFrom("add")} />}
         {screen === "feed" && <FeedScreen topics={TOPICS} onOpenTopic={openTopic} onBrowse={openSearch} isSaved={saves.isSaved} onToggleSave={saves.toggle} onAddClaim={() => addClaim()} />}
         {screen === "radar" && <RadarScreen topics={TOPICS} onOpenTopic={openTopic} isSaved={saves.isSaved} onBack={goBack} />}
         {screen === "ask" && <ChatScreen topics={TOPICS} onOpenTopic={openTopic} user={auth.user} onGoToAccount={() => go("account")} onClaimsAdded={reloadClaims} />}
@@ -271,7 +272,7 @@ export default function App() {
         )}
         {screen === "volunteer" && <VolunteerScreen onBack={goBack} user={auth.user} onGoToAccount={() => go("account")} />}
         {screen === "howWeRate" && <HowWeRateScreen onBack={goBack} />}
-        {screen === "review" && <ReviewScreen onBack={goBack} user={auth.user} onPublished={() => loadClaims().then(({ topics }) => setTopics(topics))} />}
+        {screen === "review" && <ReviewScreen onBack={goBack} onAddClaim={addClaim} user={auth.user} onPublished={() => loadClaims().then(({ topics }) => setTopics(topics))} />}
         {screen === "claim" && (
           <ClaimScreen
             topic={activeTopic}
@@ -286,7 +287,7 @@ export default function App() {
       </main>
 
       <TabBar active={activeTab} onChange={openTab} />
-      {welcome && <Welcome onDone={() => setWelcome(false)} onAsk={() => { setWelcome(false); go("ask"); }} />}
+      {welcome && <Welcome onDone={() => { setWelcome(false); resetFeed(); }} onAsk={() => { setWelcome(false); go("ask"); }} />}
     </div>
   );
 }

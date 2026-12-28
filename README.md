@@ -18,17 +18,20 @@ We were inspired by how often we saw health claims online that sounded convincin
 
 ## What the app does
 
-- **Feed:** one claim at a time, with a short answer and an evidence meter.
-- **Evidence page:** a plain-language explanation, its limitations, what new evidence would change the conclusion, and the real sources (publisher, year, link).
+- **Feed:** one claim at a time, with a short answer and an evidence meter. Claims our team has reviewed come first, and the topics you pick (in the welcome tour, the Feed or Account) come before the rest.
+- **Evidence page:** the rating, a short answer, **Why this rating?** (which sources point which way, whether they agree, what holds it back, what would change it), a plain-language explanation with source numbers, the real sources (authors, journal, date, kind of study, link), and a review record. When we have no notes on which way each source points, the page says so.
+- **Explain this study:** five ways to read a PubMed study a claim cites: like you're 13, scientific, its limits, what it means, and next to another study. Built by code from the paper's PubMed record, with the authors' own words as short quotes. No AI.
+- **Review status:** every claim says Under review (an AI summarized it, nobody has checked it yet) or Team reviewed, plus Updated when its rating has changed. AI writing is never published without a person approving it.
 - **Research search:** for a claim MedCheck hasn't reviewed, tap Search the research. Code (no AI, no account) searches PubMed, Europe PMC, ClinicalTrials.gov and MedlinePlus, removes repeats, screens the records and lists the closest ones. **Search Transparency** shows every database, search and count, and why papers were left out. If a database doesn't answer, the app says the search is incomplete instead of saying nothing was found. See `docs/research-engine.md`.
 - **Verdict and confidence:** new ratings say what the evidence shows (Supported to Contradicted, or Insufficient Evidence) apart from how sure we can be (High to Very Low), with the reasons. Rules in code work both out from notes on each study; a person approves them.
 - **Kept up to date:** a nightly job checks published claims for new studies and retracted papers and tells the team. It never changes a rating by itself.
 - **Sage, the AI guide:** the Ask chat's friendly guide (name set in `src/lib/assistant.js`). Sage explains the research in plain words like a friend would, never searches or makes up sources, and nudges people to ask a clear health claim when their question is a single word, a topic or not about health, with an example of how to ask.
 - **Fact Check:** search all 20 reviewed topics, even when people word a claim differently ("does wet hair give you a cold?"). If a claim has not been reviewed, the app says so instead of guessing, shows the closest claims, gives four questions for checking it yourself, and links to a PubMed search.
 - **Add a claim:** signed-in people can send a claim with their name, their own rating and links to credible sources. The team checks the sources and writes the answer before anything is published. No AI is used.
-- **Quiz:** true or false for six random claims. After each answer, right or wrong, you see the evidence rating and links to the articles. Questions don't repeat until you've seen nearly all of them, and claims with no fair true or false answer (such as "Unclear") are left out.
+- **Myth or Fact:** six random claims to call a myth, a fact or "not sure", and one a day as today's myth check. Only team-reviewed claims are used, and "not sure" never lowers your score. After each answer you see the evidence rating and links to the articles. Questions don't repeat until you've seen nearly all of them, and claims with no fair true or false answer (such as "Unclear") are left out.
 - **Shareable links:** every claim has its own address (like `/claim/vitamin-c-colds`) and a Share button, and links show a preview in messages and social apps.
 - **Saved claims:** tap Save on any claim. Saves stay on the device, or sync to an optional account.
+- **Progress:** days in a row, a summary of your last 7 days, claims to look at again, and how much of each topic you've read. It stays on the device.
 - **Account (optional):** email and password sign-in, password reset, and in-app account deletion.
 - **How we rate evidence:** a page explaining the four ratings and how claims are reviewed.
 - **Dark mode:** a switch on the Account screen that turns the light parts of the app dark. Off by default, saved on the device.
@@ -95,7 +98,7 @@ Run `npm run app:sync` after every change, before building a new release. The ho
 ```
 src/
   App.jsx               App shell: header, tab bar, moving between screens
-  screens/              One file per screen: Feed, Fact Check, Claim, Quiz,
+  screens/              One file per screen: Feed, Fact Check, Claim, Myth or Fact (Quiz),
                         Saved, Account, How we rate evidence
   ui.jsx                Shared pieces: evidence meter, Save and Share buttons, colors
   topics-data.js        All 20 topics, ratings, search phrases and sources

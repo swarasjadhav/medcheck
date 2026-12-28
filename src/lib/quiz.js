@@ -1,10 +1,12 @@
 // Picks the true-or-false questions for the quiz. Plain code, no AI and no network: it uses the
 // claims already loaded on the device.
 //
+// - Only claims the team has reviewed are used.
 // - Only claims with a fair true or false answer are used. "Unclear" has neither, so it's never asked.
 // - Every question is new until you've seen them all (kept on this device only).
 // - Claims worded almost the same count as the same question.
 // - Each round has 2 to 4 true claims, so you can't guess by always picking one side.
+import { provenance } from "./provenance.js";
 import { SAYS_LINK, SAYS_NOT_SUPPORTED, SAYS_UNCLEAR, summaryContradictsRating } from "./rating-check.js";
 
 export const QUESTIONS_PER_ROUND = 6;
@@ -43,6 +45,7 @@ function leansTrue({ claim, short }) {
 export function isFairQuestion(topic) {
   const short = topic.short || "";
   return (
+    provenance(topic).kind === "team" && // nobody is told they're wrong by a claim still under review
     quizAnswer(topic) !== null &&
     !/^\s*(is|are|do|does|can|will|should)\b|\?\s*$/i.test(topic.claim) && // a question, not a statement
     (topic.sources || []).length > 0 &&

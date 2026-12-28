@@ -18,7 +18,7 @@ const REVIEW_STEPS = [
 const AI_STEPS = [
   "Claims labeled \"Drafted with AI help, checked by the MedCheck team\" were first written by an AI that only summarizes its sources: PubMed studies and pages from trusted health organizations such as MedlinePlus, the CDC, the NHS and Mayo Clinic.",
   "Our rating rules, not the AI, pick the rating from what those sources found.",
-  "Claims labeled \"Summarized by AI\" were also written by an AI. Our team chose to put them in the app, but no one has checked them line by line.",
+  "Claims labeled \"Under review\" were also summarized by an AI. They're in the app, but no one on our team has checked them line by line yet, so read their sources first.",
   "A claim that no one has checked line by line is taken down after two reports.",
 ];
 const LIVE_AI_STEPS = [

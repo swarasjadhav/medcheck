@@ -6,6 +6,7 @@ import { ExternalLink, Search } from "lucide-react";
 import { callApi } from "./lib/api.js";
 import { COLORS, SANS, SectionLabel, Skeleton, primaryButton, secondaryButton } from "./ui.jsx";
 import { IncompleteNote, ResearchFolds } from "./ResearchDetails.jsx";
+import { EvidenceSummary, StudyFindings } from "./SearchAnswer.jsx";
 import { topLinks } from "./lib/research-view.js";
 import { isTrustedLink } from "./lib/trusted-sites.js";
 
@@ -37,7 +38,7 @@ export function useSourceSearch(query) {
     try {
       const out = await callApi("check-sources", { claim: claim.slice(0, 200) });
       if (still()) setState({
-        step: "done", status: out.status, message: out.message, research: out.research, incomplete: out.incomplete,
+        step: "done", status: out.status, message: out.message, research: out.research, findings: out.findings, incomplete: out.incomplete,
         links: (out.links || []).filter((l) => SAFE_SOURCE_LINK.test(String(l.url))),
       });
     } catch (e) {
@@ -74,10 +75,12 @@ export function SourceList({ links }) {
   );
 }
 
-/** The few best links first; the whole list, grouped by database, on a tap. */
-function Articles({ links }) {
+/** The few best links first; the whole list, grouped by database, on a tap. `quoted`: studies already
+ *  shown under "What the studies said", so they aren't repeated until the whole list is opened. */
+export function Articles({ links, quoted = [] }) {
   const [all, setAll] = useState(false);
-  const top = topLinks(links);
+  const shown = new Set(quoted.map((f) => f.url)), rest = links.filter((l) => !shown.has(l.url));
+  const top = topLinks(rest.length ? rest : links);
   if (all) return <SourceList links={links} />;
   return (
     <>
@@ -99,8 +102,9 @@ function Articles({ links }) {
 
 /** The articles block on the Check page. `searchNow`: the person already asked for this search (the
  *  arrow, Enter or a suggested question), so it starts without a second tap.
- *  `onFound(true)`: the search is done and found something. */
-export default function SourceResults({ query, searchNow = false, onFound = null }) {
+ *  `onFound(true)`: the search is done and found something. `extra` goes under the findings, once a real
+ *  claim has been searched for: not for a question about someone's own health, a dose or an emergency. */
+export default function SourceResults({ query, searchNow = false, onFound = null, extra = null }) {
   const s = useSourceSearch(query);
   const claim = query.trim();
   useEffect(() => { if (searchNow && s.ready) s.search(); }, [searchNow, claim]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -117,7 +121,14 @@ export default function SourceResults({ query, searchNow = false, onFound = null
   }
   return (
     <div style={{ margin: "0 0 14px", fontFamily: SANS }}>
-      {s.step !== "done" || s.links.length > 0 ? <h3 className="section-heading">Articles from trusted health sources</h3> : null}
+      {s.step === "done" && s.status === "links" && !s.incomplete && (
+        <>
+          <EvidenceSummary research={s.research} />
+          <StudyFindings findings={s.findings} />
+        </>
+      )}
+      {s.step === "done" && s.status === "links" && s.links.length > 0 && extra}
+      {s.step !== "done" || s.links.length > 0 ? <h3 className="section-heading">{s.findings?.length ? "More articles" : "Articles"} from trusted health sources</h3> : null}
       {s.step === "searching" && !s.links.length && (
         <>
           <p style={{ margin: "0 0 12px" }}>Searching PubMed, Europe PMC, MedlinePlus and ClinicalTrials.gov… This can take about 10 seconds.</p>
@@ -138,9 +149,10 @@ export default function SourceResults({ query, searchNow = false, onFound = null
       {s.step === "done" && s.status === "links" && !s.links.length && !s.incomplete && (
         <p role="status" style={{ margin: 0 }}>We searched and didn't find articles close to this claim. That doesn't mean it's true or false. Try fewer or simpler words.</p>
       )}
+      {s.step === "done" && s.status === "links" && !s.links.length && <div style={{ marginTop: 16 }}>{extra}</div>}
       {s.links.length > 0 && (
         <>
-          <Articles links={s.links} />
+          <Articles links={s.links} quoted={s.findings} />
           <p style={{ margin: "8px 0 0", fontSize: 12.5, color: COLORS.muted }}>
             Found by searching the databases directly, not by AI. MedCheck hasn't reviewed these articles.
           </p>

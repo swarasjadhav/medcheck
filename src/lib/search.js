@@ -5,6 +5,8 @@
 // the search into meaningful words and score each claim by how many of them it
 // shares with the claim, its aliases, its summary and its explanation.
 
+import { matchClaims } from "./match.js";
+
 const STOP_WORDS = new Set(
   (
     "a an the is are was were be been being do does did doing can could will would should " +
@@ -114,36 +116,9 @@ export function searchTopics(topics, query) {
   return { results: results.map((s) => s.topic), closeOnly, queryWords };
 }
 
-// Words that rarely change what a claim is about, so a question can leave them out and still be the
-// same claim ("vitamin c and colds" is the claim "Vitamin C prevents the common cold").
-const LOOSE_WORDS = new Set(
-  ("prevent reduce increase improve boost remove treat damage directly automatically dramatically permanently " +
-    "proven benefit beyond common body need day better health healthy adult every daily keep keeps going while " +
-    "shut night from being weather").split(" ").map(stem)
-);
-
 /**
- * The claims that are the same claim as the question, for the chat and the "already checked"
- * answer. Stricter than searchTopics: every key word of the claim (or one of its other wordings)
- * must be in the question, and most of the question's words must be in the claim. So "does orange
- * juice make you orange" is not "orange juice for a cold", and goes to the AI instead.
+ * The claims that are the same claim as the question, for "already checked" answers. Stricter than
+ * searchTopics: "does orange juice make you orange" is not "orange juice for a cold". See match.js.
  */
-export function sameClaims(topics, query, max = 2) {
-  const q = new Set(searchWords(query));
-  if (!q.size) return [];
-  const found = [];
-  for (const topic of topics || []) {
-    let best = 0;
-    for (const phrase of [topic.claim, ...(topic.aliases || [])]) {
-      const p = new Set(searchWords(phrase));
-      const key = [...p].filter((w) => !LOOSE_WORDS.has(w));
-      if (!key.length) continue;
-      if (key.some((w) => !q.has(w))) continue;
-      const shared = [...q].filter((w) => p.has(w)).length;
-      const coverage = shared / q.size;
-      if (coverage >= 0.6) best = Math.max(best, coverage + key.length * 0.01);
-    }
-    if (best) found.push({ topic, best });
-  }
-  return found.sort((a, b) => b.best - a.best).slice(0, max).map((f) => f.topic);
-}
+export const sameClaims = (topics, query, max = 2) =>
+  matchClaims(topics, query, max).filter((m) => m.match === "same").map((m) => m.topic);

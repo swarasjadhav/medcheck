@@ -27,7 +27,7 @@ import { makeFindSites } from "./_lib/sites.js";
 import { CACHE_DAYS, runAnswer, runQuick, type StoredAnswer } from "./_lib/answer.js";
 import { linksFrom, quickSearch, sourcesFrom } from "./_lib/quicklinks.js";
 import { lastWebSearchOk, makeWebSearch, makeWebSiteSearch } from "./_lib/websearch.js";
-import { autoPublish, saveAgentDraft, searchAutoPublishOn } from "./_lib/drafts.js";
+import { saveAgentDraft } from "./_lib/drafts.js";
 import { adminClient, startPost, userFromRequest } from "./_lib/server.js";
 import { verifyDraft } from "./_lib/verify.js";
 
@@ -169,11 +169,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           .select("id").single();
         return data?.id ?? null;
       },
-      // Added to MedCheck at once when it passed every check and both switches allow it.
+      // Always waits for a team member. No AI rating is published without a person.
       saveDraft: async (claim, d, check) => {
         const saved = await saveAgentDraft(admin, claim, d, check, { startedBy: "a person's AI search" });
-        const published = check.pass && searchAutoPublishOn() ? await autoPublish(admin, saved.draftId) : false;
-        return { claimId: saved.claimId, published };
+        return { claimId: saved.claimId, published: false };
       },
       sendToTeam: async (claim) => { await admin.from("claim_requests").insert({ user_id: user!.id, claim_text: claim }); },
     });

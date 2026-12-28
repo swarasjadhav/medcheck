@@ -67,6 +67,31 @@ export function kindsOfPapers(papers = []) {
   return [...known, { ...OTHER_KINDS, count: other }].filter((g) => g.count > 0).map((g) => ({ ...g, share: g.count / read.length }));
 }
 
+/** How much research there is on an unrated claim, for the top of a search: counts, never a verdict. Only
+ *  papers that name everything in the claim are counted. null when the search didn't finish or found none. */
+export function evidenceSummary(research) {
+  if (!research || research.complete === false) return null;
+  const close = (research.papers || []).filter((p) => p.read && p.role === "direct" && p.notice?.kind !== "retracted");
+  if (!close.length) return null;
+  const of = (id) => close.filter((p) => KIND_GROUPS.find((g) => g.id === id).kinds.includes(p.kind)).length;
+  const reviews = of("reviews"), trials = of("trials"), watched = of("watched");
+  const years = close.map((p) => p.year).filter(Boolean);
+  const other = close.length - reviews - trials - watched;
+  return {
+    total: close.length, newest: years.length ? Math.max(...years) : null,
+    counts: [
+      { id: "reviews", count: reviews, label: reviews === 1 ? "review" : "reviews", means: "weigh many studies together" },
+      { id: "trials", count: trials, label: trials === 1 ? "trial" : "trials", means: "test it and compare the results" },
+      { id: "watched", count: watched, label: watched === 1 ? "study that watched people" : "studies that watched people", means: "can find a link, not prove a cause" },
+      { id: "other", count: other, label: other === 1 ? "other paper" : "other papers", means: "lab work, overviews and the rest" },
+    ].filter((x) => x.count > 0),
+    note: reviews ? "Reviews are the best place to start, because they weigh many studies together."
+      : trials ? "We didn't find a review that weighs all the studies together, so look at the trials first."
+      : watched ? "We didn't find a trial or a review. Studies that only watch people can't prove one thing causes another."
+      : "We didn't find a review, a trial or a study that followed people, so there's little to go on yet.",
+  };
+}
+
 /** What the counted studies found. Only a rated claim has this. */
 export function findingsOf(assessment) {
   const c = assessment?.counts;

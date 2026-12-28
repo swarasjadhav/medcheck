@@ -5,6 +5,9 @@ import { ChevronRight, Moon, LogOut, Trash2, ExternalLink, KeyRound, ClipboardCh
 import { supabase, accountsEnabled } from "../lib/supabase.js";
 import { WEBSITE_URL, publicOrigin, isNativeApp } from "../config.js";
 import { getTextSize, setTextSize, TEXT_SIZES } from "../lib/text-size.js";
+import { INTERESTS, readInterests } from "../lib/interests.js";
+import { resetFeed } from "./FeedScreen.jsx";
+import { InterestSheet } from "../InterestPicker.jsx";
 import { isDarkMode, setDarkMode } from "../lib/theme.js";
 import { canSpeak, getVoiceChoice, loadVoices, pickVoice, rankVoices, setVoiceChoice, speak, stopSpeaking } from "../lib/speech.js";
 import { COLORS, SANS, SERIF, Disclaimer, ScreenTitle, SectionLabel, Skeleton, primaryButton, secondaryButton } from "../ui.jsx";
@@ -501,6 +504,22 @@ function SignedIn({ user, savedCount, onAccountDeleted, onOpenReview }) {
 // About links (always shown)
 // ---------------------------------------------------------------------------
 
+function InterestsRow() {
+  const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState(readInterests);
+  return (
+    <>
+      <div className="card row-list">
+        <button onClick={() => setOpen(true)}>
+          <span>Your interests<span className="meta" style={{ display: "block" }}>{picked.length ? INTERESTS.filter((i) => picked.includes(i.id)).map((i) => i.label).join(", ") : "A bit of everything"}</span></span>
+          <ChevronRight size={16} color={COLORS.muted} aria-hidden="true" />
+        </button>
+      </div>
+      {open && <InterestSheet onClose={() => setOpen(false)} onSaved={(ids) => { setPicked(ids); resetFeed(); }} />}
+    </>
+  );
+}
+
 function AboutLinks({ onOpenHowWeRate, onOpenVolunteer, onOpenNew }) {
   const external = [
     ["/privacy", "Privacy policy"],
@@ -662,6 +681,7 @@ export default function AccountScreen({ auth, savedCount, onOpenHowWeRate, onOpe
         subtitle={accountsEnabled ? "An account keeps your saved claims on all your devices. It's optional." : undefined}
       />
       {body}
+      <InterestsRow />
       <DarkModeSwitch />
       <TextSizePicker />
       <VoicePicker />

@@ -3,11 +3,13 @@
 // only show when it's on.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpRight, BadgeCheck, BookOpen, Bot, ChevronRight, ClipboardPaste, ExternalLink, FileQuestion, Lightbulb, Phone, Plus, TrendingUp } from "lucide-react";
-import { sameClaims, searchTopics } from "../lib/search.js";
+import { searchTopics } from "../lib/search.js";
+import { answerFor } from "../lib/match.js";
+import { relatedClaims } from "../lib/related.js";
+import { ClosestClaim, GetChecked } from "../SearchAnswer.jsx";
 import { COLORS, ClaimCard, ClaimRow, secondaryButton } from "../ui.jsx";
 import SearchBox from "../SearchBox.jsx";
 import { TopicClaims, TopicTiles } from "../Topics.jsx";
-import { requestClaim } from "../lib/reports.js";
 import { useAiAnswersOn } from "../AiAnswer.jsx";
 import ScreenshotCheck from "../ScreenshotCheck.jsx";
 import { ScholarLink } from "../ResearchDetails.jsx";
@@ -35,29 +37,6 @@ const CHECK_IT_YOURSELF = [
   "Was it tested in people, or only in animals or cells?",
 ];
 
-function AskTheTeam({ query }) {
-  const [state, setState] = React.useState({ step: "idle" });
-  if (!query || query.trim().length < 5) return null;
-  const send = async () => {
-    setState({ step: "sending" });
-    try {
-      await requestClaim(query.slice(0, 200));
-      setState({ step: "sent" });
-    } catch (e) {
-      setState({ step: "error", error: e.message });
-    }
-  };
-  if (state.step === "sent") return <p role="status" style={{ margin: "12px 0 0" }}>Thanks. We've added it to the list of claims to check.</p>;
-  return (
-    <div style={{ marginTop: 12 }}>
-      <button onClick={send} disabled={state.step === "sending"} style={secondaryButton}>
-        {state.step === "sending" ? "Sending…" : "Ask the team to check this claim"}
-      </button>
-      {state.step === "error" && <p role="alert" style={{ color: COLORS.rust, margin: "6px 0 0" }}>{state.error}</p>}
-    </div>
-  );
-}
-
 /** Opens "Add a claim", with what was searched for already filled in. */
 function AddClaimCard({ query = "", onAddClaim }) {
   return (
@@ -79,12 +58,11 @@ function NotReviewedCard({ onAddClaim, query, searchNow, closeOnly, aiOn, user, 
         <span className="status-icon"><FileQuestion size={21} strokeWidth={1.9} aria-hidden="true" /></span>
         <div>
           <h2>Not rated yet</h2>
-          <p>Our team hasn't checked this claim, so there's no evidence rating. Here's where to read about it.</p>
+          <p>Our team hasn't checked this claim, so there's no evidence rating. Here's what the research has on it.</p>
         </div>
       </div>
       {/* An AI summary, when there is one, goes first in here, above the articles. */}
-      <ResearchSummary query={query} searchNow={searchNow} user={user} aiOn={aiOn} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} onClaimsAdded={onClaimsAdded} />
-      <AskTheTeam query={query} />
+      <ResearchSummary query={query} searchNow={searchNow} user={user} aiOn={aiOn} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} onClaimsAdded={onClaimsAdded} extra={<GetChecked key={query.trim()} claim={query} user={user} onGoToAccount={onGoToAccount} />} />
       <AddClaimCard query={query.trim()} onAddClaim={onAddClaim} />
       <details className="tips">
         <summary><Lightbulb size={15} aria-hidden="true" /> Check it yourself</summary>
@@ -126,7 +104,7 @@ function WhoSaysSo() {
       <h2 id="who-title">Know who you're hearing from</h2>
       <div className="card who">
         <div><span className="tag team"><BadgeCheck size={16} aria-hidden="true" /> Team reviewed</span><p>Our team checked the sources and gave it a rating.</p></div>
-        <div><span className="ai-tag"><Bot size={14} aria-hidden="true" /> {aiOn ? "Written by AI" : "Summarized by AI"}</span><p>{aiOn ? "An AI wrote it from the sources. No person has checked it yet." : "An AI wrote it from the sources, and our team chose to add it. No one has checked it line by line."}</p></div>
+        <div><span className="ai-tag"><Bot size={14} aria-hidden="true" /> {aiOn ? "Written by AI" : "Under review"}</span><p>{aiOn ? "An AI wrote it from the sources. No person has checked it yet." : "An AI summarized the sources, and no one on our team has checked it line by line yet."}</p></div>
         <div><span className="tag"><BookOpen size={15} aria-hidden="true" /> Articles</span><p>Links straight to the studies and health sites. No rating.</p></div>
       </div>
     </section>
@@ -178,20 +156,20 @@ export default function FactCheckScreen({ topics, onOpenTopic, user = null, onGo
   }, [text]);
   const link = isLink(text);
 
-  const { results, closeOnly, searched } = useMemo(() => {
-    if (!text || link) return { results: [], closeOnly: false, searched: false };
+  const { results, answer, closest, closeOnly, searched } = useMemo(() => {
+    if (!text || link) return { results: [], answer: null, closest: null, closeOnly: false, searched: false };
     const found = searchTopics(topics, text);
-    // A question of two or more words that isn't really the same claim as any we have ("does
-    // orange juice make you orange") gets the research search instead of loosely similar claims.
-    const notTheSame = found.queryWords.length >= 2 && sameClaims(topics, text).length === 0;
-    return { ...found, closeOnly: found.closeOnly || (found.results.length > 0 && notTheSame), searched: true };
+    const best = answerFor(topics, text);
+    // The same claim as one we've rated: it's the answer, so it shows as a full card above the others.
+    if (best?.match === "same") {
+      const more = relatedClaims(topics, best.topic.claim, best.topic.id, 3, { strict: true });
+      return { results: [best.topic, ...more], answer: best.topic, closest: null, closeOnly: false, searched: true };
+    }
+    // One or two words ("coffee") list what we have. A question that isn't really the same claim as any
+    // we have ("does orange juice make you orange") gets the research search instead of loosely similar claims.
+    const notTheSame = found.queryWords.length >= 2;
+    return { ...found, answer: null, closest: notTheSame || found.closeOnly ? best?.topic ?? null : null, closeOnly: found.closeOnly || (found.results.length > 0 && notTheSame), searched: true };
   }, [text, link, topics]);
-
-  // The same claim as one we've rated: it's the answer, so it shows as a full card above the others.
-  const answer = useMemo(() => {
-    const same = searched ? sameClaims(topics, text) : [];
-    return results.find((t) => same.some((x) => x.id === t.id)) || null;
-  }, [searched, results, topics, text]);
   const others = results.filter((t) => t !== answer);
 
   const nothingFound = searched && results.length === 0;
@@ -243,7 +221,7 @@ export default function FactCheckScreen({ topics, onOpenTopic, user = null, onGo
 
       <div>
         <p role="status" aria-live="polite" className="sr-only">
-          {searched ? (nothingFound || closeOnly ? "No reviewed claims match." : `${results.length} checked ${results.length === 1 ? "claim" : "claims"} found.`) : ""}
+          {searched ? (nothingFound || closeOnly ? closest ? "Not rated yet. The closest claim we've checked is below." : "No reviewed claims match." : `${results.length} checked ${results.length === 1 ? "claim" : "claims"} found.`) : ""}
         </p>
         {crisis && (
           <div role="alert" style={{ margin: "0 0 20px", padding: "16px 18px", borderRadius: 14, background: COLORS.warnBg, border: `1px solid ${COLORS.warnLine}`, color: COLORS.warnText, fontSize: 15, lineHeight: 1.55 }}>
@@ -259,6 +237,7 @@ export default function FactCheckScreen({ topics, onOpenTopic, user = null, onGo
           </p>
         )}
         {!text && <Start topics={topics} onPickTopic={(id) => openBrowse({ id, level: null })} onOpenNew={onOpenNew} onPick={onSearch} onAddClaim={onAddClaim} />}
+        {!crisis && closest && <ClosestClaim topic={closest} onOpen={open} />}
         {!crisis && (nothingFound || closeOnly) && <NotReviewedCard onAddClaim={onAddClaim} query={query} searchNow={asked === text} closeOnly={closeOnly} aiOn={aiOn} user={user} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} onClaimsAdded={onClaimsAdded} />}
         {/* Loosely similar claims answer a different question, so they're left out. */}
         {!crisis && !closeOnly && results.length > 0 && (
@@ -271,7 +250,7 @@ export default function FactCheckScreen({ topics, onOpenTopic, user = null, onGo
             )}
             {others.length > 0 && (
               <section aria-labelledby="others-title" className="page-section">
-                <h2 id="others-title">{answer ? "More checked claims" : "Claims we've checked"}</h2>
+                <h2 id="others-title">{answer ? "Related claims we've checked" : "Claims we've checked"}</h2>
                 {others.map((t) => <ClaimRow key={t.id} topic={t} onOpen={open} />)}
               </section>
             )}

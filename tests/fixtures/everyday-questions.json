@@ -1,0 +1,747 @@
+{
+ "about": "Everyday wordings, written by hand. asks: the start of the rated claim each one is about. different: questions MedCheck hasn't rated.",
+ "asks": [
+  [
+   "does coffee stunt growth",
+   "Coffee stunts"
+  ],
+  [
+   "can coffee make you shorter",
+   "Coffee stunts"
+  ],
+  [
+   "is chocolate bad for acne",
+   "Eating chocolate causes acne"
+  ],
+  [
+   "does chocolate give you acne",
+   "Eating chocolate causes acne"
+  ],
+  [
+   "does eating eggs raise cholesterol",
+   "Eating eggs raises"
+  ],
+  [
+   "are eggs bad for cholesterol",
+   "Eating eggs raises"
+  ],
+  [
+   "does sitting close to the tv hurt your eyes",
+   "Sitting too close"
+  ],
+  [
+   "does red meat cause colon cancer",
+   "Red meat increases"
+  ],
+  [
+   "does red meat cause cancer",
+   "Red meat increases"
+  ],
+  [
+   "do video games make kids violent",
+   "Video games make kids"
+  ],
+  [
+   "do video games cause violence",
+   "Video games make kids"
+  ],
+  [
+   "does the flu shot give you the flu",
+   "The flu shot gives"
+  ],
+  [
+   "do vaccines cause autism",
+   "The MMR vaccine causes"
+  ],
+  [
+   "does apple cider vinegar help you lose weight",
+   "Drinking apple cider"
+  ],
+  [
+   "apple cider vinegar for weight loss",
+   "Drinking apple cider"
+  ],
+  [
+   "does running ruin your knees",
+   "Running damages your knees"
+  ],
+  [
+   "is running bad for your knees",
+   "Running damages your knees"
+  ],
+  [
+   "does milk make your bones stronger",
+   "Drinking milk makes your bones"
+  ],
+  [
+   "is milk good for your bones",
+   "Drinking milk makes your bones"
+  ],
+  [
+   "does honey help allergies",
+   "Honey can cure"
+  ],
+  [
+   "does honey cure allergies",
+   "Honey can cure"
+  ],
+  [
+   "does chicken soup help a cold",
+   "Chicken soup is"
+  ],
+  [
+   "does cranberry juice help utis",
+   "Drinking cranberry"
+  ],
+  [
+   "does cranberry juice prevent UTI",
+   "Drinking cranberry"
+  ],
+  [
+   "do you need 10000 steps a day",
+   "Taking 10,000"
+  ],
+  [
+   "is it bad to skip breakfast",
+   "Skipping breakfast"
+  ],
+  [
+   "does skipping breakfast make you gain weight",
+   "Skipping breakfast"
+  ],
+  [
+   "does eating late make you gain weight",
+   "Eating late at night causes weight"
+  ],
+  [
+   "is breakfast the most important meal",
+   "Breakfast is the most"
+  ],
+  [
+   "does lifting weights stunt growth",
+   "Lifting weights"
+  ],
+  [
+   "does weight lifting make teens shorter",
+   "Lifting weights"
+  ],
+  [
+   "does meditation help with anxiety",
+   "Mindfulness"
+  ],
+  [
+   "does exercise help anxiety",
+   "Exercise reduces anxiety"
+  ],
+  [
+   "does exercise help you sleep",
+   "Exercise helps you sleep"
+  ],
+  [
+   "does yoga help with stress",
+   "Yoga reduces"
+  ],
+  [
+   "does stress turn your hair grey",
+   "Stress turns"
+  ],
+  [
+   "does stress cause ulcers",
+   "Stress causes stomach"
+  ],
+  [
+   "does cheese give you nightmares",
+   "Eating cheese"
+  ],
+  [
+   "does sunscreen cause vitamin d deficiency",
+   "Sunscreen lowers"
+  ],
+  [
+   "is vaping safer than smoking",
+   "Vaping is safer"
+  ],
+  [
+   "does vaping help you quit smoking",
+   "Vaping helps"
+  ],
+  [
+   "does creatine hurt your kidneys",
+   "Creatine damages"
+  ],
+  [
+   "is creatine bad for your kidneys",
+   "Creatine damages"
+  ],
+  [
+   "does dark chocolate help your heart",
+   "Dark chocolate is good"
+  ],
+  [
+   "are standing desks good for you",
+   "Standing desks"
+  ],
+  [
+   "do cold plunges help your immune system",
+   "Cold plunges"
+  ],
+  [
+   "does social media make teens depressed",
+   "Social media use"
+  ],
+  [
+   "does social media cause depression",
+   "Social media use"
+  ],
+  [
+   "does weed affect the teenage brain",
+   "Smoking marijuana"
+  ],
+  [
+   "do masks prevent colds and flu",
+   "Masks reduce"
+  ],
+  [
+   "does flossing help prevent gum disease",
+   "Flossing"
+  ],
+  [
+   "are organic foods healthier",
+   "Organic food"
+  ],
+  [
+   "is organic food healthier",
+   "Organic food"
+  ],
+  [
+   "does drinking water help your skin",
+   "Drinking water improves your skin"
+  ],
+  [
+   "does water clear your skin",
+   "Drinking water improves your skin"
+  ],
+  [
+   "does fluoride lower iq",
+   "Fluoride in water lowers"
+  ],
+  [
+   "does coffee dehydrate you",
+   "Coffee dehydrates"
+  ],
+  [
+   "do tanning beds cause less damage than sun",
+   "Tanning beds"
+  ],
+  [
+   "does a base tan prevent sunburn",
+   "A base tan"
+  ],
+  [
+   "do artificial sweeteners cause weight gain",
+   "Artificial sweeteners"
+  ],
+  [
+   "does diet soda make you crave sugar",
+   "Diet soda"
+  ],
+  [
+   "does music help you study",
+   "Listening to music"
+  ],
+  [
+   "does listening to music help you focus",
+   "Listening to music"
+  ],
+  [
+   "does ginger help nausea",
+   "Ginger helps"
+  ],
+  [
+   "does rosemary oil grow hair",
+   "Rosemary oil"
+  ],
+  [
+   "does green tea help you lose weight",
+   "Green tea helps"
+  ],
+  [
+   "does melatonin help jet lag",
+   "Melatonin"
+  ],
+  [
+   "does vitamin d prevent colds",
+   "Vitamin D supplements"
+  ],
+  [
+   "does sugar cause diabetes",
+   "Eating sugar"
+  ],
+  [
+   "does eating too much sugar give you diabetes",
+   "Eating sugar"
+  ],
+  [
+   "can sugar give you diabetes",
+   "Eating sugar"
+  ],
+  [
+   "do backpacks cause back pain",
+   "Heavy backpacks"
+  ],
+  [
+   "do eye exercises fix bad eyesight",
+   "Eye exercises"
+  ],
+  [
+   "does salt raise your blood pressure",
+   "Eating too much salt"
+  ],
+  [
+   "is salt bad for blood pressure",
+   "Eating too much salt"
+  ],
+  [
+   "does turmeric help joint pain",
+   "Turmeric"
+  ],
+  [
+   "does garlic prevent colds",
+   "Garlic"
+  ],
+  [
+   "does mouth tape help sleep",
+   "Mouth taping"
+  ],
+  [
+   "do carrots improve your eyesight",
+   "Eating carrots"
+  ],
+  [
+   "does stretching prevent injury",
+   "Stretching"
+  ],
+  [
+   "does gum stay in your stomach 7 years",
+   "Swallowed gum"
+  ],
+  [
+   "do we only use 10% of our brains",
+   "You only use 10"
+  ],
+  [
+   "does cracking knuckles cause arthritis",
+   "Cracking"
+  ],
+  [
+   "does fasting work for weight loss",
+   "Intermittent"
+  ],
+  [
+   "are saunas good for your heart",
+   "Saunas lower"
+  ],
+  [
+   "does poor posture hurt your back",
+   "Poor posture"
+  ],
+  [
+   "can you hold your breath to stop hiccups",
+   "You can get rid of hiccups"
+  ],
+  [
+   "does ice help bruises",
+   "Putting ice"
+  ],
+  [
+   "does the full moon affect behavior",
+   "Full moons"
+  ],
+  [
+   "is a mediterranean diet good for your heart",
+   "A Mediterranean"
+  ],
+  [
+   "does drinking wine help your heart",
+   "Drinking alcohol"
+  ],
+  [
+   "is coconut water better than water",
+   "Drinking coconut"
+  ],
+  [
+   "does fiber help your heart",
+   "Eating fiber"
+  ],
+  [
+   "does exercise make your memory better",
+   "Exercise improves memory"
+  ],
+  [
+   "is gluten free healthier",
+   "Gluten-free"
+  ],
+  [
+   "does writing by hand help you remember",
+   "Handwriting"
+  ],
+  [
+   "does classical music make babies smarter",
+   "Listening to classical"
+  ],
+  [
+   "does napping help you learn",
+   "Napping"
+  ],
+  [
+   "is processed meat bad for you",
+   "Processed meat"
+  ],
+  [
+   "does processed meat cause cancer",
+   "Processed meat"
+  ],
+  [
+   "is secondhand vape bad for you",
+   "Secondhand vape"
+  ],
+  [
+   "does washing your hands stop you getting sick",
+   "Washing your hands"
+  ],
+  [
+   "are carbs bad for weight loss",
+   "Cutting back"
+  ],
+  [
+   "do low carb diets work for weight loss",
+   "Cutting back"
+  ],
+  [
+   "does milk cause mucus",
+   "Drinking milk makes your body"
+  ],
+  [
+   "do earbuds damage your hearing",
+   "Earbuds"
+  ],
+  [
+   "can headphones cause hearing loss",
+   "Earbuds"
+  ],
+  [
+   "does eating fat make you fat",
+   "Eating fat"
+  ],
+  [
+   "do screens before bed ruin sleep",
+   "Using screens"
+  ],
+  [
+   "does sunscreen prevent skin cancer",
+   "Sunscreen prevents"
+  ],
+  [
+   "is butter worse than vegetable oil",
+   "Vegetable oils"
+  ],
+  [
+   "do helmets prevent head injuries",
+   "Wearing a bike helmet"
+  ],
+  [
+   "can you sleep with a concussion",
+   "You should keep"
+  ],
+  [
+   "can you get mono from kissing",
+   "Kissing"
+  ],
+  [
+   "does muscle turn into fat",
+   "Muscle turns"
+  ],
+  [
+   "are people left brained or right brained",
+   "People are either"
+  ],
+  [
+   "does smoking cause wrinkles",
+   "Smoking gives"
+  ],
+  [
+   "does greasy makeup cause acne",
+   "Wearing makeup"
+  ],
+  [
+   "does makeup cause pimples",
+   "Wearing makeup"
+  ],
+  [
+   "does popping pimples cause scars",
+   "Popping pimples"
+  ],
+  [
+   "does hair dye cause cancer",
+   "Hair dye"
+  ],
+  [
+   "do gel nails cause cancer",
+   "Gel nail"
+  ],
+  [
+   "does charcoal whiten teeth",
+   "Charcoal"
+  ],
+  [
+   "does blow drying your hair damage it",
+   "Blow-drying"
+  ],
+  [
+   "are electric toothbrushes better",
+   "Electric tooth"
+  ],
+  [
+   "does green tea burn fat",
+   "Green tea"
+  ],
+  [
+   "is the 5 second rule true",
+   "Food is safe"
+  ],
+  [
+   "does microwaving food destroy nutrients",
+   "Microwaving"
+  ],
+  [
+   "does caffeine improve focus",
+   "Caffeine"
+  ],
+  [
+   "can you use q tips to clean your ears",
+   "Cotton swabs"
+  ],
+  [
+   "does collagen help your skin",
+   "Collagen"
+  ],
+  [
+   "does biotin help hair growth",
+   "Biotin"
+  ],
+  [
+   "does tea tree oil help acne",
+   "Tea tree"
+  ],
+  [
+   "does aloe vera help burns",
+   "Aloe"
+  ],
+  [
+   "does honey help a cough",
+   "Honey helps"
+  ],
+  [
+   "does elderberry help the flu",
+   "Elderberry"
+  ],
+  [
+   "does echinacea prevent colds",
+   "Echinacea"
+  ],
+  [
+   "does steam help a cold",
+   "Breathing"
+  ],
+  [
+   "does omega 3 help depression",
+   "Omega-3"
+  ],
+  [
+   "do probiotics help your gut",
+   "Probiotics"
+  ],
+  [
+   "do multivitamins prevent cancer",
+   "Multivitamins"
+  ],
+  [
+   "does blue light damage your eyes",
+   "Blue light"
+  ],
+  [
+   "do cold showers help your mood",
+   "Cold showers"
+  ],
+  [
+   "do pets help mental health",
+   "Owning a pet"
+  ],
+  [
+   "does reading in the dark ruin your eyes",
+   "Reading in dim"
+  ],
+  [
+   "does wet hair give you a cold",
+   "Cold weather directly"
+  ],
+  [
+   "do vaccines overload the immune system",
+   "Vaccines overload"
+  ],
+  [
+   "does walking after eating lower blood sugar",
+   "Walking after"
+  ],
+  [
+   "does marijuana hurt teen brains",
+   "Smoking marijuana"
+  ],
+  [
+   "is sitting all day bad",
+   "Sitting all day"
+  ]
+ ],
+ "different": [
+  "does creatine cause hair loss",
+  "does vitamin d help covid",
+  "does orange juice make you orange",
+  "does coffee cause cancer",
+  "does coffee stain your teeth",
+  "does coffee prevent acne",
+  "does chocolate help acne",
+  "does green tea help dark circles",
+  "does milk cause cancer",
+  "does milk stunt growth",
+  "does vitamin c help acne",
+  "does sugar cause cancer",
+  "does sugar cause heart disease",
+  "does exercise cause acne",
+  "does stress cause cancer",
+  "does stress cause weight gain",
+  "does honey help burns",
+  "does honey help you sleep",
+  "does garlic lower blood pressure",
+  "does apple cider vinegar help acne",
+  "does running cause arthritis",
+  "does running help depression",
+  "does red meat raise blood pressure",
+  "do eggs cause cancer",
+  "does melatonin stunt growth",
+  "is melatonin addictive",
+  "does turmeric help acne",
+  "does ginger help weight loss",
+  "do video games cause depression",
+  "does social media cause anxiety",
+  "does vaping cause lung cancer",
+  "does vaping cause acne",
+  "does the flu shot cause autism",
+  "does the covid vaccine cause infertility",
+  "does fluoride cause cancer",
+  "does sunscreen cause cancer",
+  "does yoga help back pain",
+  "does meditation lower blood pressure",
+  "does zinc help acne",
+  "does biotin cause acne",
+  "do eggs lower cholesterol",
+  "does salt lower blood pressure",
+  "does coffee help you sleep",
+  "does caffeine cause anxiety",
+  "does milk help you sleep",
+  "does water help headaches",
+  "do carrots prevent cancer",
+  "does exercise prevent cancer",
+  "does intermittent fasting stunt growth",
+  "does cold water burn calories",
+  "does mouth tape cause anxiety",
+  "do sweeteners cause cancer",
+  "does collagen help joints",
+  "does dark chocolate lower blood pressure",
+  "does drinking coffee increase diabetes",
+  "does flossing cause gum disease",
+  "do masks cause acne",
+  "does skipping breakfast help you lose weight",
+  "does wearing a helmet cause hair loss",
+  "does sleeping with wet hair cause acne",
+  "does sunlight cause acne",
+  "does vitamin d help depression",
+  "does soda cause cavities",
+  "do energy drinks cause heart attacks",
+  "is microwaved food radioactive",
+  "does cracking your back cause arthritis",
+  "does cracking your neck cause a stroke",
+  "does honey help a cold in babies",
+  "do vaccines cause diabetes",
+  "does the flu shot prevent colds",
+  "does alcohol cause cancer",
+  "does wine cause headaches",
+  "does fiber cause gas",
+  "does the mediterranean diet help acne",
+  "does napping cause weight gain",
+  "do saunas help acne",
+  "does ice help acne",
+  "do bananas lower blood pressure",
+  "does washing your hair every day cause hair loss",
+  "is coconut oil good for your hair",
+  "does coconut water cause weight gain",
+  "does caffeine stunt growth",
+  "does caffeine cause acne",
+  "does alcohol damage your liver",
+  "does butter raise cholesterol",
+  "do screens cause headaches",
+  "does smoking cause acne",
+  "does smoking cause hair loss",
+  "does sleeping late cause depression",
+  "does lack of sleep cause weight gain",
+  "does lack of sleep cause acne",
+  "does honey raise blood sugar",
+  "is honey safe for babies",
+  "do probiotics help acne",
+  "do probiotics help anxiety",
+  "do multivitamins help hair growth",
+  "does omega 3 lower cholesterol",
+  "does fish oil prevent cancer",
+  "does tea tree oil help dandruff",
+  "does aloe vera help acne",
+  "does collagen cause cancer",
+  "does hair dye cause hair loss",
+  "does blow drying cause hair loss",
+  "is retinol safe during pregnancy",
+  "is caffeine safe while pregnant",
+  "does kissing spread hiv",
+  "does stress cause hair loss",
+  "does stress cause heart attacks",
+  "does sugar make you tired",
+  "does sugar cause depression",
+  "does milk cause constipation",
+  "does milk cause weight gain",
+  "does chocolate cause headaches",
+  "does chocolate lower blood pressure",
+  "does sunscreen cause acne",
+  "do vaccines cause cancer",
+  "does cold weather cause nosebleeds",
+  "does cold weather burn calories",
+  "is tap water safe to drink",
+  "does lemon water help you lose weight",
+  "does walking help you lose weight",
+  "does yoga help you lose weight",
+  "does yoga help depression",
+  "does meditation help depression",
+  "does meditation help you sleep",
+  "does running help anxiety",
+  "does exercise lower blood pressure",
+  "does exercise help acne",
+  "do eggs cause acne",
+  "does soda cause acne",
+  "does peanut butter cause acne",
+  "does toothpaste clear acne",
+  "does ibuprofen cause ulcers",
+  "does coffee cause anxiety",
+  "does coffee raise blood pressure",
+  "does coffee help you lose weight",
+  "does vitamin c help skin",
+  "does vitamin c cure cancer",
+  "does vitamin d help hair growth",
+  "does zinc help hair growth"
+ ]
+}

@@ -1,9 +1,11 @@
-// The evidence page for one claim: the claim, its rating, a simple explanation, what the research says,
-// the evidence behind it, the references, then the limits.
-import React from "react";
-import { AlertTriangle, Bot, ChevronRight, CircleAlert, RefreshCw, SearchX, Square, Volume2 } from "lucide-react";
+// The page for one claim: the claim, its rating, the short answer, why it has that rating, what the
+// research says, the kinds of evidence, every source, then who reviewed it and what changed.
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { AlertTriangle, Bot, ChevronRight, SearchX, Square, Volume2 } from "lucide-react";
 import ReportButton from "../ReportSheet.jsx";
 import { ClaimResearch } from "../ResearchDetails.jsx";
+import { CitedText, ReviewRecord, sourceId, Sources, WhyRating } from "../ClaimEvidence.jsx";
+import { callApi } from "../lib/api.js";
 import RewriteTools from "../RewriteTools.jsx";
 import { useAiAnswersOn } from "../AiAnswer.jsx";
 import { relatedClaims } from "../lib/related.js";
@@ -18,22 +20,12 @@ import {
   EmptyState,
   LevelIcon,
   LevelSteps,
-  Reference,
   ReviewedBy,
   SaveButton,
   ShareButton,
   primaryButton,
   secondaryButton,
 } from "../ui.jsx";
-
-const REFERENCES_SHOWN = 5;
-
-function formatDate(isoDate) {
-  const [y, m, d] = String(isoDate).split("-").map(Number);
-  if (!y || !m || !d) return isoDate;
-  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  return `${months[m - 1]} ${d}, ${y}`;
-}
 
 // Reads the claim page aloud with the phone's or browser's own voice (no data leaves the device).
 function ListenButton({ topic }) {
@@ -92,17 +84,33 @@ function RatingPanel({ level, onOpenHowWeRate }) {
   );
 }
 
-function References({ sources }) {
-  const [all, setAll] = React.useState(false);
-  return (
-    <>
-      <ol className="card reference-list">
-        {(all ? sources : sources.slice(0, REFERENCES_SHOWN)).map((s, i) => <Reference key={i} source={s} number={i + 1} />)}
-      </ol>
-      {!all && sources.length > REFERENCES_SHOWN && <button type="button" className="text-button" onClick={() => setAll(true)}>Show all {sources.length} references</button>}
-      {sources.some((s) => s.pmid) && <p className="meta" style={{ margin: "10px 0 0" }}>Study details from PubMed, courtesy of the U.S. National Library of Medicine.</p>}
-    </>
-  );
+/** The server's record of a claim: null while it loads, {} when there isn't one. */
+function useEvidence(id) {
+  const [evidence, setEvidence] = useState(null);
+  useEffect(() => {
+    if (!id) return undefined;
+    let live = true;
+    setEvidence(null);
+    callApi("check-sources", { evidence: id }).then((out) => live && setEvidence(out), () => live && setEvidence({}));
+    return () => { live = false; };
+  }, [id]);
+  return evidence;
+}
+
+/** Authors, dates and quotes for the claim's PubMed studies: { step, list, error, retry }. */
+function useStudies(topic) {
+  const [state, setState] = useState({ step: "idle" });
+  const [tries, setTries] = useState(0);
+  const id = topic?.sources.some((s) => s.pmid) ? topic.id : null;
+  useEffect(() => {
+    if (!id) { setState({ step: "idle" }); return undefined; }
+    let live = true;
+    setState({ step: "loading" });
+    callApi("check-sources", { studies: id }).then((out) => live && setState({ step: "done", list: out.studies }),
+      () => live && setState({ step: "error", error: "We couldn't load the study details. The links still work." }));
+    return () => { live = false; };
+  }, [id, tries]);
+  return { ...state, retry: useCallback(() => setTries((n) => n + 1), []) };
 }
 
 const jumpTo = (id) => {
@@ -120,8 +128,17 @@ function Part({ id, title, children }) {
   );
 }
 
-export default function ClaimScreen({ topic, onBack, saved, onToggleSave, onOpenHowWeRate, topics = [], onOpenTopic }) {
+export default function ClaimScreen({ topic: claim, onBack, saved, onToggleSave, onOpenHowWeRate, topics = [], onOpenTopic }) {
   const aiOn = useAiAnswersOn();
+  const evidence = useEvidence(claim?.id);
+  const studies = useStudies(claim);
+  // The saved source list doesn't always say what kind of study each one is. PubMed's record fills that in.
+  const topic = useMemo(() => {
+    const kind = new Map((studies.list ?? []).map((s) => [s.pmid, s.type]));
+    return claim && { ...claim, sources: claim.sources.map((s) => ({ ...s, type: kind.get(s.pmid) ?? s.type })) };
+  }, [claim, studies.list]);
+  const [allSources, setAllSources] = useState(false);
+  useEffect(() => setAllSources(false), [topic?.id]);
   if (!topic) {
     return (
       <div className="page">
@@ -134,13 +151,24 @@ export default function ClaimScreen({ topic, onBack, saved, onToggleSave, onOpen
 
   const kinds = studyKinds(topic.sources);
   const related = onOpenTopic ? relatedClaims(topics, `${topic.claim} ${(topic.aliases || []).join(" ")}`, topic.id, 3) : [];
+  const heard = (topic.aliases || []).slice(0, 3);
+  // A source number in the text opens the full list if it has to, then goes to that source.
+  const openSource = (n) => {
+    setAllSources(true);
+    setTimeout(() => {
+      const el = document.getElementById(sourceId(n));
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      el?.querySelector("a")?.focus({ preventScroll: true });
+    }, 30);
+  };
   const parts = [
-    ["answer", "Simple explanation"],
+    ["answer", "The short answer"],
+    ["why", "Why this rating?"],
     ["research", "What the research says"],
-    ["evidence", "Supporting evidence"],
-    ["references", "Scientific references"],
-    (topic.limitations || topic.wouldChange) && ["limits", "Limits and uncertainties"],
-  ].filter(Boolean);
+    ["evidence", "Kinds of evidence"],
+    ["references", "Sources"],
+    ["review", "Review record"],
+  ];
 
   return (
     <div className="page claim-page" key={topic.id}>
@@ -158,20 +186,20 @@ export default function ClaimScreen({ topic, onBack, saved, onToggleSave, onOpen
           <h1 className="claim-title">{topic.claim}</h1>
           <div className="claim-tags">
             <ReviewedBy topic={topic} />
-            {topic.reviewedOn && topic.checkedBy !== "ai_checker" && <span className="meta">Last reviewed {formatDate(topic.reviewedOn)}</span>}
           </div>
+          {heard.length > 0 && <p className="heard">People also ask: {heard.map((x) => `“${x}”`).join(", ")}</p>}
           {topic.checkedBy === "ai_checker" && (
             <div role="note" className="ai-card" style={{ display: "flex", gap: 10, marginBottom: 16, fontSize: 14, lineHeight: 1.55, color: COLORS.body }}>
               <Bot size={18} color={COLORS.infoText} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
               <span>
-                <strong>Summarized by AI</strong> from the sources listed below. No one on our team has checked it line by line, so tap Report if anything looks wrong.
+                <strong>This claim is under review.</strong> An AI summarized it from the sources below, and no one on our team has checked it line by line yet. Tap Report if anything looks wrong.
               </span>
             </div>
           )}
 
           <RatingPanel level={topic.verdict} onOpenHowWeRate={onOpenHowWeRate} />
 
-          <Part id="answer" title="Simple explanation">
+          <Part id="answer" title="The short answer">
             <p className="lead">{topic.short}</p>
             {topic.caution && (
               <div role="note" style={{ display: "flex", gap: 10, background: COLORS.warnBg, border: `1px solid ${COLORS.warnLine}`, borderRadius: 14, padding: "14px 16px", marginBottom: 14 }}>
@@ -188,11 +216,15 @@ export default function ClaimScreen({ topic, onBack, saved, onToggleSave, onOpen
             </div>
           </Part>
 
-          <Part id="research" title="What the research says">
-            <p>{topic.explanation}</p>
+          <Part id="why" title="Why this rating?">
+            <WhyRating topic={topic} evidence={evidence} onOpen={openSource} />
           </Part>
 
-          <Part id="evidence" title="Supporting evidence">
+          <Part id="research" title="What the research says">
+            <CitedText topic={topic} notes={evidence?.notes} onOpen={openSource} />
+          </Part>
+
+          <Part id="evidence" title="Kinds of evidence">
             {kinds.length > 0 ? (
               <ul className="card study-kinds" aria-label="Studies behind this rating">
                 {kinds.map((k) => <li key={k.type}><b>{k.count}</b><span style={{ fontWeight: 600, color: COLORS.dark }}>{k.name}</span><br />{k.means}</li>)}
@@ -200,23 +232,18 @@ export default function ClaimScreen({ topic, onBack, saved, onToggleSave, onOpen
             ) : (
               <p>This rating rests on {topic.sources.length === 1 ? "the source" : `the ${topic.sources.length} sources`} listed below.</p>
             )}
-            <ClaimResearch topic={topic} saved={saved} onToggleSave={onToggleSave} />
+            <ClaimResearch topic={topic} evidence={evidence} saved={saved} onToggleSave={onToggleSave} />
           </Part>
 
-          <Part id="references" title="Scientific references">
-            <References sources={topic.sources} key={topic.id} />
+          <Part id="references" title="Sources">
+            <Sources topic={topic} notes={evidence?.notes} studies={studies} all={allSources} onAll={() => setAllSources(true)} onRetry={studies.retry} />
           </Part>
 
-          {(topic.limitations || topic.wouldChange) && (
-            <Part id="limits" title="Limits and uncertainties">
-              <div className="card limits">
-                {topic.limitations && <div><CircleAlert size={19} aria-hidden="true" /><h3>What to keep in mind</h3><p>{topic.limitations}</p></div>}
-                {topic.wouldChange && <div><RefreshCw size={18} aria-hidden="true" /><h3>What would change this rating</h3><p>{topic.wouldChange}</p></div>}
-              </div>
-            </Part>
-          )}
-
-          <ReportButton claimId={topic.id} />
+          <Part id="review" title="Review record">
+            <ReviewRecord key={topic.id} topic={topic} evidence={evidence}>
+              <ReportButton claimId={topic.id} />
+            </ReviewRecord>
+          </Part>
           {/* Other checked claims that share words with this one. Worked out on the device, no AI, free. */}
           {related.length > 0 && (
             <section aria-labelledby="related-title" className="page-section" style={{ marginTop: 32 }}>

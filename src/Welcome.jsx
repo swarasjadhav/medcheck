@@ -1,10 +1,12 @@
 // The welcome tour: shown the first time MedCheck opens on a device (web and phone apps),
 // and never again after it's finished or skipped. It doesn't block links people share to a claim.
-// Five short steps, each with an animated illustration (drawn in code, see .wt-* in index.css).
+// Six short steps: five with an animated illustration, then picking interests for the Feed (drawn in code, see .wt-* in index.css).
 import React, { useEffect, useRef, useState } from "react";
 import { ChevronLeft, Apple, Pill, Moon, Dumbbell, Search, Smartphone, BadgeCheck, Flame, ScanSearch, Sparkles } from "lucide-react";
 import { EVIDENCE_LEVELS, LEVEL_THEMES } from "./evidence-levels.js";
 import { useAiAnswersOn } from "./AiAnswer.jsx";
+import { InterestChips } from "./InterestPicker.jsx";
+import { readInterests, saveInterests } from "./lib/interests.js";
 import { SANS } from "./ui.jsx";
 
 const KEY = "medcheck.welcomed.v1";
@@ -187,8 +189,14 @@ const STEPS = [
   },
   {
     title: <>Learn it, and <em>keep</em> it.</>,
-    sub: "Build a streak with the daily quiz and watch your progress add up in Saved.",
+    sub: "Build a streak with the daily myth check and watch your progress add up in Saved.",
     art: StreakDemo,
+    next: "Next",
+  },
+  {
+    title: <>What are you <em>curious</em> about?</>,
+    sub: "Your Feed shows these first. Pick as many as you like, or none for a bit of everything. It stays on your device.",
+    picks: true,
     next: "Let's start",
   },
 ];
@@ -199,7 +207,9 @@ export default function Welcome({ onDone, onAsk }) {
   const heading = useRef(null);
   const last = step === STEPS.length - 1;
 
+  const [picked, setPicked] = useState(readInterests);
   const finish = (next) => {
+    saveInterests(picked);
     try {
       localStorage.setItem(KEY, new Date().toISOString());
     } catch {
@@ -218,7 +228,7 @@ export default function Welcome({ onDone, onAsk }) {
     heading.current?.focus();
   }, [step]);
 
-  const { title, sub, art: Art, next } = STEPS[step];
+  const { title, sub, art: Art, picks, next } = STEPS[step];
 
   return (
     <div role="dialog" aria-modal="true" aria-labelledby="welcome-title" className="welcome">
@@ -243,7 +253,7 @@ export default function Welcome({ onDone, onAsk }) {
           </h1>
           <p className="wt-sub">{sub}</p>
           <div className="wt-art">
-            <Art />
+            {picks ? <InterestChips picked={picked} onChange={setPicked} /> : <Art />}
           </div>
         </div>
 

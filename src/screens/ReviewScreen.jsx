@@ -11,6 +11,7 @@ import { summaryContradictsRating } from "../lib/rating-check.js";
 import { sortForPublishAll } from "../lib/publish-all.js";
 import { onlyOneTab, orGiveUp, PAUSE_AFTER_USD, clearProgress, loadLastRun, loadProgress, needsRetest, resultsText, retestAccuracy, runAccuracy, saveLastRun, saveProgress } from "../lib/accuracy-run.js";
 import PausedClaims from "../PausedClaims.jsx";
+import TeamTotals from "../TeamTotals.jsx";
 import SubmittedClaims from "../SubmittedClaims.jsx";
 import { ResearchFolds, VerdictCard } from "../ResearchDetails.jsx";
 import { BackButton, COLORS, LEVEL_COLORS, SANS, SERIF, ScreenTitle, primaryButton, secondaryButton } from "../ui.jsx";
@@ -30,6 +31,7 @@ const TABS = [
   { id: "research", label: "Research" },
   { id: "volunteers", label: "Volunteers" },
   { id: "accuracy", label: "Accuracy test" },
+  { id: "totals", label: "Totals" },
 ];
 
 const card = { background: COLORS.white, boxShadow: "var(--shadow)", borderRadius: 16, padding: 14, marginBottom: 12, fontFamily: SANS, fontSize: 14, color: COLORS.body };
@@ -457,7 +459,7 @@ function DraftAllIdeas({ onPublished }) {
   );
 }
 
-function Requests() {
+function Requests({ onAddClaim }) {
   const { rows, error, refresh } = useTable(loadRequests);
   const { rows: summaries } = useTable(loadSummaries);
   const [msg, setMsg] = useState(null);
@@ -497,6 +499,9 @@ function Requests() {
             <button disabled={busy === r.id} onClick={() => draft(r)} style={primaryButton}>
               {busy === r.id ? "Drafting… (up to 2 minutes)" : "Draft with AI"}
             </button>
+            {/* Works with AI off: opens Add a claim with the words filled in, and it comes back under From users.
+                The request stays here until someone declines it, so one that's started and dropped isn't lost. */}
+            <button onClick={() => onAddClaim(r.claim_text)} style={secondaryButton}>Write it myself</button>
             <button onClick={() => setStatus(r.id, "declined")} style={secondaryButton}>Decline</button>
           </div>
         </article>
@@ -889,7 +894,7 @@ function AccuracyTest() {
   );
 }
 
-export default function ReviewScreen({ user, onPublished, onBack }) {
+export default function ReviewScreen({ user, onPublished, onBack, onAddClaim }) {
   const [tab, setTab] = useState("drafts");
   const [isTeam, setIsTeam] = useState(null);
 
@@ -926,12 +931,13 @@ export default function ReviewScreen({ user, onPublished, onBack }) {
           {tab === "users" && <SubmittedClaims onPublished={onPublished} />}
           {tab === "new" && <React.Suspense fallback={<p role="status">Loading…</p>}><NewClaims onPublished={onPublished} /></React.Suspense>}
           {tab === "paused" && <PausedClaims onPublished={onPublished} />}
-          {tab === "requests" && <Requests />}
+          {tab === "requests" && <Requests onAddClaim={onAddClaim} />}
           {tab === "reports" && <Reports />}
           {tab === "updates" && <Updates />}
           {tab === "research" && <Research />}
           {tab === "volunteers" && <Volunteers />}
           {tab === "accuracy" && <AccuracyTest />}
+          {tab === "totals" && <TeamTotals />}
         </div>
       </>
     );

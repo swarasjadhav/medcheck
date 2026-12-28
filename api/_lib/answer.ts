@@ -7,6 +7,7 @@
 // review queue and appears in the claims list, labeled "Drafted with AI help, checked by the MedCheck
 // team", only after a team member approves it. Everything else goes to the team's Requests list.
 // Diagnosis, treatment choice, medicine, and own-symptom or test-result questions go to Requests, for the team.
+import type { KeyFinding } from "./key-findings.js";
 import type { RatedDraft } from "./evidence-draft.js";
 import { incompleteMessage, type PublicEvidence } from "./evidence.js";
 import type { Assessment } from "./verdict.js";
@@ -184,7 +185,7 @@ export type QuickDeps = Pick<AnswerDeps, "enabled" | "userId" | "isBlocked" | "c
   links: (claim: string) => Promise<QuickLink[] | Found>;
 };
 /** The article list with the record of the search behind it. */
-export type Found = { links: QuickLink[]; research: PublicEvidence };
+export type Found = { links: QuickLink[]; research: PublicEvidence; findings?: KeyFinding[] };
 /** A failure says so. It never looks like "nothing found". */
 async function linksBody(claim: string, links: (claim: string) => Promise<QuickLink[] | Found>): Promise<Record<string, unknown>> {
   const out = await links(claim).catch(() => null);

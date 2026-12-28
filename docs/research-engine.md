@@ -12,6 +12,8 @@ someone's own health are stopped before any search.
 | Works with no AI | Needs an AI service |
 |---|---|
 | Searching all the databases, for anyone, signed out | Reading each new study and noting what it found |
+| Finding the claim we've rated in everyday words (`src/lib/match.js`), or saying it's only the closest one | |
+| One sentence from each of up to 4 of the best studies, word for word (`key-findings.ts`), and a count of the research | |
 | Sorting papers into closest, background and left out, with reasons | The verdict and confidence for a **new** claim (code works them out, but from those notes) |
 | Search Transparency: databases, exact searches, counts, dates | Plain-language summaries, Ask answers, simpler words, translations, screenshots |
 | "The search didn't finish" when a database fails | Drafting a new rating when important new research appears |
@@ -93,7 +95,7 @@ before. Those claims say "Confidence: not assessed yet". Nothing converts them a
 
 A draft fails if it cites a paper the search didn't find, a retracted paper, or a number that isn't in its
 source; if a sentence isn't backed by what it cites; or if the text doesn't fit the rating. A failed draft goes to
-the team. Search and nightly claims wait for a person unless `AI_SEARCH_AUTO_PUBLISH` or `AI_CRON_AUTO_PUBLISH` is `true`.
+the team. Search and nightly claims always wait for a person.
 
 ## 5. The nightly check (`monitor.ts`)
 

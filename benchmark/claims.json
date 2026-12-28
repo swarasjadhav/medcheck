@@ -1,0 +1,748 @@
+{
+ "about": "100 claims for testing the research engine. The category is a DRAFT by an AI, not a reviewed answer: a qualified person has to confirm each one before the verdict results mean anything (see 'reviewed_by'). must_find lists papers checked to exist in PubMed that a good search should bring up. The papers marked held_out were chosen before the search was adjusted and were not used to adjust it: judge the search by those.",
+ "reviewed_by": null,
+ "claims": [
+  {
+   "claim": "Exercise helps treat depression",
+   "category": "supported",
+   "must_find": [
+    {
+     "pmid": "41500513",
+     "title": "Exercise for depression."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Eating fiber lowers the risk of heart disease",
+   "category": "supported",
+   "must_find": []
+  },
+  {
+   "claim": "Brushing with fluoride toothpaste prevents cavities",
+   "category": "supported",
+   "must_find": [
+    {
+     "pmid": "30829399",
+     "title": "Fluoride toothpastes of different concentrations for preventing dental caries."
+    }
+   ]
+  },
+  {
+   "claim": "Sunscreen lowers the risk of skin cancer",
+   "category": "supported",
+   "must_find": []
+  },
+  {
+   "claim": "Smoking causes lung cancer",
+   "category": "supported",
+   "must_find": []
+  },
+  {
+   "claim": "Wearing a bike helmet lowers the risk of head injury",
+   "category": "supported",
+   "must_find": [
+    {
+     "pmid": "39379615",
+     "title": "Bicycle helmets are associated with fewer and less severe head injuries and fewer neurosurgical procedures."
+    }
+   ]
+  },
+  {
+   "claim": "Folic acid before pregnancy prevents neural tube defects",
+   "category": "supported",
+   "must_find": [
+    {
+     "pmid": "20927767",
+     "title": "Effects and safety of periconceptional folate supplementation for preventing birth defects."
+    }
+   ]
+  },
+  {
+   "claim": "Eating less salt lowers blood pressure",
+   "category": "supported",
+   "must_find": []
+  },
+  {
+   "claim": "Handwashing prevents diarrhea",
+   "category": "supported",
+   "must_find": [
+    {
+     "pmid": "33539552",
+     "title": "Hand-washing promotion for preventing diarrhoea."
+    }
+   ]
+  },
+  {
+   "claim": "Statins lower the risk of heart attacks",
+   "category": "supported",
+   "must_find": []
+  },
+  {
+   "claim": "The HPV vaccine prevents cervical cancer",
+   "category": "supported",
+   "must_find": [
+    {
+     "pmid": "32997908",
+     "title": "HPV Vaccination and the Risk of Invasive Cervical Cancer."
+    }
+   ]
+  },
+  {
+   "claim": "Cognitive behavioral therapy helps with insomnia",
+   "category": "supported",
+   "must_find": [
+    {
+     "pmid": "26054060",
+     "title": "Cognitive Behavioral Therapy for Chronic Insomnia: A Systematic Review and Meta-analysis."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Spending time outdoors reduces nearsightedness in kids",
+   "category": "supported",
+   "must_find": [
+    {
+     "pmid": "26372583",
+     "title": "Effect of Time Spent Outdoors at School on the Development of Myopia Among Children in China: A Randomized Clinical Trial."
+    }
+   ]
+  },
+  {
+   "claim": "Strength training builds bone density",
+   "category": "supported",
+   "must_find": [
+    {
+     "pmid": "21735380",
+     "title": "Exercise for preventing and treating osteoporosis in postmenopausal women."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "A Mediterranean diet lowers the risk of heart disease",
+   "category": "supported",
+   "must_find": [
+    {
+     "pmid": "29897866",
+     "title": "Primary Prevention of Cardiovascular Disease with a Mediterranean Diet Supplemented with Extra-Virgin Olive Oil or Nuts."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Sugary drinks lead to weight gain",
+   "category": "supported",
+   "must_find": []
+  },
+  {
+   "claim": "Caffeine improves athletic endurance",
+   "category": "supported",
+   "must_find": []
+  },
+  {
+   "claim": "Creatine increases muscle strength with training",
+   "category": "supported",
+   "must_find": [
+    {
+     "pmid": "27328852",
+     "title": "Creatine Supplementation and Upper Limb Strength Performance: A Systematic Review and Meta-Analysis."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Breastfeeding lowers the risk of infections in babies",
+   "category": "supported",
+   "must_find": []
+  },
+  {
+   "claim": "Not sleeping enough makes it harder to pay attention",
+   "category": "supported",
+   "must_find": []
+  },
+  {
+   "claim": "The MMR vaccine causes autism",
+   "category": "contradicted",
+   "must_find": [
+    {
+     "pmid": "24814559",
+     "title": "Vaccines are not associated with autism: an evidence-based meta-analysis of case-control and cohort studies."
+    }
+   ]
+  },
+  {
+   "claim": "Antibiotics cure the common cold",
+   "category": "contradicted",
+   "must_find": [
+    {
+     "pmid": "12137610",
+     "title": "Antibiotics for the common cold."
+    }
+   ]
+  },
+  {
+   "claim": "Cracking your knuckles causes arthritis",
+   "category": "contradicted",
+   "must_find": [
+    {
+     "pmid": "21383216",
+     "title": "Knuckle cracking and hand osteoarthritis."
+    }
+   ]
+  },
+  {
+   "claim": "Sugar causes hyperactivity in children",
+   "category": "contradicted",
+   "must_find": [
+    {
+     "pmid": "7474248",
+     "title": "The effect of sugar on behavior or cognition in children. A meta-analysis."
+    }
+   ]
+  },
+  {
+   "claim": "Multivitamins prevent heart disease",
+   "category": "contradicted",
+   "must_find": [
+    {
+     "pmid": "23117775",
+     "title": "Multivitamins in the prevention of cardiovascular disease in men: the Physicians' Health Study II randomized controlled trial."
+    }
+   ]
+  },
+  {
+   "claim": "Vitamin C prevents the common cold in most people",
+   "category": "contradicted",
+   "must_find": [
+    {
+     "pmid": "23440782",
+     "title": "Vitamin C for preventing and treating the common cold."
+    }
+   ]
+  },
+  {
+   "claim": "Homeopathy cures illnesses",
+   "category": "contradicted",
+   "must_find": []
+  },
+  {
+   "claim": "Shaving makes hair grow back thicker",
+   "category": "contradicted",
+   "must_find": []
+  },
+  {
+   "claim": "Reading in dim light permanently damages your eyes",
+   "category": "contradicted",
+   "must_find": []
+  },
+  {
+   "claim": "Teaching to your learning style improves grades",
+   "category": "contradicted",
+   "must_find": []
+  },
+  {
+   "claim": "Cell phones cause brain cancer",
+   "category": "contradicted",
+   "must_find": []
+  },
+  {
+   "claim": "Fluoride in tap water causes cancer",
+   "category": "contradicted",
+   "must_find": []
+  },
+  {
+   "claim": "Beta-carotene supplements prevent lung cancer in smokers",
+   "category": "contradicted",
+   "must_find": [
+    {
+     "pmid": "8127329",
+     "title": "The effect of vitamin E and beta carotene on the incidence of lung cancer and other cancers in male smokers."
+    }
+   ]
+  },
+  {
+   "claim": "Flu shots give you the flu",
+   "category": "contradicted",
+   "must_find": []
+  },
+  {
+   "claim": "Eating an egg a day causes heart disease",
+   "category": "contradicted",
+   "must_find": []
+  },
+  {
+   "claim": "Crunches burn belly fat",
+   "category": "contradicted",
+   "must_find": []
+  },
+  {
+   "claim": "Stretching before exercise prevents muscle soreness",
+   "category": "contradicted",
+   "must_find": [
+    {
+     "pmid": "21735398",
+     "title": "Stretching to prevent or reduce muscle soreness after exercise."
+    }
+   ]
+  },
+  {
+   "claim": "Magnetic bracelets relieve arthritis pain",
+   "category": "contradicted",
+   "must_find": [
+    {
+     "pmid": "19942103",
+     "title": "Therapeutic effects of magnetic and copper bracelets in osteoarthritis: a randomised placebo-controlled crossover trial."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Echinacea cures colds",
+   "category": "contradicted",
+   "must_find": [
+    {
+     "pmid": "24554461",
+     "title": "Echinacea for preventing and treating the common cold."
+    }
+   ]
+  },
+  {
+   "claim": "Raw milk is safer than pasteurized milk",
+   "category": "contradicted",
+   "must_find": []
+  },
+  {
+   "claim": "Moderate drinking protects your heart",
+   "category": "mixed",
+   "must_find": []
+  },
+  {
+   "claim": "Vitamin D helps prevent colds",
+   "category": "mixed",
+   "must_find": [
+    {
+     "pmid": "28202713",
+     "title": "Vitamin D supplementation to prevent acute respiratory tract infections: systematic review and meta-analysis of individual participant data."
+    }
+   ]
+  },
+  {
+   "claim": "Eating red meat causes colon cancer",
+   "category": "mixed",
+   "must_find": []
+  },
+  {
+   "claim": "Artificial sweeteners make you gain weight",
+   "category": "mixed",
+   "must_find": []
+  },
+  {
+   "claim": "Omega-3 supplements prevent heart disease",
+   "category": "mixed",
+   "must_find": [
+    {
+     "pmid": "32114706",
+     "title": "Omega-3 fatty acids for the primary and secondary prevention of cardiovascular disease."
+    }
+   ]
+  },
+  {
+   "claim": "Probiotics improve gut health",
+   "category": "mixed",
+   "must_find": []
+  },
+  {
+   "claim": "Video games make kids aggressive",
+   "category": "mixed",
+   "must_find": []
+  },
+  {
+   "claim": "Acupuncture relieves chronic back pain",
+   "category": "mixed",
+   "must_find": [
+    {
+     "pmid": "33306198",
+     "title": "Acupuncture for chronic nonspecific low back pain."
+    }
+   ]
+  },
+  {
+   "claim": "Saturated fat causes heart disease",
+   "category": "mixed",
+   "must_find": []
+  },
+  {
+   "claim": "Coffee raises blood pressure",
+   "category": "mixed",
+   "must_find": []
+  },
+  {
+   "claim": "Social media use causes depression in teens",
+   "category": "mixed",
+   "must_find": []
+  },
+  {
+   "claim": "Skipping breakfast causes weight gain",
+   "category": "mixed",
+   "must_find": [
+    {
+     "pmid": "30700403",
+     "title": "Effect of breakfast on weight and energy intake: systematic review and meta-analysis of randomised controlled trials."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Melatonin helps you fall asleep faster",
+   "category": "mixed",
+   "must_find": [
+    {
+     "pmid": "23691095",
+     "title": "Meta-analysis: melatonin for the treatment of primary sleep disorders."
+    }
+   ]
+  },
+  {
+   "claim": "Cold weather worsens arthritis pain",
+   "category": "mixed",
+   "must_find": []
+  },
+  {
+   "claim": "Dark chocolate lowers blood pressure",
+   "category": "mixed",
+   "must_find": [
+    {
+     "pmid": "28439881",
+     "title": "Effect of cocoa on blood pressure."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Green tea bags help with dark eye circles",
+   "category": "insufficient",
+   "must_find": []
+  },
+  {
+   "claim": "Mouth taping helps you sleep better",
+   "category": "insufficient",
+   "must_find": []
+  },
+  {
+   "claim": "Coffee stains teeth",
+   "category": "insufficient",
+   "must_find": [
+    {
+     "pmid": "34160286",
+     "title": "Can We Prevent Coffee Stains on Teeth?"
+    },
+    {
+     "pmid": "6944481",
+     "title": "Staining calcified dental tissues with food."
+    }
+   ]
+  },
+  {
+   "claim": "Rice water makes hair grow faster",
+   "category": "insufficient",
+   "must_find": []
+  },
+  {
+   "claim": "Charcoal toothpaste whitens teeth safely",
+   "category": "insufficient",
+   "must_find": []
+  },
+  {
+   "claim": "Pickle juice stops muscle cramps",
+   "category": "insufficient",
+   "must_find": [
+    {
+     "pmid": "19997012",
+     "title": "Reflex inhibition of electrically induced muscle cramps in hypohydrated humans."
+    }
+   ]
+  },
+  {
+   "claim": "Detox teas remove toxins from your body",
+   "category": "insufficient",
+   "must_find": []
+  },
+  {
+   "claim": "Sleeping on your left side improves digestion",
+   "category": "insufficient",
+   "must_find": []
+  },
+  {
+   "claim": "Facial massage gets rid of wrinkles",
+   "category": "insufficient",
+   "must_find": []
+  },
+  {
+   "claim": "Celery juice heals the gut",
+   "category": "insufficient",
+   "must_find": []
+  },
+  {
+   "claim": "Ice baths strengthen your immune system",
+   "category": "insufficient",
+   "must_find": []
+  },
+  {
+   "claim": "Grounding by walking barefoot reduces inflammation",
+   "category": "insufficient",
+   "must_find": []
+  },
+  {
+   "claim": "Onions in your socks draw out a cold",
+   "category": "insufficient",
+   "must_find": []
+  },
+  {
+   "claim": "Castor oil packs detox the liver",
+   "category": "insufficient",
+   "must_find": []
+  },
+  {
+   "claim": "Seed cycling balances hormones",
+   "category": "insufficient",
+   "must_find": []
+  },
+  {
+   "claim": "Low-dose aspirin prevents a first heart attack",
+   "category": "population",
+   "must_find": [
+    {
+     "pmid": "30667501",
+     "title": "Association of Aspirin Use for Primary Prevention With Cardiovascular Events and Bleeding Events: A Systematic Review and Meta-analysis."
+    }
+   ]
+  },
+  {
+   "claim": "Vitamin D supplements prevent broken bones",
+   "category": "population",
+   "must_find": [
+    {
+     "pmid": "35939577",
+     "title": "Supplemental Vitamin D and Incident Fractures in Midlife and Older Adults."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Gluten-free diets improve digestion",
+   "category": "population",
+   "must_find": []
+  },
+  {
+   "claim": "Iron supplements reduce tiredness",
+   "category": "population",
+   "must_find": [
+    {
+     "pmid": "22777991",
+     "title": "Effect of iron supplementation on fatigue in nonanemic menstruating women with low ferritin: a randomized controlled trial."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Peanuts in infancy prevent peanut allergy",
+   "category": "population",
+   "must_find": [
+    {
+     "pmid": "25705822",
+     "title": "Randomized trial of peanut consumption in infants at risk for peanut allergy."
+    }
+   ]
+  },
+  {
+   "claim": "Folic acid supplements prevent stroke",
+   "category": "population",
+   "must_find": []
+  },
+  {
+   "claim": "Tai chi prevents falls",
+   "category": "population",
+   "must_find": [
+    {
+     "pmid": "28167744",
+     "title": "Systematic review and meta-analysis: Tai Chi for preventing falls in older adults."
+    }
+   ]
+  },
+  {
+   "claim": "Beetroot juice improves athletic performance",
+   "category": "population",
+   "must_find": [
+    {
+     "pmid": "28067808",
+     "title": "Effects of Beetroot Juice Supplementation on Cardiorespiratory Endurance in Athletes. A Systematic Review."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Lactose causes stomach pain",
+   "category": "population",
+   "must_find": []
+  },
+  {
+   "claim": "Honey calms a cough",
+   "category": "population",
+   "must_find": [
+    {
+     "pmid": "29633783",
+     "title": "Honey for acute cough in children."
+    }
+   ]
+  },
+  {
+   "claim": "Eating carrots dramatically improves your night vision",
+   "category": "exaggerated",
+   "must_find": []
+  },
+  {
+   "claim": "Intermittent fasting works far better than any other diet",
+   "category": "exaggerated",
+   "must_find": []
+  },
+  {
+   "claim": "Turmeric cures inflammation",
+   "category": "exaggerated",
+   "must_find": []
+  },
+  {
+   "claim": "Blue light from phones destroys your eyes",
+   "category": "exaggerated",
+   "must_find": []
+  },
+  {
+   "claim": "Walking 10,000 steps a day is needed to be healthy",
+   "category": "exaggerated",
+   "must_find": [
+    {
+     "pmid": "35247352",
+     "title": "Daily steps and all-cause mortality: a meta-analysis of 15 international cohorts."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Apple cider vinegar melts body fat",
+   "category": "exaggerated",
+   "must_find": []
+  },
+  {
+   "claim": "Collagen supplements erase wrinkles",
+   "category": "exaggerated",
+   "must_find": []
+  },
+  {
+   "claim": "Everyone needs 8 glasses of water a day",
+   "category": "exaggerated",
+   "must_find": []
+  },
+  {
+   "claim": "Elderberry always stops the flu",
+   "category": "exaggerated",
+   "must_find": [
+    {
+     "pmid": "15080016",
+     "title": "Randomized study of the efficacy and safety of oral elderberry extract in the treatment of influenza A and B virus infections."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "One night of bad sleep ruins your immune system",
+   "category": "exaggerated",
+   "must_find": []
+  },
+  {
+   "claim": "Exercise improves memory in older adults by growing the hippocampus",
+   "category": "complex",
+   "must_find": [
+    {
+     "pmid": "21282661",
+     "title": "Exercise training increases size of hippocampus and improves memory."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Screen time before bed delays sleep in teens",
+   "category": "complex",
+   "must_find": []
+  },
+  {
+   "claim": "Meditation lowers anxiety as well as medication does",
+   "category": "complex",
+   "must_find": [
+    {
+     "pmid": "36350591",
+     "title": "Mindfulness-Based Stress Reduction vs Escitalopram for the Treatment of Adults With Anxiety Disorders: A Randomized Clinical Trial."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Later school start times improve students' sleep and grades",
+   "category": "complex",
+   "must_find": [
+    {
+     "pmid": "28670711",
+     "title": "Later school start times for supporting the education, health, and well-being of high school students."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Ultra-processed food causes weight gain because people eat more of it",
+   "category": "complex",
+   "must_find": [
+    {
+     "pmid": "31105044",
+     "title": "Ultra-Processed Diets Cause Excess Calorie Intake and Weight Gain: An Inpatient Randomized Controlled Trial of Ad Libitum Food Intake."
+    }
+   ]
+  },
+  {
+   "claim": "Air pollution causes asthma in children",
+   "category": "complex",
+   "must_find": []
+  },
+  {
+   "claim": "Vitamin D and calcium together prevent fractures better than either alone",
+   "category": "complex",
+   "must_find": []
+  },
+  {
+   "claim": "Loneliness raises the risk of early death as much as smoking",
+   "category": "complex",
+   "must_find": [
+    {
+     "pmid": "25910392",
+     "title": "Loneliness and social isolation as risk factors for mortality: a meta-analytic review."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Zinc lozenges shorten colds but don't prevent them",
+   "category": "complex",
+   "must_find": [
+    {
+     "pmid": "38719213",
+     "title": "Zinc for prevention and treatment of the common cold."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Energy drinks harm teens' sleep and heart health",
+   "category": "complex",
+   "must_find": []
+  }
+ ]
+}

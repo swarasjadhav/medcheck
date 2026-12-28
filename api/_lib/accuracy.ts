@@ -1,10 +1,12 @@
-// Runs one case of the accuracy test: the drafter, then the checker. Writes nothing to the database.
+// Runs one case of the accuracy test: the drafter, then the checker (with its one
+// try at fixing wording, as in the app). Writes nothing to the database.
 import { draftClaim, readers } from "./agent.js";
+import { draftFromEvidence, type RatedDraft } from "./evidence-draft.js";
 import { efetch } from "./pubmed.js";
 import type { GenFn } from "./gemini.js";
 import { gate } from "./safety.js";
 import { makeFindSites } from "./sites.js";
-import { verifyDraft } from "./verify.js";
+import { checkAndFix } from "./repair.js";
 
 export type EvalCase = { claim: string; team: string | null; tricky: boolean };
 export type EvalRow = EvalCase & {
@@ -14,6 +16,8 @@ export type EvalRow = EvalCase & {
   trace?: string[];
   /** Every PMID PubMed returned. A practice retest sends these back to reuse the same studies. */
   found?: string[];
+  verdict?: string | null;
+  confidence?: string | null;
 };
 
 /** PubMed was busy or down for this claim. Not the AI's mistake: the claim is run again, not scored. */
@@ -35,12 +39,14 @@ export async function runEvalCase(c: EvalCase, gen: GenFn, opts: { pmids?: strin
     claim = g.text;
   }
   const fixed = opts.pmids?.length ? opts.pmids : null;
-  const d = await draftClaim(claim, {
-    ...readers(gen), findSites: makeFindSites(gen),
-    ...(fixed ? { findEvidence: () => (opts.fetch ?? efetch)(fixed), noExtraSearch: true } : {}),
-  });
-  if (d.pubmed_failed) throw new PubMedBusy();
-  const check = d.status === "ai_draft" ? await verifyDraft(claim, d, { gen }) : null;
+  const started = Date.now();
+  const drafted: RatedDraft = fixed
+    ? await draftClaim(claim, { ...readers(gen), findSites: makeFindSites(null), findEvidence: () => (opts.fetch ?? efetch)(fixed), noExtraSearch: true })
+    : await draftFromEvidence(claim, { gen });
+  if (drafted.pubmed_failed || drafted.status === "incomplete_search") throw new PubMedBusy();
+  const { draft: d, check } = drafted.status === "ai_draft"
+    ? await checkAndFix(claim, drafted, { gen, timeLeftMs: () => 280_000 - (Date.now() - started) })
+    : { draft: drafted, check: null };
   return {
     ...c,
     status: d.status,
@@ -52,6 +58,8 @@ export async function runEvalCase(c: EvalCase, gen: GenFn, opts: { pmids?: strin
     reasons: check?.reasons ?? d.problems ?? [],
     trace: d.trace ?? [],
     found: d.found ?? [],
+    verdict: drafted.assessment?.verdict ?? null,
+    confidence: drafted.assessment?.confidence ?? null,
     cost_usd: Math.round((d.cost_usd + (check?.cost_usd ?? 0)) * 1e6) / 1e6,
   };
 }

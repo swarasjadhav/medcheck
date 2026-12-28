@@ -1,0 +1,43 @@
+{
+ "run_at": "2026-12-28T02:51:58.172Z",
+ "labels_reviewed_by": null,
+ "claims": 16,
+ "incomplete": [],
+ "nothing_to_read": [],
+ "references": 16,
+ "references_found": 13,
+ "references_read": 12,
+ "held_out": {
+  "references": 16,
+  "found": 13,
+  "read": 12
+ },
+ "missed": [
+  {
+   "claim": "Yogurt stops the diarrhea you get from antibiotics",
+   "pmid": "22570464",
+   "title": "Probiotics for the prevention and treatment of antibiotic-associated diarrhea: a systematic review and meta-analysis.",
+   "step": "screened out"
+  },
+  {
+   "claim": "Surgery fixes a torn meniscus",
+   "pmid": "24369076",
+   "title": "Arthroscopic partial meniscectomy versus sham surgery for a degenerative meniscal tear.",
+   "step": "not found"
+  },
+  {
+   "claim": "Working night shifts causes breast cancer",
+   "pmid": "27758828",
+   "title": "Night Shift Work and Breast Cancer Incidence: Three Prospective Studies and Meta-analysis of Published Studies.",
+   "step": "not found"
+  },
+  {
+   "claim": "Rinsing your nose with salt water helps a cold",
+   "pmid": "32312677",
+   "title": "Saline nasal irrigation for acute upper respiratory tract infections in infants and children: A systematic review and meta-analysis.",
+   "step": "not found"
+  }
+ ],
+ "retracted_read": [],
+ "median_seconds": 10
+}

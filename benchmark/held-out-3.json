@@ -1,0 +1,193 @@
+{
+ "about": "16 more claims, each with one well-known paper, chosen on Dec 28 2026 after the search and its word list were changed and before the search was run on them. This set gives the search its current score. After anyone studies the misses to change the search, choose a new set. 'or' lists other versions of the same review. Categories are an AI's draft, not a reviewed answer.",
+ "reviewed_by": null,
+ "claims": [
+  {
+   "claim": "Fish oil helps dry eyes",
+   "category": "contradicted",
+   "must_find": [
+    {
+     "pmid": "29652551",
+     "title": "n-3 Fatty Acid Supplementation for the Treatment of Dry Eye Disease."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Yogurt stops the diarrhea you get from antibiotics",
+   "category": "population",
+   "must_find": [
+    {
+     "pmid": "22570464",
+     "title": "Probiotics for the prevention and treatment of antibiotic-associated diarrhea: a systematic review and meta-analysis."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Surgery fixes a torn meniscus",
+   "category": "mixed",
+   "must_find": [
+    {
+     "pmid": "24369076",
+     "title": "Arthroscopic partial meniscectomy versus sham surgery for a degenerative meniscal tear."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Vitamin E supplements help you live longer",
+   "category": "contradicted",
+   "must_find": [
+    {
+     "pmid": "15537682",
+     "title": "Meta-analysis: high-dosage vitamin E supplementation may increase all-cause mortality."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "St. John's wort works for depression",
+   "category": "supported",
+   "must_find": [
+    {
+     "pmid": "18843608",
+     "title": "St John's wort for major depression."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Blue-light glasses help tired eyes",
+   "category": "contradicted",
+   "must_find": [
+    {
+     "pmid": "37593770",
+     "title": "Blue-light filtering spectacle lenses for visual performance, sleep, and macular health in adults."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Flossing prevents gum disease",
+   "category": "mixed",
+   "must_find": [
+    {
+     "pmid": "30968949",
+     "title": "Home use of interdental cleaning devices, in addition to toothbrushing, for preventing and controlling periodontal diseases and dental caries."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Whole grains protect against bowel cancer",
+   "category": "supported",
+   "must_find": [
+    {
+     "pmid": "22074852",
+     "title": "Dietary fibre, whole grains, and risk of colorectal cancer: systematic review and dose-response meta-analysis of prospective studies."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Antibiotics clear up an ear infection in kids",
+   "category": "mixed",
+   "must_find": [
+    {
+     "pmid": "37965923",
+     "title": "Antibiotics for acute otitis media in children.",
+     "or": [
+      "26524150",
+      "26099233"
+     ]
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Growing up with a dog lowers a child's risk of asthma",
+   "category": "mixed",
+   "must_find": [
+    {
+     "pmid": "26523822",
+     "title": "Early Exposure to Dogs and Farm Animals and the Risk of Childhood Asthma."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Kids who sleep less gain more weight",
+   "category": "supported",
+   "must_find": [
+    {
+     "pmid": "18517032",
+     "title": "Meta-analysis of short sleep duration and obesity in children and adults."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Working night shifts causes breast cancer",
+   "category": "mixed",
+   "must_find": [
+    {
+     "pmid": "27758828",
+     "title": "Night Shift Work and Breast Cancer Incidence: Three Prospective Studies and Meta-analysis of Published Studies."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Spicy food helps you live longer",
+   "category": "mixed",
+   "must_find": [
+    {
+     "pmid": "26242395",
+     "title": "Consumption of spicy foods and total and cause specific mortality: population based cohort study."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Cough syrup works",
+   "category": "insufficient",
+   "must_find": [
+    {
+     "pmid": "25420096",
+     "title": "Over-the-counter (OTC) medications for acute cough in children and adults in community settings."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Rinsing your nose with salt water helps a cold",
+   "category": "mixed",
+   "must_find": [
+    {
+     "pmid": "32312677",
+     "title": "Saline nasal irrigation for acute upper respiratory tract infections in infants and children: A systematic review and meta-analysis."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Skin-to-skin contact helps premature babies survive",
+   "category": "supported",
+   "must_find": [
+    {
+     "pmid": "43039027",
+     "title": "Kangaroo mother care to reduce morbidity and mortality in low birthweight infants.",
+     "or": [
+      "27552521",
+      "24752403",
+      "21412879",
+      "12804436",
+      "11034759"
+     ]
+    }
+   ],
+   "held_out": true
+  }
+ ]
+}

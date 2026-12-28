@@ -8,18 +8,19 @@
 // default $6, all days together) instead of the app's daily AI budget, so it never uses up
 // people's searches. Its records: api/_lib/draftjob.ts.
 import type { VercelRequest, VercelResponse } from "@vercel/node";
-import { draftClaim, readers } from "./_lib/agent.js";
-import { makeGen } from "./_lib/gemini.js";
-import { makeFindSites } from "./_lib/sites.js";
+import { draftFromEvidence } from "./_lib/evidence-draft.js";
+import { GEMINI_PAUSED, makeGen, teamAiReady } from "./_lib/gemini.js";
 import { saveAgentDraft } from "./_lib/drafts.js";
-import { verifyDraft } from "./_lib/verify.js";
+import { checkAndFix } from "./_lib/repair.js";
+import { claudeReady, isVisitorsText, VISITORS_TEXT } from "./_lib/claude.js";
 import { gate, normalizeClaim } from "./_lib/safety.js";
 import { envSettings, ROOM_PER_CLAIM_USD } from "./_lib/autodraft.js";
 import { IDEA_LIST_RUN, ideaErrorResponse, makeDraftJob } from "./_lib/draftjob.js";
 import { isKnown } from "./_lib/dedupe.js";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { adminClient, dailyBudgetUsd, isTeamMember, startPost, userFromRequest } from "./_lib/server.js";
+import { adminClient, isTeamMember, startPost, userFromRequest } from "./_lib/server.js";
+import { appBudgetUsd, monthLeftUsd } from "./_lib/budget.js";
 
 // One claim (draft and check) can take a few minutes.
 export const config = { maxDuration: 300 };
@@ -27,7 +28,7 @@ export const config = { maxDuration: 300 };
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!startPost(req, res)) return;
   const admin = adminClient();
-  if (!admin || !process.env.GEMINI_API_KEY) return res.status(500).json({ error: "The AI isn't set up yet." });
+  if (!admin || !teamAiReady()) return res.status(503).json({ error: GEMINI_PAUSED });
   const user = await userFromRequest(admin, req);
   if (!user || !(await isTeamMember(admin, user.id))) return res.status(403).json({ error: "Team only." });
 
@@ -38,23 +39,40 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   if (req.body?.run === IDEA_LIST_RUN) return ideaListClaim(admin, user.id, g.text, res);
 
+  // What a visitor typed is never sent to Claude, only a claim in the team's own words.
+  if (claudeReady()) {
+    const { data: asked, error } = await admin.from("claim_requests").select("claim_text").neq("user_id", user.id).limit(10000);
+    if (error) return res.status(500).json({ error: "Couldn't check whether a visitor sent this claim. Please try again." });
+    if (isVisitorsText(g.text, (asked ?? []).map((r) => String(r.claim_text)))) return res.status(400).json({ error: VISITORS_TEXT, kind: "visitor_text" });
+  }
+
+  // The same goes for claims people added themselves (api/submit-claim.ts).
+  if (claudeReady()) {
+    const { data: added, error } = await admin.from("claim_drafts").select("content").eq("origin", "request").or(`created_by.is.null,created_by.neq.${user.id}`).limit(10000);
+    if (error) return res.status(500).json({ error: "Couldn't check whether a visitor sent this claim. Please try again." });
+    if (isVisitorsText(g.text, (added ?? []).map((r) => String(r.content?.claim ?? "")))) return res.status(400).json({ error: VISITORS_TEXT, kind: "visitor_text" });
+  }
+
   // Team runs count against the app's daily budget, not a person's limit.
   const { data: allowed, error: qErr } = await admin.rpc("take_ai_quota", {
-    p_user: null, p_user_limit: 0, p_budget_usd: dailyBudgetUsd(),
+    p_user: null, p_user_limit: 0, p_budget_usd: await appBudgetUsd(admin),
   });
   if (qErr) return res.status(500).json({ error: "Couldn't check today's AI budget." });
   if (!allowed) return res.status(429).json({ error: "Today's AI budget is used up. It resets at midnight UTC." });
 
+  const started = Date.now();
   const gen = makeGen();
-  const draft = await draftClaim(g.text, { ...readers(gen), findSites: makeFindSites(gen) });
-  await admin.rpc("add_ai_spend", { p_cost_usd: draft.cost_usd });
+  const drafted = await draftFromEvidence(g.text, { gen, admin });
+  await admin.rpc("add_ai_spend", { p_cost_usd: drafted.cost_usd });
 
-  if (draft.status !== "ai_draft") {
-    if (draft.status === "team_only") await admin.from("claim_requests").insert({ user_id: user.id, claim_text: g.text });
-    return res.status(200).json({ status: draft.status, category: draft.category, problems: draft.problems ?? [] });
+  if (drafted.status === "incomplete_search") return res.status(503).json({ error: drafted.problems?.join(" "), reason: "incomplete_search" });
+  if (drafted.status !== "ai_draft") {
+    if (drafted.status === "team_only") await admin.from("claim_requests").insert({ user_id: user.id, claim_text: g.text });
+    return res.status(200).json({ status: drafted.status, category: drafted.category, problems: drafted.problems ?? [] });
   }
-  // The checker (a second, different AI) double-checks it. Saved either way, with its reasons.
-  const check = await verifyDraft(g.text, draft, { gen });
+  // The checker (a second, different AI) double-checks it, with one try at fixing its wording.
+  // Saved either way, with its reasons.
+  const { draft, check } = await checkAndFix(g.text, drafted, { gen, timeLeftMs: () => 280_000 - (Date.now() - started) });
   await admin.rpc("add_ai_spend", { p_cost_usd: check.cost_usd });
   const batch = req.body?.auto_publish === true;
   const saved = await saveAgentDraft(admin, g.text, draft, check, { claimId, createdBy: user.id, ...(batch ? { startedBy: "team batch" } : {}) });
@@ -65,9 +83,13 @@ async function ideaListClaim(admin: NonNullable<ReturnType<typeof adminClient>>,
   const ideas = (await readFile(path.join(process.cwd(), "data", "claim-ideas.txt"), "utf8").catch(() => ""))
     .split("\n").map((l) => normalizeClaim(l.trim())).filter(Boolean);
   if (!ideas.includes(normalizeClaim(claim))) return res.status(400).json({ error: "That isn't on the idea list." });
+  const started = Date.now();
   const job = makeDraftJob(admin, makeGen(), IDEA_LIST_RUN);
   const cap = envSettings(process.env).ideaListBudgetUsd;
   const [totals, known] = await Promise.all([job.totals(), job.known()]);
+  if ((await monthLeftUsd(admin)) < ROOM_PER_CLAIM_USD) {
+    return res.status(429).json({ error: "This month's AI spending cap is reached. It starts again on the 1st, or raise AI_MONTHLY_BUDGET_USD in Vercel and redeploy.", spent_usd: totals.spent_usd });
+  }
   if (totals.spent_usd + ROOM_PER_CLAIM_USD > cap) {
     return res.status(429).json({ error: `The idea list's spending cap ($${cap}) is reached. Raise AI_IDEA_LIST_BUDGET_USD in Vercel and redeploy to go on.`, spent_usd: totals.spent_usd });
   }
@@ -75,7 +97,7 @@ async function ideaListClaim(admin: NonNullable<ReturnType<typeof adminClient>>,
   if (isKnown(known, claim)) return res.status(200).json({ status: "skipped", outcome: "already in MedCheck", cost_usd: 0 });
   let r;
   try {
-    r = await job.draftOne(claim, userId);
+    r = await job.draftOne(claim, userId, { timeLeftMs: () => 280_000 - (Date.now() - started) });
   } catch (e) {
     console.error("idea list draft failed:", e);
     const { status, body } = ideaErrorResponse(e);

@@ -1,12 +1,13 @@
 // Account: sign in, create an account, reset or change a password, sign out, delete the account,
 // plus links about MedCheck. Uses Supabase email + password accounts.
 import React, { useEffect, useState } from "react";
-import { ChevronRight, LogOut, Trash2, ExternalLink, KeyRound, ClipboardCheck } from "lucide-react";
+import { ChevronRight, Moon, LogOut, Trash2, ExternalLink, KeyRound, ClipboardCheck } from "lucide-react";
 import { supabase, accountsEnabled } from "../lib/supabase.js";
 import { WEBSITE_URL, publicOrigin, isNativeApp } from "../config.js";
 import { getTextSize, setTextSize, TEXT_SIZES } from "../lib/text-size.js";
+import { isDarkMode, setDarkMode } from "../lib/theme.js";
 import { canSpeak, getVoiceChoice, loadVoices, pickVoice, rankVoices, setVoiceChoice, speak, stopSpeaking } from "../lib/speech.js";
-import { COLORS, SANS, SERIF, Disclaimer, ScreenTitle, SectionLabel, primaryButton, secondaryButton } from "../ui.jsx";
+import { COLORS, SANS, SERIF, Disclaimer, ScreenTitle, SectionLabel, Skeleton, primaryButton, secondaryButton } from "../ui.jsx";
 
 const MIN_PASSWORD = 8;
 
@@ -23,9 +24,10 @@ function friendlyError(error) {
 
 const card = {
   background: COLORS.white,
-  border: `1px solid ${COLORS.border}`,
-  borderRadius: 12,
-  padding: "16px",
+  border: "none",
+  borderRadius: 16,
+  boxShadow: "var(--shadow)",
+  padding: 18,
   marginBottom: 16,
 };
 
@@ -155,29 +157,8 @@ function SignInForms() {
   return (
     <div style={card}>
       {mode !== "forgot" && (
-        <div role="tablist" aria-label="Sign in or create an account" style={{ display: "flex", gap: 6, marginBottom: 16 }}>
-          {["signIn", "signUp"].map((m) => (
-            <button
-              key={m}
-              role="tab"
-              aria-selected={mode === m}
-              onClick={() => switchMode(m)}
-              style={{
-                flex: 1,
-                padding: "9px 0",
-                borderRadius: 999,
-                border: `1.5px solid ${mode === m ? COLORS.dark : COLORS.border}`,
-                background: mode === m ? COLORS.dark : COLORS.white,
-                color: mode === m ? COLORS.bg : COLORS.dark,
-                fontFamily: SANS,
-                fontSize: 13.5,
-                fontWeight: 600,
-                cursor: "pointer",
-              }}
-            >
-              {titles[m]}
-            </button>
-          ))}
+        <div role="tablist" aria-label="Sign in or create an account" className="segments" style={{ maxWidth: "none", marginBottom: 18 }}>
+          {["signIn", "signUp"].map((m) => <button key={m} role="tab" aria-selected={mode === m} onClick={() => switchMode(m)}>{titles[m]}</button>)}
         </div>
       )}
 
@@ -491,7 +472,7 @@ function SignedIn({ user, savedCount, onAccountDeleted, onOpenReview }) {
           Delete my account
         </button>
       ) : (
-        <div role="alertdialog" aria-labelledby="delete-title" aria-describedby="delete-text" style={{ marginTop: 8, padding: 14, borderRadius: 10, background: "#FDF1EA", border: "1px solid #E8B892" }}>
+        <div role="alertdialog" aria-labelledby="delete-title" aria-describedby="delete-text" style={{ marginTop: 8, padding: 14, borderRadius: 10, background: COLORS.warnBg, border: `1px solid ${COLORS.warnLine}` }}>
           <h2 id="delete-title" style={{ fontFamily: SERIF, fontSize: 16, color: COLORS.dark, margin: "0 0 6px" }}>
             Delete your account?
           </h2>
@@ -520,23 +501,7 @@ function SignedIn({ user, savedCount, onAccountDeleted, onOpenReview }) {
 // About links (always shown)
 // ---------------------------------------------------------------------------
 
-function AboutLinks({ onOpenHowWeRate, onOpenVolunteer }) {
-  const row = {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    width: "100%",
-    padding: "13px 2px",
-    background: "none",
-    border: "none",
-    borderBottom: `1px solid ${COLORS.border}`,
-    fontFamily: SANS,
-    fontSize: 14.5,
-    color: COLORS.dark,
-    textDecoration: "none",
-    cursor: "pointer",
-    textAlign: "left",
-  };
+function AboutLinks({ onOpenHowWeRate, onOpenVolunteer, onOpenNew }) {
   const external = [
     ["/privacy", "Privacy policy"],
     ["/terms", "Terms of use"],
@@ -544,23 +509,19 @@ function AboutLinks({ onOpenHowWeRate, onOpenVolunteer }) {
   ];
   return (
     <div>
-      <SectionLabel>About MedCheck</SectionLabel>
-      <button onClick={onOpenHowWeRate} style={row}>
-        How we rate evidence <ChevronRight size={16} color={COLORS.muted} aria-hidden="true" />
-      </button>
-      {onOpenVolunteer && (
-        <button onClick={onOpenVolunteer} style={row}>
-          Volunteer: research claims <ChevronRight size={16} color={COLORS.muted} aria-hidden="true" />
-        </button>
-      )}
-      {WEBSITE_URL &&
-        external.map(([path, label]) => (
-          <a key={path} href={`${WEBSITE_URL}${path}`} target="_blank" rel="noreferrer" style={row}>
-            {label}
-            <ExternalLink size={15} color={COLORS.muted} aria-hidden="true" />
-            <span className="sr-only">(opens in a new window)</span>
-          </a>
-        ))}
+      <h2 className="section-heading" style={{ marginTop: 28 }}>About MedCheck</h2>
+      <div className="card row-list">
+        <button onClick={onOpenHowWeRate}>How we rate evidence <ChevronRight size={16} color={COLORS.muted} aria-hidden="true" /></button>
+        <button onClick={onOpenNew}>What's new in the evidence <ChevronRight size={16} color={COLORS.muted} aria-hidden="true" /></button>
+        {onOpenVolunteer && <button onClick={onOpenVolunteer}>Volunteer: research claims <ChevronRight size={16} color={COLORS.muted} aria-hidden="true" /></button>}
+        {WEBSITE_URL &&
+          external.map(([path, label]) => (
+            <a key={path} href={`${WEBSITE_URL}${path}`} target="_blank" rel="noreferrer">
+              <span>{label}<span className="sr-only"> (opens in a new window)</span></span>
+              <ExternalLink size={15} color={COLORS.muted} aria-hidden="true" />
+            </a>
+          ))}
+      </div>
       <Disclaimer />
     </div>
   );
@@ -568,12 +529,32 @@ function AboutLinks({ onOpenHowWeRate, onOpenVolunteer }) {
 
 // ---------------------------------------------------------------------------
 
+function DarkModeSwitch() {
+  const [on, setOn] = useState(isDarkMode);
+  return (
+    <button
+      role="switch"
+      aria-checked={on}
+      onClick={() => { setDarkMode(!on); setOn(!on); }}
+      style={{
+        ...card, marginTop: 16, width: "100%", minHeight: 60, display: "flex", alignItems: "center", gap: 10,
+        cursor: "pointer", fontFamily: SANS, fontSize: 15, fontWeight: 700, color: COLORS.dark, textAlign: "left",
+      }}
+    >
+      <Moon size={18} aria-hidden="true" />
+      <span style={{ flex: 1 }}>Dark mode</span>
+      <span aria-hidden="true" style={{ fontSize: 13, fontWeight: 600, color: COLORS.muted }}>{on ? "On" : "Off"}</span>
+      <span aria-hidden="true" className="switch" />
+    </button>
+  );
+}
+
 function TextSizePicker() {
   const [size, setSize] = useState(getTextSize);
   return (
-    <fieldset style={{ ...card, marginTop: 16, border: `1px solid ${COLORS.border}` }}>
-      <legend style={{ fontFamily: SANS, fontSize: 14, fontWeight: 700, color: COLORS.dark, padding: "0 4px" }}>Text size</legend>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+    <fieldset style={{ ...card, margin: "16px 0" }}>
+      <legend style={{ float: "left", width: "100%", fontFamily: SANS, fontSize: 15, fontWeight: 700, color: COLORS.dark, padding: 0, marginBottom: 12 }}>Text size</legend>
+      <div style={{ clear: "both", display: "flex", gap: 8, flexWrap: "wrap" }}>
         {TEXT_SIZES.map((s) => (
           <label
             key={s.id}
@@ -581,7 +562,7 @@ function TextSizePicker() {
               display: "inline-flex", alignItems: "center", gap: 8, minHeight: 44, padding: "0 14px",
               borderRadius: 10, cursor: "pointer", fontFamily: SANS, fontSize: 14 * s.scale, color: COLORS.dark,
               border: `1.5px solid ${size === s.id ? COLORS.teal : COLORS.border}`,
-              background: size === s.id ? "#256B5E14" : COLORS.white,
+              background: size === s.id ? COLORS.selected : COLORS.white,
             }}
           >
             <input
@@ -633,7 +614,7 @@ function VoicePicker() {
   );
 }
 
-export default function AccountScreen({ auth, savedCount, onOpenHowWeRate, onOpenVolunteer, onOpenReview }) {
+export default function AccountScreen({ auth, savedCount, onOpenHowWeRate, onOpenVolunteer, onOpenReview, onOpenNew }) {
   const [deleted, setDeleted] = useState(false);
   const [passwordChanged, setPasswordChanged] = useState(false);
   const { user, ready, recovering, finishRecovery } = auth;
@@ -648,7 +629,7 @@ export default function AccountScreen({ auth, savedCount, onOpenHowWeRate, onOpe
       </div>
     );
   } else if (!ready) {
-    body = <p style={{ fontFamily: SANS, color: COLORS.muted }}>Loading…</p>;
+    body = <div style={{ marginBottom: 16 }}><Skeleton rows={2} label="Loading your account" /></div>;
   } else if (recovering && user) {
     body = (
       <NewPasswordForm
@@ -675,15 +656,16 @@ export default function AccountScreen({ auth, savedCount, onOpenHowWeRate, onOpe
   }
 
   return (
-    <div style={{ flex: 1, overflowY: "auto", background: COLORS.bg, padding: "20px 20px 28px" }}>
+    <div className="page" style={{ "--column": "560px" }}>
       <ScreenTitle
         title="Account"
         subtitle={accountsEnabled ? "An account keeps your saved claims on all your devices. It's optional." : undefined}
       />
       {body}
+      <DarkModeSwitch />
       <TextSizePicker />
       <VoicePicker />
-      <AboutLinks onOpenHowWeRate={onOpenHowWeRate} onOpenVolunteer={onOpenVolunteer} />
+      <AboutLinks onOpenHowWeRate={onOpenHowWeRate} onOpenVolunteer={onOpenVolunteer} onOpenNew={onOpenNew} />
     </div>
   );
 }

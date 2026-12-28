@@ -43,9 +43,9 @@ struct Provider: TimelineProvider {
     }
 }
 
-private let dark = Color(red: 0x1A / 255, green: 0x2E / 255, blue: 0x35 / 255)
-private let cream = Color(red: 0xFA / 255, green: 0xF8 / 255, blue: 0xF4 / 255)
-private let mint = Color(red: 0x8F / 255, green: 0xC9 / 255, blue: 0xBC / 255) // 7.6:1 on the dark background
+private let dark = Color(red: 0x09 / 255, green: 0x18 / 255, blue: 0x36 / 255)
+private let cream = Color(red: 0xF5 / 255, green: 0xF8 / 255, blue: 0xFF / 255)
+private let mint = Color(red: 0x72 / 255, green: 0xF1 / 255, blue: 0xDF / 255) // 12.6:1 on the dark background
 
 struct MedCheckWidgetView: View {
     @Environment(\.widgetFamily) var family

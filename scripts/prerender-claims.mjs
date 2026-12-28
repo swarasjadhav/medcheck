@@ -127,6 +127,11 @@ export const APP_PAGES = [
       "Type a health claim you heard, or check a screenshot of a post, and see how strong the evidence is, with the sources linked.",
   },
   {
+    path: "/radar",
+    title: "What's new in the health evidence · MedCheck",
+    description: "Newly checked health claims, ratings that changed, and the newest studies behind them.",
+  },
+  {
     path: "/ask",
     title: "Ask MedCheck a health question",
     description:

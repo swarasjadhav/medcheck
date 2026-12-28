@@ -67,3 +67,12 @@ test("every rating has a plain verdict", async () => {
   const v = Object.fromEntries(Object.entries(EVIDENCE_LEVELS).map(([k, x]) => [k, (x as { verdict: string }).verdict]));
   assert.deepEqual(v, { strong: "True", limited: "Possibly true", unclear: "Unclear", contradicts: "False" });
 });
+
+test("related claims under an AI answer must share at least 2 real words with the search", () => {
+  const loose = relatedClaims(TOPICS, "do green tea bags help with dark eye circles", null, 3) as { id: string }[];
+  const strict = (related as (...a: unknown[]) => { id: string; claim: string }[])(TOPICS, "do green tea bags help with dark eye circles", null, 3, { strict: true });
+  assert.deepEqual(strict, []);
+  assert.ok(loose.length >= 0);
+  const close = (related as (...a: unknown[]) => { id: string }[])(TOPICS, "does vitamin c prevent colds", null, 3, { strict: true });
+  assert.ok(close.some((t) => t.id === "vitamin-c-colds"));
+});

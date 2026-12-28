@@ -21,10 +21,13 @@ import { summaryContradictsRating } from "../../src/lib/rating-check.js";
 export { summaryContradictsRating };
 import { checkerModel, DECLINED, draftModel, geminiCostUsd, toGeminiSchema, type GenFn } from "./gemini.js";
 import { designFromPubMed, findEvidence as realFindEvidence, pubmedUrl, studyTypeFromPubMed, type PubMedRecord } from "./pubmed.js";
-import { combineNotes, isLinkClaim, noteLine, opposite, rate, weight, type Rating, type StudyNote } from "./rubric.js";
+import { combineNotes, enoughToRate, isLinkClaim, noteLine, opposite, rate, weight, type Rating, type StudyNote } from "./rubric.js";
+import { abstractFor } from "./abstracts.js";
+import { strayNumbers } from "./numbers.js";
 import { DOSE_OR_ADVICE_TEXT, adviceKind } from "./safety.js";
 import { noDashes } from "./text.js";
 import type { SitePage, SiteSearchFn } from "./sites.js";
+import { quickWords } from "./words.js";
 
 
 const RULES = `You help a student team check health claims against published research.
@@ -59,6 +62,7 @@ export const NOTE_RULES = `How to write each note:
 - no_effect: the study tested what the claim says and found no link or no effect. For "X causes Y" or "X helps Y", a study finding X doesn't change Y is no_effect.
 - mixed: some of its results support the claim and some don't. unclear: it doesn't say.
 - Example, for the claim "Coffee causes heart attacks": a review finding no link between coffee and heart attacks is no_effect, never supports, even though it agrees the claim is wrong.
+- Example, for the claim "Raw milk is safer than pasteurized milk": a review of illnesses caused by raw milk is contradicts, never supports. A study can agree that a topic matters and still go against the claim.
 - relevant: true if the study looks at the claim's cause or treatment (or something very close to it) and the claim's outcome, whatever it found, including studies that found no effect. False only if it is about a different cause, treatment or outcome.
 - Match the claim's key words, not just its topic:
   - A claim that something cures or treats a disease is tested only by studies that treat people who have it. Studies of risk or prevention are not about it (relevant: false).
@@ -67,6 +71,7 @@ export const NOTE_RULES = `How to write each note:
   - A claim about healthy people, or about kids, is tested by studies in those people (or reviews that report them). Studies only in patients with a disease are not about it.
   - A claim that names no group of people is about people in general. A study only in people with a particular disease or condition (for example only people with IBS, sleep apnea or after a course of antibiotics) is still relevant: give its direction as usual and set narrower_group to true.
   - A claim about a product or habit (a tea, a cleanse, a way of sleeping) is tested by studies of that product or habit, not of a related medicine.
+  - A claim about people's bodies (teeth, skin, hair, organs) is tested by studies in people or of natural human tissue. A lab test of a man-made material or device (fillings, composites, crowns, dentures, braces or brackets soaked in a drink, for example) is not about it: relevant false.
   - A claim that people need some amount of something, or that X causes Y, is tested by studies of X and Y even when they don't use the claim's exact words. Example: studies of daily salt intake and health test a claim that people need a teaspoon of salt a day.
 - supports means the study found all of what the claim says. If the claim says "dramatically", "always" or "automatically" and the study found a smaller or less certain effect, it is mixed with small_effect, not supports.
 - humans: true if the study, or the studies a review pooled, were done in people.
@@ -123,7 +128,7 @@ export const SummarySchema = z.object({
 export type Usage = { input_tokens: number; output_tokens: number };
 /** One structured AI call. Tests pass a fake; the server uses makeAsk(makeGen()). */
 export type AskFn = <T extends z.ZodType>(
-  step: "sort" | "words" | "notes" | "site_notes" | "summary" | "check_notes" | "check" | "screenshot" | "rewrite" | "rewrite_check",
+  step: "sort" | "words" | "notes" | "site_notes" | "summary" | "check_notes" | "check" | "screenshot" | "rewrite" | "rewrite_check" | "digest" | "fix" | "terms",
   schema: T, system: string, prompt: string, maxTokens: number,
 ) => Promise<{ data: z.infer<T>; usage: Usage }>;
 
@@ -186,7 +191,7 @@ const SHORT_PROBLEM = "The one-line summary is missing or too long";
 
 /** Abstracts for a prompt, each wrapped as untrusted text. */
 export const abstractText = (records: PubMedRecord[]) => records
-  .map((r) => wrap("abstract", `PMID ${r.pmid} (${r.year ?? "year unknown"}, ${r.publicationTypes.join("; ")}): ${r.title}\n${r.abstract}`))
+  .map((r) => wrap("abstract", `PMID ${r.pmid} (${r.year ?? "year unknown"}, ${r.publicationTypes.join("; ")}): ${r.title}\n${abstractFor(r)}`))
   .join("\n");
 
 /** Code check on a summary: every line cites only what was retrieved, and nothing reads as a dose or advice. */
@@ -206,8 +211,20 @@ export function checkSummary(s: { short: string; sentences: CitedLine[]; limitat
   return problems;
 }
 
+/** Lines with a number their cited sources don't have. Pure. */
+export function numberProblems(s: { short: string; sentences: CitedLine[]; limitations: CitedLine[] }, records: PubMedRecord[], pages: { id: string; quotes: string[] }[], claim: string): string[] {
+  const all = [...s.sentences, ...s.limitations];
+  const textOf = (l: CitedLine) => [...records.filter((r) => l.pmids.includes(r.pmid)).map((r) => `${r.title} ${r.abstract} ${r.fullText ?? ""}`),
+    ...pages.filter((p) => l.sites?.includes(p.id)).map((p) => p.quotes.join(" "))].join(" ");
+  const line = (text: string, source: string, name: string) => {
+    const stray = strayNumbers(text, source, claim);
+    return stray.length ? [`${name} has a number its sources don't give: ${stray.join(", ")}`] : [];
+  };
+  return [...all.flatMap((l, i) => line(l.text, textOf(l), `Line ${i + 1}`)), ...line(s.short, all.map(textOf).join(" "), "The one-line summary")];
+}
+
 export type Draft = {
-  status: "ai_draft" | "team_only" | "no_evidence" | "failed_validation" | "refused";
+  status: "ai_draft" | "team_only" | "no_evidence" | "failed_validation" | "refused" | "incomplete_search";
   category?: z.infer<typeof SortSchema>["category"];
   rating?: Rating;
   short?: string;
@@ -248,8 +265,20 @@ export type AgentDeps = {
   findEvidence?: (topic: string[], outcome: string[], opts?: { subjectHeadings?: boolean }) => Promise<PubMedRecord[]>;
   /** The trusted-website search. Left out, the drafter uses PubMed only. */
   findSites?: SiteSearchFn;
+  /** The direct search (quicklinks.ts findDirectEvidence): studies code found from the claim's own
+   *  words in PubMed and Europe PMC, with no AI choosing the search words. They are added to what the
+   *  AI's own search found, so the AI reads every study the person was shown. Left out, it's skipped. */
+  findDirect?: (claim: string) => Promise<PubMedRecord[]>;
   /** A retest with a fixed list of studies: no second search with simpler words. */
   noExtraSearch?: boolean;
+  /** Code alone searches: no AI step picks search words. The studies come only from findDirect
+   *  (the claim's own words in PubMed, with PubMed's own synonyms, and Europe PMC), and the AI only
+   *  reads and summarizes what was found. The team chose this on Dec 17. */
+  codeSearchOnly?: boolean;
+  /** The nightly job and the idea list: stop before writing when too few good studies tested the
+   *  claim (enoughToRate in rubric.ts), instead of drafting another "Unclear". A person's own search
+   *  still gets its answer. */
+  skipThin?: boolean;
   /** Tests skip the real wait before a PubMed retry. */
   sleep?: (ms: number) => Promise<unknown>;
 };
@@ -277,24 +306,34 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
     const category = sort.data.category;
     if (category !== "general_health_claim") return done({ status: "team_only", category });
 
-    const words = await ask("words", WordsSchema, RULES,
-      `Give 1-5 short plain search phrases for the main topic and 1-5 for the outcome.\n${wrap("claim", claim)}`, 2000);
+    const codeOnly = Boolean(deps.codeSearchOnly && deps.findDirect && !deps.noExtraSearch);
+    const words = codeOnly
+      ? { data: { topic: quickWords(claim), outcome: [] as string[] }, usage: { input_tokens: 0, output_tokens: 0 } }
+      : await ask("words", WordsSchema, RULES,
+        `Give 1-5 short plain search phrases for the main topic and 1-5 for the outcome.\n${wrap("claim", claim)}`, 2000);
     add(words.usage);
 
-    let pubmedError = "";
+    let pubmedError = "", searchFailed = false;
     const searchPubMed = (topic: string[], outcome: string[], o?: { subjectHeadings?: boolean }) => find(topic, outcome, o).catch((e) => {
       pubmedError = e instanceof Error ? e.message : "PubMed search failed";
       return [] as PubMedRecord[];
     });
-    const [firstRecords, siteSearch] = await Promise.all([
-      searchPubMed(words.data.topic, words.data.outcome),
+    const useDirect = deps.findDirect && !deps.noExtraSearch;
+    const [firstRecords, siteSearch, direct] = await Promise.all([
+      codeOnly ? Promise.resolve([] as PubMedRecord[]) : searchPubMed(words.data.topic, words.data.outcome),
       deps.findSites ? deps.findSites(claim, words.data.topic).catch(() => ({ pages: [], cost_usd: 0 })) : Promise.resolve({ pages: [], cost_usd: 0 }),
+      useDirect ? deps.findDirect!(claim).catch((e) => { if ((e as Error)?.name === "IncompleteSearch") searchFailed = true; return [] as PubMedRecord[]; }) : Promise.resolve([] as PubMedRecord[]),
     ]);
     extraUsd += siteSearch.cost_usd;
+    // A database that didn't answer isn't "no studies", so nothing is rated from half a search.
+    if (searchFailed) return done({ status: "incomplete_search", category, problems: ["A research database didn't answer, so the search didn't finish."] });
     const pages = siteSearch.pages.filter((p) => p.quotes.length > 0);
     // Exact phrases can miss: PubMed matches them word for word. With few results, try once more
     // with shorter, everyday search words before giving up.
-    let records = firstRecords;
+    // Studies the direct search found that the AI's search words missed are added, so nothing the
+    // person was shown is left out of what the AI reads.
+    const addDirect = (list: PubMedRecord[]) => [...list, ...direct.filter((r) => !list.some((x) => x.pmid === r.pmid))];
+    let records = addDirect(firstRecords);
     let triedSimpler = false;
     // One more PubMed search with shorter, everyday words. Returns only studies not found already.
     const searchSimpler = async (why: string, o?: { subjectHeadings?: boolean }): Promise<PubMedRecord[]> => {
@@ -312,8 +351,8 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
       // Simpler words wouldn't help here, and would only add more requests to a busy PubMed.
       await (deps.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms))))(5000);
       pubmedError = "";
-      records = await searchPubMed(words.data.topic, words.data.outcome);
-    } else if (records.length < 3 && !deps.noExtraSearch) {
+      records = addDirect(await searchPubMed(words.data.topic, words.data.outcome));
+    } else if (records.length < 3 && !deps.noExtraSearch && !codeOnly) {
       records = [...records, ...(await searchSimpler("found almost nothing"))];
     }
     found = records.map((r) => r.pmid);
@@ -344,7 +383,7 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
     let studies = await noteRecords(records);
     // The first search can land beside the claim (for example studies on a related condition).
     // If none of what it found tests the claim itself, search once more with simpler words.
-    if (!usable(studies) && !triedSimpler && !deps.noExtraSearch && records.length) {
+    if (!usable(studies) && !triedSimpler && !deps.noExtraSearch && !codeOnly && records.length) {
       const more = await searchSimpler("found studies, but none tested this exact claim");
       records = [...records, ...more];
       found = records.map((r) => r.pmid);
@@ -356,7 +395,7 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
     // matching PubMed's subject headings too, since older trials are often filed under those.
     const forIt = studies.filter((st) => st.relevant && st.humans && weight(st) > 0 && st.direction === "supports");
     // This runs even after a simpler-words search, since that one didn't look at subject headings.
-    if (forIt.length && forIt.every((st) => st.link_only) && !deps.noExtraSearch) {
+    if (forIt.length && forIt.every((st) => st.link_only) && !deps.noExtraSearch && !codeOnly) {
       const more = await searchSimpler("found only studies that watched people for a link, none that tested it in a trial. Also give broader words for what a trial testing it would have measured", { subjectHeadings: true });
       records = [...records, ...more];
       found = records.map((r) => r.pmid);
@@ -404,6 +443,11 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
         problems: [`The two readers' notes point opposite ways (${firstRating} and ${secondRating}), so the team should look at this claim.`] });
     }
 
+    if (deps.skipThin && !enoughToRate(studies, rating)) {
+      return done({ status: "no_evidence", category, rating, ...both, trace,
+        problems: ["Too few good studies tested this claim to give readers a useful answer."] });
+    }
+
     // Only sources the notes call relevant to this exact claim go on to the summary, so an
     // off-topic page (say, general exercise benefits for a claim about depression) can't be cited.
     const onTopic = new Set(studies.filter((st) => st.relevant).map((st) => st.pmid));
@@ -440,7 +484,7 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
         limitations: s.data.limitations.map(fix),
       };
       const ids = new Set(useRecords.map((r) => r.pmid)), siteIds = new Set(usePages.map((p) => p.id));
-      problems = checkSummary({ ...clean, would_change: WOULD_CHANGE }, ids, siteIds);
+      problems = [...checkSummary({ ...clean, would_change: WOULD_CHANGE }, ids, siteIds), ...numberProblems(clean, useRecords, usePages, claim)];
       lastTry = clean;
       // A summary that doesn't fit a Limited or Unclear rating is rewritten, not published. (Strong or
       // Contradicts with such a summary isn't rewritten to match: the notes are probably wrong, so it fails below.)
@@ -516,7 +560,7 @@ export function websiteText(pages: SitePage[]): string {
 }
 
 /** Turn an agent draft into the claim_drafts.content shape the review screen and publish_draft() use. */
-export function draftToContent(claimText: string, d: Draft, id: string, check?: unknown) {
+export function draftToContent(claimText: string, d: Draft & { assessment?: unknown; research?: unknown }, id: string, check?: unknown) {
   if (d.status !== "ai_draft" || !d.rating) throw new Error("Only finished AI drafts can be saved for review");
   return {
     id,
@@ -532,6 +576,7 @@ export function draftToContent(claimText: string, d: Draft, id: string, check?: 
       title: s.title, publisher: s.journal, year: s.year, url: s.url, pmid: s.pmid, study_type: s.study_type,
     })),
     ai: {
+      ...(d.assessment ? { assessment: d.assessment } : {}), ...(d.research ? { research: d.research } : {}),
       trace: d.trace, check: check ?? null, cited: { sentences: d.sentences, limitations: d.limitations },
       websites: (d.sites ?? []).map((p) => ({ id: p.id, site: p.site, title: p.title, url: p.url, quotes: p.quotes })),
     },

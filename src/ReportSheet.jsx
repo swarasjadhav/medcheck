@@ -38,7 +38,7 @@ export default function ReportButton({ claimId = null, aiDraftId = null }) {
     <form
       onSubmit={submit}
       aria-label="Report this content"
-      style={{ background: COLORS.white, border: `1px solid ${COLORS.border}`, borderRadius: 12, padding: 16, marginTop: 14, fontFamily: SANS }}
+      style={{ background: COLORS.white, boxShadow: "var(--shadow)", borderRadius: 16, padding: 18, marginTop: 14, fontFamily: SANS }}
     >
       <h2 style={{ fontFamily: SERIF, fontSize: 16, margin: "0 0 10px", color: COLORS.dark }}>Report this content</h2>
       {state === "sent" ? (
@@ -63,7 +63,7 @@ export default function ReportButton({ claimId = null, aiDraftId = null }) {
               onChange={(e) => setDetails(e.target.value)}
               maxLength={1000}
               rows={3}
-              style={{ display: "block", width: "100%", marginTop: 4, fontFamily: SANS, fontSize: 14, borderRadius: 8, border: `1px solid ${COLORS.border}`, padding: 8, boxSizing: "border-box" }}
+              style={{ display: "block", width: "100%", marginTop: 4, fontFamily: SANS, fontSize: 14, borderRadius: 10, border: `1px solid ${COLORS.border}`, background: COLORS.white, color: COLORS.dark, padding: 10, boxSizing: "border-box" }}
             />
           </label>
           {state === "error" && (

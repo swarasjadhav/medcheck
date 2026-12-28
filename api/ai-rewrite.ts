@@ -8,8 +8,9 @@
 // Counts toward the app's daily AI budget (AI_DAILY_BUDGET_USD).
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { CHECKED_TRANSLATION_LABEL, LANGUAGES, claimBlocks, rewriteBlocks, type Block, type RewriteKind } from "./_lib/extras.js";
-import { makeGen } from "./_lib/gemini.js";
-import { adminClient, allowCors, dailyBudgetUsd } from "./_lib/server.js";
+import { geminiReady, makeGen } from "./_lib/gemini.js";
+import { adminClient, allowCors } from "./_lib/server.js";
+import { appBudgetUsd } from "./_lib/budget.js";
 
 export const config = { maxDuration: 60 };
 const ALLOWED = new Set(["kind", "lang", "claim"]);
@@ -33,7 +34,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   if (process.env.AI_ANSWERS_ENABLED !== "true") return res.status(503).json({ error: "AI features are turned off right now." });
   const admin = adminClient();
-  if (!admin || !process.env.GEMINI_API_KEY) return res.status(503).json({ error: "AI features aren't set up yet." });
+  if (!admin || !geminiReady()) return res.status(503).json({ error: "AI features aren't set up yet." });
 
   if (kind.kind === "translate" && kind.lang === "es") {
     const { data: t } = await admin.from("claim_translations").select("claim, short, explanation, limitations, would_change, caution")
@@ -49,7 +50,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const blocks: Block[] = claimBlocks(c);
   if (!blocks.length) return res.status(404).json({ error: "Nothing to rewrite." });
 
-  const { data: ok, error } = await admin.rpc("take_ai_quota", { p_user: null, p_user_limit: 0, p_budget_usd: dailyBudgetUsd() });
+  const { data: ok, error } = await admin.rpc("take_ai_quota", { p_user: null, p_user_limit: 0, p_budget_usd: await appBudgetUsd(admin) });
   if (error || ok !== true) return res.status(429).json({ error: "MedCheck has used today's AI budget. Please try again tomorrow." });
   try {
     const out = await rewriteBlocks(makeGen(undefined, { retryBudgetMs: 20_000 }), blocks, kind);

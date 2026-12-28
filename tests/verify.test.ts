@@ -16,7 +16,7 @@ const agree = {
   category: "general_health_claim",
   studies: SUPPORTING_NOTES,
   sentences: [0, 1, 2, 3].map((index) => ({ index, verdict: "supported", reason: "ok" })),
-  problems: ["none"],
+  reads_as: "claim_holds", problems: [],
 };
 
 test("the checker passes a draft only when it agrees with everything", async () => {
@@ -58,7 +58,7 @@ test("one partly supported sentence blocks it", async () => {
 test("a skipped sentence, a found problem or a different category blocks it", async () => {
   for (const change of [
     { sentences: agree.sentences.slice(0, 2) },
-    { problems: ["overstates_evidence"] },
+    { problems: [{ type: "overstates_evidence", index: 0, reason: "why" }] },
   ]) {
     const r = await verifyDraft(claim, await goodDraft(), { ask: fakeAsk({ check: { ...agree, ...change } }), efetch });
     assert.equal(r.pass, false, JSON.stringify(change));

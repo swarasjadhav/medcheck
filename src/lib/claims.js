@@ -22,6 +22,7 @@ export function rowToTopic(row) {
     reviewedOn: row.reviewed_on || undefined,
     aiAssisted: Boolean(row.ai_assisted),
     checkedBy: row.checked_by || "team",
+    publishedAt: row.published_at || undefined,
     sources: (row.sources || [])
       .slice()
       .sort((a, b) => a.position - b.position)
@@ -45,6 +46,8 @@ export async function loadClaims() {
     const { data, error } = await supabase
       .from("claims")
       .select("id, claim, aliases, verdict, short, explanation, limitations, would_change, caution, reviewed_on, ai_assisted, checked_by, published_at, sources(position, title, publisher, year, url, pmid, study_type)")
+      // The database lets the team read paused claims too (for Review), so ask for published ones only.
+      .eq("status", "published")
       .order("published_at", { ascending: true });
     if (error) throw error;
     if (!data || data.length === 0) return { topics: cachedClaims(), from: "device" };

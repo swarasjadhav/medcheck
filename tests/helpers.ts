@@ -1,6 +1,7 @@
 // Fakes so the tests make no network calls and spend no money.
 import type { AskFn } from "../api/_lib/agent.js";
 import type { PubMedRecord } from "../api/_lib/pubmed.js";
+import type { ResearchDeps } from "../api/_lib/research.js";
 
 export const RECORDS: PubMedRecord[] = [
   { pmid: "11111111", title: "Review A", journal: "J1", year: 2024, publicationTypes: ["Meta-Analysis"], abstract: "Abstract A" },
@@ -46,3 +47,9 @@ export function secondReaderAgrees(answers: Partial<Record<string, unknown>>) {
   const studies = Array.isArray(notes) ? notes.flatMap((n) => (n as { studies?: unknown[] }).studies ?? []) : first(notes)?.studies ?? [];
   return { category: "general_health_claim", studies, websites: site?.pages ?? [] };
 }
+
+/** Fake databases for the research engine: everything answers, nothing is found, unless a test says so. */
+export const fakeSearch = (over: Partial<ResearchDeps> = {}): ResearchDeps => ({
+  esearch: async () => ({ count: 0, pmids: [] }), efetch: async () => [], europepmc: async () => ({ count: 0, hits: [] }),
+  trials: async () => [], medlineplus: async () => [], openalex: null, web: null, fullText: null, ...over,
+});

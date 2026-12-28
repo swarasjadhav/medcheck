@@ -8,9 +8,9 @@ import { EVIDENCE_LEVELS, LEVEL_DEFINITIONS, LEVEL_ORDER } from "../evidence-lev
 import {
   MINUTES_PER_APPROVED_CLAIM, buildSubmission, checkPmids, joinVolunteers, mySubmissions, myVolunteerRow, submitClaim,
 } from "../lib/volunteer.js";
-import { COLORS, SANS, SERIF, ScreenTitle, SectionLabel, primaryButton, secondaryButton } from "../ui.jsx";
+import { BackButton, COLORS, LEVEL_COLORS, SANS, SERIF, ScreenTitle, SectionLabel, primaryButton, secondaryButton } from "../ui.jsx";
 
-const card = { background: COLORS.white, border: `1px solid ${COLORS.border}`, borderRadius: 12, padding: 16, marginBottom: 16, fontFamily: SANS, fontSize: 14, color: COLORS.dark, lineHeight: 1.55 };
+const card = { background: COLORS.white, borderRadius: 16, boxShadow: "var(--shadow)", padding: 18, marginBottom: 16, fontFamily: SANS, fontSize: 14, color: COLORS.dark, lineHeight: 1.55 };
 const inputStyle = { width: "100%", boxSizing: "border-box", padding: "11px 12px", borderRadius: 10, border: `1px solid ${COLORS.border}`, fontFamily: SANS, fontSize: 16, color: COLORS.dark, background: COLORS.white, marginBottom: 4 };
 const labelStyle = { display: "block", fontFamily: SANS, fontSize: 13, fontWeight: 600, color: COLORS.dark, margin: "10px 0 5px" };
 const hint = { fontSize: 12.5, color: COLORS.muted, margin: "0 0 4px" };
@@ -166,7 +166,7 @@ function SubmitForm({ onSubmitted }) {
           <label key={level} style={{ display: "flex", gap: 8, alignItems: "flex-start", margin: "6px 0", cursor: "pointer" }}>
             <input type="radio" name="vol-verdict" value={level} checked={form.verdict === level} onChange={set("verdict")} style={{ marginTop: 4 }} />
             <span>
-              <strong style={{ color: EVIDENCE_LEVELS[level].text }}>{EVIDENCE_LEVELS[level].label}</strong>
+              <strong style={{ color: LEVEL_COLORS[level].text }}>{EVIDENCE_LEVELS[level].label}</strong>
               <span style={{ display: "block", ...hint }}>{LEVEL_DEFINITIONS[level]}</span>
             </span>
           </label>
@@ -212,7 +212,7 @@ function MySubmissions({ rows }) {
   );
 }
 
-export default function VolunteerScreen({ user, onGoToAccount }) {
+export default function VolunteerScreen({ user, onGoToAccount, onBack }) {
   const [vol, setVol] = useState(undefined);
   const [rows, setRows] = useState(null);
   const [error, setError] = useState("");
@@ -246,7 +246,8 @@ export default function VolunteerScreen({ user, onGoToAccount }) {
   else body = (<><SubmitForm onSubmitted={load} /><MySubmissions rows={rows} /></>);
 
   return (
-    <div style={{ flex: 1, overflowY: "auto", background: COLORS.bg, padding: "18px 18px 28px" }}>
+    <div className="page">
+      <BackButton onClick={onBack} />
       <ScreenTitle title="Volunteer" subtitle="Research claims for MedCheck. The team reviews every one." />
       {body}
     </div>

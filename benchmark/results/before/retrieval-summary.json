@@ -1,0 +1,98 @@
+{
+ "run_at": "2026-12-27T22:03:16.076Z",
+ "labels_reviewed_by": null,
+ "claims": 100,
+ "incomplete": [],
+ "nothing_to_read": [],
+ "references": 28,
+ "references_found": 21,
+ "references_read": 14,
+ "missed": [
+  {
+   "claim": "Wearing a bike helmet lowers the risk of head injury",
+   "pmid": "39379615",
+   "title": "Bicycle helmets are associated with fewer and less severe head injuries and fewer neurosurgical procedures.",
+   "step": "not found"
+  },
+  {
+   "claim": "Folic acid before pregnancy prevents neural tube defects",
+   "pmid": "20927767",
+   "title": "Effects and safety of periconceptional folate supplementation for preventing birth defects.",
+   "step": "ranked too low"
+  },
+  {
+   "claim": "Handwashing prevents diarrhea",
+   "pmid": "33539552",
+   "title": "Hand-washing promotion for preventing diarrhoea.",
+   "step": "screened out"
+  },
+  {
+   "claim": "The HPV vaccine prevents cervical cancer",
+   "pmid": "32997908",
+   "title": "HPV Vaccination and the Risk of Invasive Cervical Cancer.",
+   "step": "not found"
+  },
+  {
+   "claim": "Spending time outdoors reduces nearsightedness in kids",
+   "pmid": "26372583",
+   "title": "Effect of Time Spent Outdoors at School on the Development of Myopia Among Children in China: A Randomized Clinical Trial.",
+   "step": "not found"
+  },
+  {
+   "claim": "Cracking your knuckles causes arthritis",
+   "pmid": "21383216",
+   "title": "Knuckle cracking and hand osteoarthritis.",
+   "step": "screened out"
+  },
+  {
+   "claim": "Beta-carotene supplements prevent lung cancer in smokers",
+   "pmid": "8127329",
+   "title": "The effect of vitamin E and beta carotene on the incidence of lung cancer and other cancers in male smokers.",
+   "step": "screened out"
+  },
+  {
+   "claim": "Echinacea cures colds",
+   "pmid": "24554461",
+   "title": "Echinacea for preventing and treating the common cold.",
+   "step": "not found"
+  },
+  {
+   "claim": "Omega-3 supplements prevent heart disease",
+   "pmid": "32114706",
+   "title": "Omega-3 fatty acids for the primary and secondary prevention of cardiovascular disease.",
+   "step": "ranked too low"
+  },
+  {
+   "claim": "Melatonin helps you fall asleep faster",
+   "pmid": "23691095",
+   "title": "Meta-analysis: melatonin for the treatment of primary sleep disorders.",
+   "step": "not found"
+  },
+  {
+   "claim": "Mouth taping helps you sleep better",
+   "pmid": "37349419",
+   "title": "Mouth taping.",
+   "step": "screened out"
+  },
+  {
+   "claim": "Coffee stains teeth",
+   "pmid": "6944481",
+   "title": "Staining calcified dental tissues with food.",
+   "step": "ranked too low"
+  },
+  {
+   "claim": "Low-dose aspirin prevents a first heart attack",
+   "pmid": "30667501",
+   "title": "Association of Aspirin Use for Primary Prevention With Cardiovascular Events and Bleeding Events: A Systematic Review and Meta-analysis.",
+   "step": "not found"
+  },
+  {
+   "claim": "Peanuts in infancy prevent peanut allergy",
+   "pmid": "25705822",
+   "title": "Randomized trial of peanut consumption in infants at risk for peanut allergy.",
+   "step": "not found"
+  }
+ ],
+ "retracted_read": [],
+ "median_seconds": 5.1
+}

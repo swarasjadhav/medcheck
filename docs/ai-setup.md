@@ -14,6 +14,9 @@ Run these files in order, each one once:
 6. `supabase/migrations/0006_ai_checked.sql` (the AI double-check and the 2-report pause)
 7. `supabase/migrations/0007_answers_and_volunteers.sql` (AI answers and volunteers)
 8. `supabase/migrations/0008_lock_trigger_functions.sql` (locks internal functions)
+9. `supabase/migrations/0013_research_records.sql` (research records, the nightly check for new studies and retractions, and each claim's history; see docs/research-engine.md)
+
+Leave out `0010_nightly_auto_publish.sql`: it lets nightly claims publish without a person.
 
 Then add each team member (they sign up in the app first; find their id in Authentication → Users):
 
@@ -38,7 +41,10 @@ The app keeps the built-in 20 as a backup, so it still works offline or if Supab
 
 | Setting | Where it comes from |
 |---|---|
-| `NCBI_API_KEY`, `NCBI_EMAIL` | NCBI account → API Key Management |
+| `NCBI_API_KEY`, `NCBI_EMAIL` | NCBI account → API Key Management. Free. Strongly recommended now: the article search runs for every visitor, and without a key all of Vercel shares NCBI's limit of 3 requests a second. With a key MedCheck gets its own 10 a second. |
+| `CLAUDE_TEAM_DRAFTS` | Leave unset until an adult has set up the Anthropic account. `true`, together with `ANTHROPIC_API_KEY`, lets the team's Review tools draft with Claude. Visitor features and the nightly job never use it. See "Turning on Claude for team drafts" below. |
+| `ANTHROPIC_API_KEY` | From the Claude Console. The account must belong to a parent or teacher. Server only, never in a `VITE_` variable. |
+| `GEMINI_ENABLED` | Leave unset. Gemini has been paused since Dec 27, 2026, because Google's Gemini API terms don't allow apps that people under 18 are likely to use. Unless this is `true`, no part of MedCheck calls Gemini, including the team-only tools that `AI_ANSWERS_ENABLED` and `AI_CRON_ENABLED` don't stop. |
 | `GEMINI_API_KEY` | Google AI Studio, see "Getting the Gemini key" below. A parent or teacher owns the account. Server only. |
 | `GEMINI_MODEL` | Optional. Leave empty for `gemini-3.1-flash-lite`, the cheapest model new API keys can use. (Google closed `gemini-2.5-flash-lite` to new users.) |
 | `GEMINI_CHECKER_MODEL` | Optional. Leave empty for `gemini-3.5-flash-lite`. See docs/ai-double-check.md. |
@@ -49,14 +55,52 @@ The app keeps the built-in 20 as a backup, so it still works offline or if Supab
 | `AI_ANSWERS_ENABLED` | Leave `false` until the accuracy test passes. Turns on every AI feature (answers, chat, screenshots, simpler words, translation). |
 | `AI_DAILY_LIMIT_PER_USER` | AI answers and screenshot checks per person per day. Start with 3. |
 | `AI_CRON_ENABLED` | Leave `false` until the accuracy test passes. See "The nightly AI job" below. |
-| `AI_CRON_DAILY_CLAIMS` | New claims the nightly job finds and drafts a night. Default 20. |
+| `AI_SHOW_ANSWERS_NOW` | Set `false` for the first release: an AI rating is hidden until a team member approves it. Left empty it is on: a checked AI summary and rating is shown to the person right away, labeled "not yet reviewed by the MedCheck team", and still goes to the team's review queue. |
+| `TAVILY_API_KEY` | Optional and free. When PubMed and the other databases find fewer than 5 studies on a claim, MedCheck's own code searches the web for pages on the trusted health sites in `src/lib/trusted-sites.js` (CDC, NIH, Mayo Clinic, NHS, Harvard Health and others) and the AI summarizes them with the studies. Get a free key at https://app.tavily.com (no credit card). The free plan gives 1,000 searches a month (checked Dec 24, 2026). It can't charge anything: when the searches run out, Tavily refuses, the web search pauses for an hour, and the app keeps using the research databases alone. Don't turn on pay-as-you-go in Tavily. A thin claim uses 1 search (rarely 2), and summaries are cached for 12 hours. Leave it empty to turn the web search off. Google's own search API can't be used: it's closed to new customers and shuts down on January 1, 2027. |
+| `BRAVE_SEARCH_API_KEY` | Optional, used only when `TAVILY_API_KEY` is empty. Brave Search needs a credit card: $5 of free credit a month, then $5 per 1,000 searches. |
+| `AI_SEARCH_AUTO_PUBLISH` | Leave empty or `false`: every claim a person searches or submits waits for a team member. Only `true` turns it on: a claim a person searches or submits is added to MedCheck at once when it passes every check (general health claim, AI double-check passed, database switch on with a passed accuracy test), labeled "Summarized by AI", and pauses after 2 reports. The team still sees it. |
+| `AI_CRON_DAILY_CLAIMS` | New claims the nightly job finds and drafts a night. Default 25. |
 | `AI_CRON_DAILY_IDEAS` | Ideas from the idea list the nightly job drafts a night, before it looks for new claims. Default 25, at most 50. Set 0 to skip the idea list at night. |
+| `AI_MONTHLY_BUDGET_USD` | The cap for all AI work in a calendar month (UTC), the nightly jobs and the idea list included. Default 20. If the spending can't be read, nothing is spent. These are our own estimates, so set a hard limit in the AI service's billing page too. |
 | `AI_CRON_DAILY_BUDGET_USD` | The nightly job's own daily cap. Default 1. It doesn't count toward `AI_DAILY_BUDGET_USD`. |
 | `AI_IDEA_LIST_BUDGET_USD` | The spending cap for "Draft every idea" in Review, for the whole run. Default 6. It doesn't count toward `AI_DAILY_BUDGET_USD`. |
-| `CRON_SECRET` | A long random password you make up, for example from `openssl rand -hex 32`. |
+| `AI_CRON_AUTO_PUBLISH` | Leave `false`. `true` publishes nightly claims that pass the AI double-check without waiting for the team. See "Publishing without the team" below. |
+| `AI_RECHECK_DAILY` | Published claims the nightly check may draft again when new studies could change the rating. Default 3, at most 20. Works only while `AI_CRON_ENABLED` is `true`, and each draft waits for a person. |
+| `RESEARCH_MONITOR` | Optional. `off` stops the nightly check for new studies and retractions. It uses no AI. |
+| `RESEARCH_MAX_RECORDS`, `RESEARCH_MAX_SEARCHES`, `RESEARCH_MAX_READ` | Optional limits for one claim's search: records screened (500), PubMed searches (16) and studies read by the AI (40). See docs/research-engine.md. |
+| `OPENALEX_API_KEY` | Optional and free, from openalex.org. Adds one more index to the search. Without it OpenAlex isn't searched. |
+| `CRON_SECRET` | Needed for the nightly jobs. A long random password you make up, for example from `openssl rand -hex 32`. |
 
 Add them in Vercel → Project → Settings → Environment Variables, and in your terminal when you run scripts.
-If you used MedCheck with Anthropic before, delete `ANTHROPIC_API_KEY`, `AI_CHECKER_MODEL` and `AI_WEB_SEARCH`; nothing reads them now.
+If you used MedCheck with Anthropic before, delete `AI_CHECKER_MODEL` and `AI_WEB_SEARCH`; nothing reads them now.
+
+### Turning on Claude for team drafts
+
+A parent or teacher does steps 1 to 3, because the account and the payment are theirs.
+
+1. Create an account at https://platform.claude.com and read the commercial terms and the usage policy.
+2. On the Billing page, buy credits (the minimum is $5) and leave auto-reload off, so it can't spend more than that.
+3. Create an API key. In Vercel, add it to Production as a sensitive variable called `ANTHROPIC_API_KEY`. Don't send it in a chat or an email.
+4. Add `CLAUDE_TEAM_DRAFTS` = `true` to Production and redeploy. Leave `AI_ANSWERS_ENABLED`, `AI_CRON_ENABLED` and `GEMINI_ENABLED` off.
+5. Update `website/ai.html` and `website/privacy.html`, which say AI writing is paused, to name Claude and say what it is used for.
+6. In the app, run Review > Accuracy test. Don't publish anything Claude drafted until the test passes.
+
+Drafts use Claude Haiku 5.5 ($0.10 in and $0.50 out per million tokens) and the double-check uses Claude Sonnet 5.6 ($2 and $10). `AI_DAILY_BUDGET_USD` (default $0.50) limits a day's drafts, and `AI_IDEA_LIST_BUDGET_USD` (default $6) limits "Draft every idea". To stop at any time, set `CLAUDE_TEAM_DRAFTS` to `false` and redeploy.
+
+### The research search (no AI, no key needed)
+
+When someone taps **Search the research**, code searches PubMed, Europe PMC, ClinicalTrials.gov and
+MedlinePlus, removes repeats, screens every record and lists the closest ones. It needs no account and
+no AI, so it works while every AI feature is off. How it works, its limits and how it's tested are in
+[research-engine.md](research-engine.md).
+
+### Source summaries for every search (AI)
+
+For a signed-in person who agreed to the AI, one AI call (`api/_lib/digest.ts`) reads the sources the
+search found, says in a sentence or two what each one found, and writes a short summary that cites them
+by number. Code drops any line that cites a source the search didn't find, has a number the source
+doesn't have, or reads as a dose or advice. It counts toward `AI_DAILY_BUDGET_USD` but not the person's
+`AI_DAILY_LIMIT_PER_USER`. The same question, also in other words, reuses one answer for 12 hours.
 
 ### Getting the Gemini key
 
@@ -69,13 +113,13 @@ Free tier or paid: on Google's free tier there's no bill, but there are daily li
 
 ### Google search of trusted sites (optional)
 
-With `GEMINI_SITE_SEARCH=on`, Gemini searches Google for pages on CDC, NIH, WHO, FDA, Mayo Clinic, Cleveland Clinic, NHS and Cochrane. Code throws away any result not on that list, opens each page itself, and copies the quotes from the page, so the AI's own words never become a source. Google's pricing page (checked Dec 12, 2026) lists free daily searches that differ by model and tier; check its current numbers for Gemini 3.1 Flash-Lite before turning this on. Google has extra terms for search results (for example about showing its search suggestions and storing results). A parent should read the Gemini API terms before turning this on. It's off by default.
+`GEMINI_SITE_SEARCH=on` is the older option and lets the AI run the search, so leave it off and use `TAVILY_API_KEY` instead, where our code searches. With `GEMINI_SITE_SEARCH=on`, Gemini searches Google for pages on CDC, NIH, WHO, FDA, Mayo Clinic, Cleveland Clinic, NHS and Cochrane. Code throws away any result not on that list, opens each page itself, and copies the quotes from the page, so the AI's own words never become a source. Google's pricing page (checked Dec 12, 2026) lists free daily searches that differ by model and tier; check its current numbers for Gemini 3.1 Flash-Lite before turning this on. Google has extra terms for search results (for example about showing its search suggestions and storing results). A parent should read the Gemini API terms before turning this on. It's off by default.
 
 ## 4. Run the tests (free, no keys needed)
 
 ```bash
 npm install
-npm test          # 231 tests: safety gate, rubric, PubMed, trusted websites, Gemini, drafter, checker, AI answers, screenshots, simpler words, translation, myth quiz, nightly job and idea list, instant links, volunteer forms, widget, no em dashes
+npm test          # more than 350 tests: direct article search (PubMed, Europe PMC, ClinicalTrials.gov, MedlinePlus), safety gate, rubric, PubMed, trusted websites, Gemini, drafter, checker, AI answers, screenshots, simpler words, translation, myth quiz, nightly job and idea list, instant links, volunteer forms, widget, no em dashes
 npm run typecheck
 npm run build
 ```
@@ -140,15 +184,21 @@ It has its own spending cap, `AI_IDEA_LIST_BUDGET_USD` (default $6, for the whol
 
 ## The nightly AI job
 
-Every night Vercel runs `/api/cron-draft` ten times, once an hour from 04:00 to 13:00 UTC (10 PM to 7 AM in Chicago in winter). One run can only do 2 or 3 claims before Vercel's 5-minute limit, so each run carries on where the last one stopped.
+Every night Vercel runs `/api/cron-draft` 14 times, once an hour from 04:00 to 17:00 UTC (10 PM to 11 AM in Chicago in winter). One run can only do 2 or 3 claims before Vercel's 5-minute limit, so each run carries on where the last one stopped, and 14 runs leave room for 25 claims even when a few runs hit Google's limits. On the Hobby plan Vercel starts each run at any minute in its hour, so two runs can meet; the second one sees the first is still working and stops.
+
+Before each claim the job writes a "started" row. If Vercel cuts a run off in the middle of a claim (a claim that takes longer than 5 minutes), the next run tries it once more; a claim cut off twice is skipped for good ("skipped: cut off by the time limit twice"), so one slow claim can't block every later run, which is what happened on Dec 14.
+
+Don't press "Draft all ideas" in Review on the same day: it uses the same free Gemini allowance, and on Dec 14 it used it all up before the night started.
 
 While the idea list (`data/claim-ideas.txt`) still has ideas MedCheck hasn't drafted, the night drafts up to `AI_CRON_DAILY_IDEAS` (default 25) of them first, the same way "Draft all ideas" does, marked "Where it came from: idea list". It doesn't look for new claims on those nights. It stays under the idea list's own cap, `AI_IDEA_LIST_BUDGET_USD`. Once the list is empty, the nights go back to new claims.
 
 When Google's free daily limit for Gemini is reached, the run stops cleanly and the next night carries on; the ideas it didn't get to stay on the list. The free limit resets at midnight Pacific (2 AM in Chicago in winter), so runs after that use the next day's allowance, which Ask uses too. If Ask starts saying the daily limit is reached, lower `AI_CRON_DAILY_IDEAS` (for example to 15) in Vercel for Production and redeploy.
 
-On the other nights, together they find up to `AI_CRON_DAILY_CLAIMS` (default 20) NEW health claims a night and draft them. Each one goes through the same steps as above and waits in Drafts for a team member's approval, marked "Where it came from: nightly new claims". Medical-advice questions go to Requests instead.
+On the other nights, together they find up to `AI_CRON_DAILY_CLAIMS` (default 25) NEW health claims a night and draft them. Each one goes through the same steps as above and waits in Drafts for a team member's approval, marked "Where it came from: nightly new claims". Medical-advice questions go to Requests instead.
 
 Where new claims come from: first the myth-and-fact pages on the trusted sites (`data/myth-pages.txt`), where Gemini lists the beliefs the page says people hold; then Gemini lists common health beliefs people hear, and is given the claims MedCheck already has so it suggests new ones. Either way it only suggests what to check: each claim is researched from scratch on PubMed and the trusted sites.
+
+Before drafting, code asks PubMed how many reviews, guidelines and trials each new claim has (free, no AI). The best studied are drafted first, and a claim with fewer than 3 is skipped for good ("skipped: not enough studies").
 
 How repeats and junk are kept out, before any money is spent on a claim: a new claim is dropped when it's already a claim, an alias, a draft, an idea on the list or a claim a job already tried, or a close rewording of one (word matching, so a reworded claim with different words can still get through; the team can reject it in Review). It's also dropped when it's about a dose, a diagnosis, a treatment choice, a person's own symptoms or an emergency, when it isn't a real claim, or when it's longer than 120 characters.
 
@@ -157,7 +207,15 @@ It runs only when all of these are true:
 2. The AI switch is on with a passed safety test recorded (docs/ai-double-check.md).
 3. Tonight's ideas or claims aren't done yet, and it stays under its own `AI_CRON_DAILY_BUDGET_USD` (default $1). That cap is separate from the app's `AI_DAILY_BUDGET_USD`, so the job never uses up people's searches.
 
-Every claim it tries, and the small cost of finding them, is recorded in the `ai_checks` table (started_by "nightly new claims"), so it never pays for the same claim twice. A claim that hit an error is tried again another night. About 2 to 3 cents a claim, so 20 a night is roughly 40 to 60 cents.
+Every claim it tries, and the small cost of finding them, is recorded in the `ai_checks` table (started_by "nightly new claims"), so it never pays for the same claim twice. A claim that hit an error is tried again another night. About 2 to 3 cents a claim at paid-tier prices, so 25 a night is roughly 50 to 75 cents (free on Google's free tier, within its daily limits).
+
+### Publishing without the team
+
+Off by default. Swara chose on Dec 14 to turn it on for the nightly job (it replaces the Dec 13 rule for these claims only). The team had decided on Dec 13 that a person approves every AI rating, and the database's `auto_publish_ai_draft` is locked for the server. To publish nightly claims without waiting for the team, both must change:
+1. In Supabase, run `supabase/migrations/0010_nightly_auto_publish.sql` (one `grant` line).
+2. In Vercel for Production: `AI_CRON_AUTO_PUBLISH=true`, then redeploy.
+
+Then a nightly claim is published at once only when it's a general health claim (never treatments, medicines or doses) and it passed the AI double-check the first time (one the AI had to fix waits in Drafts). It shows "Summarized by AI", and 2 reports pause it until someone looks. Everything else still waits in Drafts. To turn it off, set `AI_CRON_AUTO_PUBLISH=false` and redeploy, or `revoke execute on function public.auto_publish_ai_draft(uuid) from service_role;` (takes effect at once).
 
 To pause it at once: Vercel → Project → Settings → Cron Jobs → Disable. To stop it for good, set `AI_CRON_ENABLED=false` and redeploy (a changed variable only applies to a new deployment). Vercel → Project → Cron Jobs shows each run and lets you run it once by hand.
 
@@ -180,7 +238,7 @@ All of them use Gemini, need `AI_ANSWERS_ENABLED=true`, and count toward the dai
 - **Simpler words and Read in another language, on claim pages.** The server rewrites only text MedCheck already shows; a second Gemini model checks each part means the same, and anything it isn't sure about stays as written. Labeled "Simpler words by AI" or "Translated by AI". Spanish that a team member checked (the `claim_translations` table, `human_checked = true`) is shown first, with no AI. Results are cached by Vercel for 30 days, so each claim is rewritten about once a month at most.
 - **Tell me when it's ready.** When an AI search, the chat or Add a claim sends a new claim to the team, the person can tap Tell me when it's ready. The request is kept on that device only (no account, database table, email or phone notification). When the team approves the draft and the claim appears in the claims list, MedCheck shows a note at the top of the app with a See the rating button. The app checks again when it's reopened, and every 10 minutes while open. Claims still waiting are listed on the Saved tab, with Stop waiting. If the team rejects a draft, the claim never appears, so no note shows. Email or phone notifications would need a new database table for requests, plus an email service (for example Resend) or Apple and Google push setup.
 - **Related claims** and **Today's myth check** (on the Quiz tab) use no AI and cost nothing.
-- **Add a claim you saw online, on Fact Check.** A signed-in person gives the claim, a summary of what a trusted site says, the link and the rating they think fits. The link must be https and on the trusted list (redirects are checked at every hop, and a redirect off the list is refused). Gemini checks that the page talks about this claim and that each sentence of the summary is on the page. Then the claim is researched like any other, with their page as one of the sources, and double-checked; code compares the person's rating with the evidence's. The draft, with a summary written from the sources (not the person's words) and the person's rating noted, waits in Review for a team member. The person sees that it was sent to the team, or what didn't match on their page. Claims about a diagnosis, treatment, medicine or someone's own symptoms go to the team. It counts as one of the person's daily AI uses.
+- **Add a claim** (`/add`, opened from Fact Check) uses no AI, so it works while the AI features are off. A signed-in person gives their name (required, seen only by the team), their school or club (optional), the claim, the rating they'd give it and 1 to 3 links. Links must be on the trusted list (`src/lib/trusted-sites.js`) or a research database. PubMed studies must exist and not be withdrawn. Emergencies, doses, personal details and questions about someone's own health are stopped before anything is saved. One person can add 5 a day, and accounts in the `ai_blocked` table can't add any. Each claim is saved as a draft with origin `request` and waits in **Review > From users**, where a team member reads the sources, writes the answer, picks the rating and approves or rejects it. The same tab lists each sender's approved claims and hours, with the minutes per claim set by the team, and a spreadsheet to download. Deleting an account removes the name and school from its claims (`api/delete-account.js`). It needs no database change: `publish_draft` already refuses a claim with an empty answer or no approval. Code: `api/submit-claim.ts`, `api/_lib/submission.ts`, `src/lib/add-claim.js`, `src/SubmittedClaims.jsx`.
 
 ## Vercel's limit of 12 functions
 
@@ -193,3 +251,11 @@ Google no longer publishes the free tier's limits; AI Studio shows them for your
 ## Which claims the AI answers
 
 The AI answers general claims and common myths, including ones about vitamins, supplements, food, exercise, vaccines and whether a medicine works for a condition in general. These always go to the team instead: a person's own diagnosis, symptoms or test results, choosing, stopping or comparing treatments, medicines for children, doses, and emergencies. Code catches the clearest personal ones first (api/_lib/safety.ts); the AI sorts the rest, and the checker sorts again on its own.
+
+## The AI guide's name and voice
+
+The AI guide is called Sage. The name is in `src/lib/assistant.js`: change it there and the chat,
+buttons and the AI's own instructions all follow. Sage talks like a friendly, curious friend, but
+the rules stay the same: it only summarizes sources our code found, never searches, never gives a
+dose or personal advice, and says when a question isn't a clear health claim (with a suggestion of
+how to ask it). The trusted website list is in `src/lib/trusted-sites.js`.

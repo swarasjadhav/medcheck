@@ -162,9 +162,13 @@ export function rate(input: StudyNote[], opts: { linkClaim?: boolean } = {}): { 
       : "Too little good evidence, so: Unclear";
     return { rating: "unclear", trace: [...trace, why] };
   }
+  // One good study against the claim, with nothing else counted against it, doesn't settle it when
+  // two or more good studies looked at the same claim and couldn't tell.
+  const loneAgainst = used.filter(isAgainst).length === 1 &&
+    used.filter((s) => isGood(s) && s.direction === "unclear").length >= 2;
   // Contradicts mirrors Strong: the good studies have to agree, at least 3 of every 4 good studies
   // that found a direction going against the claim.
-  if (against >= 2 * support && strongAgainst && goodAgainst.length >= 3 * (goodFor.length + goodSomeFor.length)) {
+  if (!loneAgainst && against >= 2 * support && strongAgainst && goodAgainst.length >= 3 * (goodFor.length + goodSomeFor.length)) {
     return { rating: "contradicts", trace: [...trace, "Good evidence against, so: Contradicts"] };
   }
   if (keySupport && consistent && !mostlySmall && causalSupport >= 6 && causalSupport >= 2 * against) {
@@ -192,7 +196,20 @@ export function rate(input: StudyNote[], opts: { linkClaim?: boolean } = {}): { 
   if (used.some((s) => linkOnlyFor(s) && s.direction === "supports") && !trialFor) {
     return { rating: "unclear", trace: [...trace, "The studies for it only found a link, which can't show cause, so: Unclear"] };
   }
+  if (loneAgainst && strongAgainst) {
+    return { rating: "unclear", trace: [...trace, "Only one study goes against it, and other good studies couldn't tell, so: Unclear"] };
+  }
   return { rating: "unclear", trace: [...trace, "Evidence is mixed, so: Unclear"] };
+}
+
+/** Whether there is enough here to be worth a reader's time. Any rating but Unclear is. An Unclear one
+ *  is only when good studies really tested the claim and came out differently: at least two counted
+ *  studies found a direction, one of them a review, guideline or trial of 100 or more. Otherwise
+ *  Unclear only means the search found little, and the nightly job skips the claim. */
+export function enoughToRate(notes: StudyNote[], rating: Rating): boolean {
+  if (rating !== "unclear") return true;
+  const tested = notes.map(settle).filter((s) => s.relevant && s.humans && weight(s) > 0 && s.direction !== "unclear");
+  return tested.length >= 2 && tested.some(isGood);
 }
 
 // Lower design weight first; among equal weights, the plainer design.

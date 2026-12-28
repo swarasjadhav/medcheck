@@ -7,19 +7,21 @@
 //
 // The nightly job: while the idea list still has ideas, each night drafts AI_CRON_DAILY_IDEAS
 // (default 25) of them, against the idea list's own cap. Once the list is empty, each night it
-// finds up to AI_CRON_DAILY_CLAIMS (default 20) NEW health claims
+// finds up to AI_CRON_DAILY_CLAIMS (default 25) NEW health claims
 // people commonly hear, then drafts them. New claims come from the trusted sites' myth-and-fact pages
 // first, then from Gemini listing common health beliefs. Either way the source only suggests WHAT to
 // check: each claim is researched from scratch on PubMed and the trusted sites like any other.
-// A new claim is dropped when it is: already a claim, alias, draft, idea or an earlier job's claim,
+// New claims are looked up on PubMed first (pickWellStudied): the best studied are drafted first, and
+// those with fewer than MIN_GOOD_STUDIES reviews, guidelines and trials are skipped at no cost.
+// A new claim is also dropped when it is: already a claim, alias, draft, idea or an earlier job's claim,
 // or a near rewording of one; about a dose, a diagnosis, a treatment choice or a person's own
 // symptoms; an emergency; not a real claim; or longer than 120 characters.
 // Vercel stops a run after 5 minutes, which fits only 2 or 3 claims, so vercel.json starts the job
 // several times each night; each run carries on from the job's own records. Its own daily cap is
 // AI_CRON_DAILY_BUDGET_USD (default $1). AI_CRON_ENABLED must be "true" (off by default).
 //
-// Neither job counts toward the app's AI_DAILY_BUDGET_USD, and neither publishes anything: every
-// draft waits in Review > Drafts for a team member.
+// Neither job counts toward the app's AI_DAILY_BUDGET_USD. Every draft waits in Review > Drafts for
+// a team member, unless the nightly job's AI_CRON_AUTO_PUBLISH switch is on (see api/cron-draft.ts).
 import { adviceKind, gate } from "./safety.js";
 import { cleanReadClaim } from "./extras.js";
 import { isKnown, remember, type Known } from "./dedupe.js";
@@ -86,10 +88,14 @@ export function envSettings(env: Record<string, string | undefined>) {
   };
   return {
     enabled: (env.AI_CRON_ENABLED ?? "").trim().toLowerCase() === "true",
-    dailyClaims: Math.floor(num(env.AI_CRON_DAILY_CLAIMS, 20, 50)),
+    dailyClaims: Math.floor(num(env.AI_CRON_DAILY_CLAIMS, 25, 50)),
     dailyBudgetUsd: num(env.AI_CRON_DAILY_BUDGET_USD, 1, 20),
     dailyIdeas: Math.floor(num(env.AI_CRON_DAILY_IDEAS, 25, 50)),
     ideaListBudgetUsd: num(env.AI_IDEA_LIST_BUDGET_USD, 6, 50),
+    /** New drafts a night for published claims with news that could change their rating. 0 turns it off. */
+    recheckDaily: Math.floor(num(env.AI_RECHECK_DAILY, 3, 20)),
+    /** Publish nightly drafts that pass the AI double-check without waiting for the team. Off by default. */
+    autoPublish: (env.AI_CRON_AUTO_PUBLISH ?? "").trim().toLowerCase() === "true",
   };
 }
 
@@ -130,6 +136,27 @@ export function filterNewClaims(candidates: string[], known: Known, existing: Ex
     out.push(text);
   }
   return out;
+}
+
+/** How many reviews, guidelines and trials PubMed must have on a new claim before the AI drafts it. */
+export const MIN_GOOD_STUDIES = 3;
+
+/** Puts the best-studied new claims first and drops those with too few good studies, using `count`
+ *  (a free PubMed request each, no AI). Only the first `most` claims are looked up, so a run keeps
+ *  its time for drafting. A claim PubMed couldn't be asked about is left for another night. */
+export async function pickWellStudied(claims: string[], count: (claim: string) => Promise<number>, most = 20): Promise<{ keep: string[]; thin: string[] }> {
+  const found: { claim: string; n: number }[] = [];
+  for (const claim of claims.slice(0, most)) {
+    try {
+      found.push({ claim, n: await count(claim) });
+    } catch {
+      // PubMed is busy: not a sign that the claim has no studies.
+    }
+  }
+  return {
+    keep: found.filter((f) => f.n >= MIN_GOOD_STUDIES).sort((a, b) => b.n - a.n).map((f) => f.claim),
+    thin: found.filter((f) => f.n < MIN_GOOD_STUDIES).map((f) => f.claim),
+  };
 }
 
 /** The idea list's part of the night: up to `perNight` ideas a day, against the idea list's own cap. */

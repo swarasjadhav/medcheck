@@ -224,7 +224,7 @@ const agreeSites = {
   category: "general_health_claim", studies: [],
   websites: siteAnswers.site_notes.pages,
   sentences: [0, 1, 2, 3].map((index) => ({ index, verdict: "supported", reason: "ok" })),
-  problems: ["none"],
+  reads_as: "claim_holds", problems: [],
 };
 
 test("the checker re-opens every website page and passes only when the quote is still there", async () => {
@@ -303,7 +303,7 @@ test("the one-line summary is checked against the sources too", async () => {
   assert.equal(r.pass, false);
   assert.ok(r.reasons.some((x) => x.startsWith("The one-line summary is not supported")), r.reasons.join("; "));
   const sentencesCall = log.find((l) => l.step === "check")!;
-  assert.match(sentencesCall.prompt, /3\. Health agencies say washing hands helps stop germs spreading\. \[cites: S1, S2, S3\]/);
+  assert.match(sentencesCall.prompt, /3\. \(one-line summary\) Health agencies say washing hands helps stop germs spreading\. \[cites: S1, S2, S3\]/);
   assert.match(sentencesCall.prompt, /general knowledge is "not_supported"/);
   // The checker's notes are made while drafting, before any sentence is written.
   const draftLog: typeof log = [];

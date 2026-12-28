@@ -15,6 +15,10 @@ export const SAYS_HEDGED = /\b(suggests?|may|might|could|possibly|potential(ly)?
 export const SAYS_AGAINST = /\b(does not|doesn't|do not|don't|did not|didn't)\s+(\w+\s+){0,2}(support|show|cause|prove)\b|\bnot supported\b|\bunsupported\b/i;
 /** Says there is little research, which is what Unclear means. */
 export const SAYS_FEW = /\b(few|little|limited|not enough|too small|small number|almost no|no strong|no good|weak)\b/i;
+/** Other plain ways a summary says the research doesn't settle a claim. */
+const SAYS_UNSETTLED = /\b(insufficient|inadequate|var(y|ies|ied)|disagree|differ|not (directly |specifically )?(address|test|tested|studied|settled)|isn't known|not known|more (research|studies|evidence) (is|are) needed)\b/i;
+/** True when a one-line summary says the evidence is unclear, mixed or thin, which "Unclear" means. @param {string} short */
+export const saysUnclear = (short) => SAYS_UNCLEAR.test(short) || SAYS_FEW.test(short) || SAYS_UNSETTLED.test(short);
 /** Link words: a study that only found a link can't show cause. */
 export const SAYS_LINK = /\b(linked|associated|association|tied to|correlat\w*|connection)\b/i;
 

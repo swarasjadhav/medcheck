@@ -237,3 +237,95 @@ select pg_temp.check((select note from public.draft_reviews where draft_id = '88
 select pg_temp.check((select status from public.claim_drafts where id = '88888888-8888-8888-8888-888888888888') = 'published', 'volunteer sees their draft was published');
 reset role;
 \echo ALL RLS CHECKS PASSED
+
+-- Research records and the monitor (0013)
+insert into public.research_records (normalized_claim, claim_text, evidence) values ('a claim', 'A claim', '{}');
+insert into public.claim_watch (claim_id) values ('pub-claim');
+insert into public.research_alerts (claim_id, kind, pmid, title) values ('pub-claim', 'retracted', '1', 'T');
+select pg_temp.expect_error($q$insert into public.research_alerts (claim_id, kind, pmid, title) values ('pub-claim', 'retracted', '1', 'T')$q$, 'the same alert twice');
+select pg_temp.check((select count(*) from public.claim_history where claim_id = 'pub-claim' and kind = 'published') = 1, 'publishing a claim is written to its history');
+update public.claims set verdict = 'strong', revision = revision + 1 where id = 'pub-claim';
+select pg_temp.check((select count(*) from public.claim_history where claim_id = 'pub-claim' and old_verdict = 'limited' and new_verdict = 'strong') = 1, 'a changed rating is written to its history');
+set role anon;
+select pg_temp.check((select count(*) from public.claim_history where claim_id = 'pub-claim') = 2, 'anon reads the history of a published claim');
+select pg_temp.check((select count(*) from public.claim_history where claim_id = 'old-claim') = 0, 'anon cannot read the history of a retired claim');
+select pg_temp.expect_error($q$select * from public.research_records$q$, 'anon read research records');
+select pg_temp.expect_error($q$select * from public.research_alerts$q$, 'anon read alerts');
+select pg_temp.expect_error($q$select * from public.claim_watch$q$, 'anon read watch list');
+select pg_temp.expect_error($q$select * from public.ai_work$q$, 'anon read work in progress');
+select pg_temp.expect_error($q$insert into public.claim_history (claim_id, kind) values ('pub-claim', 'updated')$q$, 'anon write history');
+reset role;
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+select pg_temp.check((select count(*) from public.research_alerts) = 0, 'stranger sees no alerts');
+select pg_temp.check((select count(*) from public.research_records) = 0, 'stranger sees no research records');
+update public.research_alerts set status = 'done';
+select pg_temp.expect_error($q$insert into public.research_alerts (claim_id, kind, pmid, title) values ('pub-claim', 'new_study', '2', 'T')$q$, 'stranger add alert');
+select pg_temp.expect_error($q$insert into public.ai_work (key) values ('x')$q$, 'signed-in person blocks an answer');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+select pg_temp.check((select status from public.research_alerts where pmid = '1') = 'new', 'stranger could not close an alert');
+update public.research_alerts set status = 'done' where pmid = '1';
+select pg_temp.check((select status from public.research_alerts where pmid = '1') = 'done', 'team closes an alert');
+select pg_temp.expect_error($q$update public.research_alerts set title = 'x'$q$, 'team rewrite an alert');
+select pg_temp.expect_error($q$select public.log_claim_change()$q$, 'app calls the history trigger');
+reset role;
+
+-- Review > Paused claims: the team puts a paused claim back through a draft and an approval, or rejects it
+insert into public.claims (id, claim, verdict, short, explanation, limitations, would_change, status, ai_assisted, checked_by) values
+  ('paused-one', 'A paused claim here', 'unclear', 's', 'e', 'l', 'w', 'paused', true, 'ai_checker'),
+  ('paused-two', 'Another paused claim', 'unclear', 's', 'e', 'l', 'w', 'paused', true, 'ai_checker');
+set role anon;
+select pg_temp.check((select count(*) from public.claims where id like 'paused-%') = 0, 'anon cannot see paused claims');
+reset role;
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+update public.claims set status = 'published' where id = 'paused-one';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+select pg_temp.check((select count(*) from public.claims where id like 'paused-%' and status = 'paused') = 2, 'team sees paused claims, and a stranger could not change one');
+insert into public.claim_drafts (id, claim_id, content, origin, status) values
+  ('7a7a7a7a-7777-4777-8777-777777777777', 'paused-one',
+   '{"claim":"A paused claim here","aliases":[],"verdict":"contradicts","short":"fixed","explanation":"e","limitations":"l","would_change":"w","caution":"","sources":[{"title":"T","url":"https://pubmed.ncbi.nlm.nih.gov/7/","pmid":"7","year":2020}]}', 'ai', 'in_review');
+select pg_temp.expect_error($q$select public.publish_draft('7a7a7a7a-7777-4777-8777-777777777777')$q$, 'put a paused claim back with no approval');
+insert into public.draft_reviews (draft_id, decision, note) values ('7a7a7a7a-7777-4777-8777-777777777777', 'approve', null);
+select pg_temp.check(public.publish_draft('7a7a7a7a-7777-4777-8777-777777777777') = 'paused-one', 'an approved paused claim goes back');
+select pg_temp.check((select status = 'published' and checked_by = 'team' and ai_assisted and verdict = 'contradicts' and short = 'fixed' from public.claims where id = 'paused-one'), 'it is marked as checked by the team, with the fix');
+update public.claims set status = 'retired' where id = 'paused-two' and status = 'paused';
+select pg_temp.check((select status from public.claims where id = 'paused-two') = 'retired', 'team rejects a paused claim');
+reset role;
+
+-- Review > Paused claims, "Approve all": only the team, and the claims stay marked as not checked by a person
+insert into public.claims (id, claim, verdict, short, explanation, limitations, would_change, status, ai_assisted, checked_by) values
+  ('bulk-one', 'First of many claims', 'unclear', 's', 'e', 'l', 'w', 'paused', true, 'ai_checker'),
+  ('bulk-two', 'Second of many claims', 'unclear', 's', 'e', 'l', 'w', 'paused', true, 'ai_checker');
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+update public.claims set status = 'published' where id in ('bulk-one', 'bulk-two') and status = 'paused' and checked_by = 'ai_checker';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+select pg_temp.check((select count(*) from public.claims where id like 'bulk-%' and status = 'paused') = 2, 'a stranger cannot approve many claims');
+update public.claims set status = 'published' where id in ('bulk-one', 'bulk-two') and status = 'paused' and checked_by = 'ai_checker';
+select pg_temp.check((select count(*) from public.claims where id like 'bulk-%' and status = 'published' and checked_by = 'ai_checker' and ai_assisted) = 2, 'the team approves many claims, still marked Summarized by AI');
+select pg_temp.expect_error($q$update public.claims set checked_by = 'team' where id = 'bulk-one'$q$, 'team changes who checked a claim by hand');
+update public.claims set status = 'paused' where id in ('bulk-one', 'bulk-two') and status = 'published' and checked_by = 'ai_checker';
+select pg_temp.check((select count(*) from public.claims where id like 'bulk-%' and status = 'paused') = 2, 'undo takes them out again');
+reset role;
+
+-- "Add a claim" (api/submit-claim.ts): the server saves it as a draft with origin 'request'. Only the
+-- team sees it, and it can't be published until the answer is written and approved.
+insert into public.claim_drafts (id, claim_id, origin, status, created_by, content) values
+  ('8b8b8b8b-8888-4888-8888-888888888888', 'added-by-a-user', 'request', 'in_review', '00000000-0000-0000-0000-00000000000c',
+   '{"claim":"A claim someone added","aliases":[],"verdict":"strong","short":"","explanation":"","limitations":"","would_change":"","caution":null,"sources":[{"title":"T","url":"https://pubmed.ncbi.nlm.nih.gov/8/","pmid":"8","year":2020,"opened":true}],"submission":{"rating":"strong","note":"my note"}}');
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+select pg_temp.check((select count(*) from public.claim_drafts where claim_id = 'added-by-a-user') = 0, 'the sender cannot read or change the draft');
+select pg_temp.expect_error($q$insert into public.claim_drafts (claim_id, origin, status, content) values ('sneaky-claim', 'request', 'in_review', '{}')$q$, 'skip the server and its checks');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+insert into public.draft_reviews (draft_id, decision, note) values ('8b8b8b8b-8888-4888-8888-888888888888', 'approve', null);
+select pg_temp.expect_error($q$select public.publish_draft('8b8b8b8b-8888-4888-8888-888888888888')$q$, 'publish an added claim with no answer written');
+update public.claim_drafts set content = content || '{"verdict":"unclear","short":"s","explanation":"e","limitations":"l","would_change":"w"}' where claim_id = 'added-by-a-user';
+select pg_temp.expect_error($q$select public.publish_draft('8b8b8b8b-8888-4888-8888-888888888888')$q$, 'publish after an edit with no new approval');
+insert into public.draft_reviews (draft_id, decision, note) values ('8b8b8b8b-8888-4888-8888-888888888888', 'approve', null);
+select pg_temp.check(public.publish_draft('8b8b8b8b-8888-4888-8888-888888888888') = 'added-by-a-user', 'the team publishes it');
+reset role;
+set role anon;
+select pg_temp.check((select verdict = 'unclear' and checked_by = 'team' and not ai_assisted and position('my note' in c::text) = 0 from public.claims c where id = 'added-by-a-user'), 'everyone sees the team''s rating and answer, not the sender''s note');
+reset role;

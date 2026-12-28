@@ -57,7 +57,7 @@ test("the checker's diagnosis or treatment-choice sorting fails the draft", () =
   const note = { pmid: "11111111", design: "systematic_review_meta_analysis", humans: true, sample_size: null, direction: "supports", relevant: true } as const;
   for (const category of ["diagnosis", "treatment_choice", "symptoms_or_results"] as const) {
     const draft = { rating: "limited", short: "", readers: { first: [note], second: [note], second_category: category } } as never;
-    const { reasons } = judge({ sentences: [], problems: ["none"] }, draft, 0);
+    const { reasons } = judge({ sentences: [], reads_as: "claim_holds", problems: [], reads_as_why: "" }, draft, 0);
     assert.ok(reasons.some((r) => r.includes("sorted it as")), category);
   }
 });

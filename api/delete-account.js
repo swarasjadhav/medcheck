@@ -2,7 +2,7 @@
 //
 // Deletes the signed-in person's MedCheck account and everything tied to it.
 // Saved claims are removed automatically because the saved_claims table uses
-// "on delete cascade" (see supabase/schema.sql).
+// "on delete cascade" (see supabase/schema.sql). Claims they added stay, without their name or school.
 //
 // This runs on Vercel's servers, not in the app, because deleting a user needs
 // Supabase's SECRET key. Never put that key in the app or in any VITE_ variable.
@@ -48,6 +48,18 @@ export default async function handler(req, res) {
   if (error || !data || !data.user) {
     return res.status(401).json({ error: "Please sign in again, then try deleting your account." });
   }
+
+  // The name and school typed in "Add a claim" are inside the draft, so they are taken out first.
+  // If that fails, nothing is deleted and the person can try again.
+  const { data: added, error: addedError } = await admin.from("claim_drafts").select("id, content").eq("origin", "request").eq("created_by", data.user.id);
+  let cleared = !addedError;
+  for (const d of added || []) {
+    if (!d.content?.submission) continue;
+    const { name: _name, school: _school, ...submission } = d.content.submission;
+    const { error: e } = await admin.from("claim_drafts").update({ content: { ...d.content, submission } }).eq("id", d.id);
+    if (e) cleared = false;
+  }
+  if (!cleared) return res.status(500).json({ error: "Couldn't delete your account. Please try again in a few minutes." });
 
   const { error: deleteError } = await admin.auth.admin.deleteUser(data.user.id);
   if (deleteError) {

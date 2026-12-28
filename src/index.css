@@ -3029,3 +3029,29 @@ details[open] > summary::after {
 .add-emergency .add-actions {
   justify-content: flex-start;
 }
+
+/* A search with no rating: how much research there is, what the studies said, and asking the team. */
+.closest-claim .claim-row { margin: 0; }
+.closest-claim > .meta { margin: 0; }
+.evidence-sum { padding: 16px 18px; margin: 0 0 24px; }
+.evidence-sum h3, .get-checked h3 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.3px; color: var(--c-text); }
+.evidence-sum ul { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 10px; }
+.evidence-sum li { display: flex; align-items: baseline; gap: 12px; }
+.evidence-sum li > b { min-width: 32px; text-align: right; font-size: 22px; line-height: 1.1; color: var(--c-primary); font-variant-numeric: tabular-nums; }
+.evidence-sum li strong { display: block; font-weight: 600; color: var(--c-text); }
+.evidence-sum p { margin: 0; color: var(--c-body); }
+.evidence-sum p.meta { margin-top: 8px; color: var(--c-muted); }
+.study-findings { margin: 0 0 24px; }
+.study-findings ul { list-style: none; margin: 0 0 8px; padding: 0; }
+.study-findings li { padding: 14px 18px; }
+.study-findings li + li { border-top: 1px solid var(--c-border); }
+.study-findings .kind { display: flex; align-items: center; gap: 6px; }
+.study-findings blockquote { margin: 6px 0 8px; font-size: 15.5px; line-height: 1.5; color: var(--c-text); }
+.study-findings a { font-size: 13px; font-weight: 600; line-height: 1.4; color: var(--c-primary); }
+.study-findings > .meta { margin: 0; }
+.get-checked { display: flex; gap: 14px; padding: 16px; margin: 0 0 24px; }
+.get-checked .status-icon { flex-shrink: 0; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 12px; background: var(--c-selected); color: var(--c-primary); }
+.get-checked p { margin: 3px 0 12px; font-size: 14.5px; line-height: 1.5; color: var(--c-muted); }
+.get-checked[role="status"] p { margin-bottom: 0; }
+.get-checked p.error { margin: 10px 0 0; color: var(--c-rust); }
+.chat .study-findings ul, .chat .evidence-sum, .chat .article-list { box-shadow: none; border: 1px solid var(--c-border); }

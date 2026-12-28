@@ -1,4 +1,4 @@
-// The topics on the Feed. They're worked out on the device from each claim's own words, so a newly
+// The topics people browse by. They're worked out on the device from each claim's own words, so a newly
 // approved claim lands in the right place without anyone filing it. A claim can be in two topics.
 // `match` is tested on the claim, and on the other ways people word it only when that finds nothing.
 export const CATEGORIES = [
@@ -9,7 +9,8 @@ export const CATEGORIES = [
   { id: "medicine", label: "Medicines and vaccines", match: /\b(vaccin\w*|mmr|antibiotics?|medicines?|medications?|painkillers?|ibuprofen|aspirin|autism)\b/i },
   { id: "eyes", label: "Eyes and vision", match: /\b(eyes?|eyesight|vision|nearsighted\w*|blue light|screens?|glasses to see)\b/i },
   { id: "mind", label: "Mind, mood and sleep", match: /\b(sleep\w*|mood|depression|anxiety|stress|hyperactiv\w*|brain|memory|focus|mental)\b/i },
-  { id: "body", label: "Skin, bones and body", match: /\b(skin|acne|hair|bones?|joints?|arthritis|knuckles?|growth|height|weight|metabolism|muscles?|ulcers?|stomach|heart|cancer|cholesterol|exercis\w*|gut|dehydrat\w*|teeth)\b/i },
+  { id: "beauty", label: "Beauty, skin and hair", match: /\b(beauty|skin\w*|acne|pimples?|hair|nails?|teeth|whiten\w*|collagen|wrinkles?|sunscreens?|sunburn|tanning|dandruff|botox|cosmetics?|makeup)\b/i },
+  { id: "body", label: "Bones, heart and body", match: /\b(bones?|joints?|arthritis|knuckles?|growth|height|weight|metabolism|muscles?|ulcers?|stomach|heart|cancer|cholesterol|exercis\w*|gut|dehydrat\w*)\b/i },
 ];
 
 /** The ids of the topics a claim belongs to. */

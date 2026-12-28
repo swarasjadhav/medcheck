@@ -26,6 +26,7 @@ test("every built-in claim lands in a topic, and a topic's name fits its claims"
   for (const t of TOPICS) assert.ok(categoriesOf(t).length > 0, t.claim);
   assert.deepEqual(categoriesOf({ claim: "The MMR vaccine causes autism" }), ["medicine"]);
   assert.deepEqual(categoriesOf({ claim: "Eating carrots dramatically improves your night vision" }), ["food", "eyes"]);
+  assert.deepEqual(categoriesOf({ claim: "Coffee stains your teeth" }), ["drinks", "beauty"]);
   // Other wordings count only when the claim's own words match nothing.
   assert.deepEqual(categoriesOf({ claim: "Coffee stunts your growth", aliases: ["is coffee bad for your sleep"] }), ["drinks", "body"]);
   assert.deepEqual(categoriesOf({ claim: "A new claim", aliases: ["does it help you sleep"] }), ["mind"]);

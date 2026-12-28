@@ -25,7 +25,7 @@
 // (claude.ts): makeGen(), draftModel() and checkerModel() pick it when CLAUDE_TEAM_DRAFTS=true.
 import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import { z } from "zod";
-import { CLAUDE_CHECKER_MODEL, CLAUDE_DRAFT_MODEL, claudeCostUsd, claudeReady, friendlyClaudeError, makeClaudeGen } from "./claude.js";
+import { CLAUDE_CHECKER_MODEL, CLAUDE_DRAFT_MODEL, claudeCostUsd, claudePublicReady, claudeReady, friendlyClaudeError, makeClaudeGen } from "./claude.js";
 
 /** US dollars per million tokens: [input, output]. Thinking tokens are billed as output. */
 export const GEMINI_PRICES: Record<string, [number, number]> = {
@@ -203,15 +203,15 @@ export function paced(inner: GenFn, opts: PaceOptions = {}): GenFn {
 }
 
 /** True only when Gemini is deliberately switched on and has a key. Off by default; see the top of this file.
- *  Also false while Claude is on for the team, so a visitor feature can never reach Claude through makeGen(). */
-export const geminiReady = () => !claudeReady() && process.env.GEMINI_ENABLED === "true" && Boolean(process.env.GEMINI_API_KEY);
+ *  Also false while Claude is on, so no other visitor feature can reach Claude through makeGen(). */
+export const geminiReady = () => !claudeReady() && !claudePublicReady() && process.env.GEMINI_ENABLED === "true" && Boolean(process.env.GEMINI_API_KEY);
 /** For the team-only tools: whichever AI service is switched on. */
 export const teamAiReady = () => claudeReady() || geminiReady();
 export const GEMINI_PAUSED = "MedCheck's AI is paused while the team chooses a new AI service.";
 
 export function makeGen(apiKey = process.env.GEMINI_API_KEY, pace: PaceOptions = {}): GenFn {
   if (claudeReady()) return makeClaudeGen();
-  if (process.env.GEMINI_ENABLED !== "true") throw new Error(GEMINI_PAUSED);
+  if (claudePublicReady() || process.env.GEMINI_ENABLED !== "true") throw new Error(GEMINI_PAUSED);
   if (!apiKey) throw new Error("GEMINI_API_KEY isn't set.");
   return paced(rawGen(apiKey), pace);
 }

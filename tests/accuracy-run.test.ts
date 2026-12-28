@@ -138,3 +138,14 @@ test("the last full run is kept for a practice retest, and the copied results sa
   assert.match(text, /doesn't count toward passing/);
   assert.match(text, /\(retested\)/);
 });
+
+test("the waiting note goes away when the claim is tried again", async () => {
+  const seen: (string | null)[] = [];
+  let n = 0;
+  await runAccuracy({
+    cases: [{ claim: "a" }], sleep: async () => {},
+    call: async () => { if (n++ === 0) throw Object.assign(new Error("x"), { network: true }); return { claim: "a" }; },
+    onProgress: ({ waiting }) => seen.push(waiting),
+  });
+  assert.deepEqual(seen, [null, "connection", null]);
+});

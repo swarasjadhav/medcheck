@@ -37,8 +37,9 @@ import { PubMedBusy, runEvalCase } from "./_lib/accuracy.js";
 import { envSettings, pickTopics } from "./_lib/autodraft.js";
 import { IDEA_LIST_RUN, makeDraftJob } from "./_lib/draftjob.js";
 import { knownClaims } from "./_lib/dedupe.js";
-import { GEMINI_PAUSED, teamAiReady, friendlyGeminiError, isDailyLimit, isGoogleServerError, isRateLimit, isTimeout, makeGen } from "./_lib/gemini.js";
+import { GEMINI_PAUSED, teamAiReady, friendlyGeminiError, isDailyLimit, isGoogleServerError, isRateLimit, isTimeout, geminiCostUsd, makeGen, type GenFn } from "./_lib/gemini.js";
 import { claudeReady } from "./_lib/claude.js";
+import { alreadySummarized } from "./_lib/summary-store.js";
 import { findPopularClaims, pagesForToday, parsePageList } from "./_lib/popular.js";
 import { adminClient, isTeamMember, startPost, userFromRequest } from "./_lib/server.js";
 import { appBudgetUsd } from "./_lib/budget.js";
@@ -82,8 +83,11 @@ async function batch(admin: SupabaseClient, req: VercelRequest, res: VercelRespo
     knownClaims(admin),
     lines("claim-ideas.txt"),
   ]);
-  // Visitors' own words are never sent to Claude (api/_lib/claude.ts), so their requests are left out.
-  const requests = (claudeReady() ? [] : reqRows ?? []).map((r) => r.claim_text as string);
+  // Visitors' own words aren't sent to Claude (api/_lib/claude.ts), so with Claude on only the requests
+  // it already summarized, for someone who agreed to that, are drafted.
+  const asked = (reqRows ?? []).map((r) => r.claim_text as string);
+  const agreed = claudeReady() ? await alreadySummarized(admin, asked) : null;
+  const requests = agreed ? asked.filter((c) => agreed.has(c)) : asked;
 
   let popular: string[] = [];
   if (pickTopics(requests, [], known, count).length < count) {
@@ -112,19 +116,54 @@ async function ideas(admin: SupabaseClient, res: VercelResponse) {
   });
 }
 
+// Vercel cuts a function off at 300 seconds, with no answer and no record of the cost. So no new AI call
+// starts late, and the answer goes out before that.
+const LAST_CALL_MS = 240_000, ANSWER_BY_MS = 285_000;
+class TooSlow extends Error {
+  constructor() { super("The AI took too long on this claim."); }
+}
+
 async function accuracy(admin: SupabaseClient, req: VercelRequest, res: VercelResponse) {
   const index = req.body?.index;
   if (!Number.isInteger(index) || index < 0 || index >= EVAL_CASES.length) return res.status(400).json({ error: "Unknown test case." });
+  const started = Date.now();
+  // What each call cost and how long it took, counted here so a claim that fails is counted too.
+  let spent = 0;
+  const steps: string[] = [];
+  const timed = (gen: GenFn): GenFn => async (ask) => {
+    if (Date.now() - started > LAST_CALL_MS) throw new TooSlow();
+    const from = Date.now();
+    const secs = () => `${Math.round((Date.now() - from) / 1000)}s`;
+    try {
+      const out = await gen(ask);
+      spent += geminiCostUsd(ask.model, { input: out.usage.input_tokens, output: out.usage.output_tokens });
+      steps.push(`${ask.model} ${secs()}, ${out.usage.input_tokens} in, ${out.usage.output_tokens} out`);
+      return out;
+    } catch (e) {
+      steps.push(`${ask.model} ${secs()}, failed`);
+      throw e;
+    }
+  };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const record = async () => {
+    clearTimeout(timer);
+    console.log(`accuracy claim ${index + 1}: ${Math.round((Date.now() - started) / 1000)}s, $${spent.toFixed(3)}: ${steps.join("; ")}`);
+    if (spent) await admin.rpc("add_ai_spend", { p_cost_usd: spent });
+  };
   try {
     // A practice retest sends back the PMIDs the earlier run found, so the claim is rated from the same studies.
     const raw = req.body?.pmids;
     const pmids = Array.isArray(raw) ? raw.map(String).filter((p) => /^\d{1,9}$/.test(p)).slice(0, 60) : undefined;
-    const row = await runEvalCase(EVAL_CASES[index], makeGen(undefined, { retryBudgetMs: 150_000 }), { pmids });
-    // The test's cost is recorded with the rest of the day's AI spending.
-    await admin.rpc("add_ai_spend", { p_cost_usd: row.cost_usd });
-    return res.status(200).json({ row, total: EVAL_CASES.length });
+    const row = await Promise.race([
+      runEvalCase(EVAL_CASES[index], timed(makeGen(undefined, { retryBudgetMs: 150_000 })), { pmids }),
+      new Promise<never>((_, no) => { timer = setTimeout(() => no(new TooSlow()), ANSWER_BY_MS); }),
+    ]);
+    await record();
+    return res.status(200).json({ row: { ...row, secs: Math.round((Date.now() - started) / 1000) }, total: EVAL_CASES.length });
   } catch (e) {
     console.error("accuracy test case failed", e);
+    await record();
+    if (e instanceof TooSlow) return res.status(503).json({ error: e.message, retry: true, reason: "slow" });
     // PubMed busy or down: the Review screen waits a minute and runs this claim again by itself,
     // so a PubMed outage never shows up as "no evidence".
     if (e instanceof PubMedBusy) return res.status(503).json({ error: `${e.message} Try again in a few minutes.`, retry: true, reason: "pubmed" });

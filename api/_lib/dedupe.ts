@@ -12,7 +12,8 @@ export async function knownClaims(admin: SupabaseClient): Promise<Known> {
     admin.from("claims").select("id, claim, aliases").limit(10000),
     admin.from("claim_drafts").select("claim_id, content").neq("status", "rejected").limit(10000),
     // Questions the AI already tried in the last 30 days, answered or not.
-    admin.from("ai_drafts").select("normalized_claim")
+    // Short summaries (summary-store.ts) aren't drafts, so they don't stop a claim being drafted.
+    admin.from("ai_drafts").select("normalized_claim").not("normalized_claim", "like", "summary:%")
       .gte("created_at", new Date(Date.now() - 30 * 86_400_000).toISOString()).limit(10000),
   ]);
   const texts = new Set<string>();

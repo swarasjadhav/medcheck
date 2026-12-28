@@ -118,8 +118,8 @@ export function stripIds(t: string): string {
     .replace(/^[a-z]/, (c) => c.toUpperCase());
 }
 
-const clean = (t: string) => noDashes(stripIds(t.replace(/\s+/g, " ").trim()));
-const safe = (t: string) => t.length > 0 && t.length <= 450 && !DOSE_OR_ADVICE_TEXT.test(t);
+export const clean = (t: string) => noDashes(stripIds(t.replace(/\s+/g, " ").trim()));
+export const safe = (t: string) => t.length > 0 && t.length <= 450 && !DOSE_OR_ADVICE_TEXT.test(t);
 
 /** Code checks on the AI's answer: only sources code found, summaries only for sources about the
  *  claim, nothing that reads as a dose or advice, and every overall line cites a kept source. Pure. */

@@ -8,6 +8,7 @@ import { isLink, tidyPaste } from "../src/lib/search-input.js";
 import { evidenceChanges, loadHistory, newestClaims, newestStudies, ratingCounts } from "../src/lib/radar.js";
 import { topLinks } from "../src/lib/research-view.js";
 import { categoriesOf, groupByCategory } from "../src/lib/categories.js";
+import { feedSlides } from "../src/lib/feed.js";
 import { provenance } from "../src/lib/provenance.js";
 import { studyKinds } from "../src/lib/study-kinds.js";
 import { TOPICS } from "../src/topics-data.js";
@@ -106,4 +107,12 @@ test("the welcome tour shows real claims with the ratings we give them", () => {
   assert.equal(shown.length, 4);
   for (const [, id, level] of shown) assert.equal(TOPICS.find((t) => t.id === id)?.verdict, level, id);
   assert.ok(source.includes(TOPICS.find((t) => t.id === "knuckle-cracking-arthritis")!.short));
+});
+
+test("the Feed swipes through every claim once, and never answers today's myth before asking it", () => {
+  const [a, b, c, d] = ["a", "b", "c", "d"].map((id) => ({ id }));
+  const names = (list: { kind: string; topic?: { id: string } }[]) => list.map((s) => s.topic?.id ?? s.kind);
+  assert.deepEqual(names(feedSlides([a, b, c, d], a)), ["b", "c", "myth", "d", "a", "end"]);
+  assert.deepEqual(names(feedSlides([a, b])), ["a", "b", "end"]);
+  assert.deepEqual(names(feedSlides([a], a)), ["myth", "a", "end"]);
 });

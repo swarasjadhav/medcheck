@@ -255,8 +255,8 @@ export const secondaryButton = {
   border: `1px solid ${COLORS.border}`,
 };
 
-// Bookmark button.
-export function SaveButton({ topic, saved, onToggle, compact = false }) {
+// Bookmark button. `rail`: a round icon with its name under it, on a Feed card.
+export function SaveButton({ topic, saved, onToggle, compact = false, rail = false }) {
   const Icon = saved && !compact ? BookmarkCheck : Bookmark;
   return (
     <button
@@ -264,10 +264,10 @@ export function SaveButton({ topic, saved, onToggle, compact = false }) {
       onClick={() => onToggle(topic.id)}
       aria-pressed={saved}
       aria-label={saved ? `Saved: ${topic.claim}. Tap to remove.` : `Save: ${topic.claim}`}
-      className={compact ? "icon-button" : undefined}
-      style={compact ? undefined : { ...secondaryButton, padding: "0 14px", ...(saved && { background: COLORS.selected, color: COLORS.primary }) }}
+      className={rail ? "rail-button" : compact ? "icon-button" : undefined}
+      style={compact || rail ? undefined : { ...secondaryButton, padding: "0 14px", ...(saved && { background: COLORS.selected, color: COLORS.primary }) }}
     >
-      <Icon size={compact ? 19 : 16} aria-hidden="true" />
+      {rail ? <span><Icon size={20} aria-hidden="true" /></span> : <Icon size={compact ? 19 : 16} aria-hidden="true" />}
       {!compact && (saved ? "Saved" : "Save")}
     </button>
   );
@@ -275,7 +275,7 @@ export function SaveButton({ topic, saved, onToggle, compact = false }) {
 
 // Shares the claim's link: opens the phone's share sheet when there is one,
 // otherwise copies the link and says so.
-export function ShareButton({ topic }) {
+export function ShareButton({ topic, rail = false }) {
   const [status, setStatus] = useState("");
   const timer = useRef(null);
 
@@ -306,6 +306,14 @@ export function ShareButton({ topic }) {
     }
   };
 
+  if (rail) {
+    return (
+      <button type="button" onClick={share} aria-label={`Share the evidence for: ${topic.claim}`} className="rail-button">
+        <span><Share2 size={20} aria-hidden="true" /></span>
+        <span role="status">{status || "Share"}</span>
+      </button>
+    );
+  }
   return (
     <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
       <span role="status" aria-live="polite" style={{ fontFamily: SANS, fontSize: 12, color: COLORS.teal }}>

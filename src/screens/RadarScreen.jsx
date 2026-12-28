@@ -93,9 +93,9 @@ export default function RadarScreen({ topics, onOpenTopic, isSaved, onBack }) {
   return (
     <div className="page">
       <BackButton onClick={onBack} />
-      <ScreenTitle title="What's new in the evidence" subtitle="Newly checked claims, recent studies and ratings that changed." />
+      <ScreenTitle title="What's new in the evidence" subtitle="New claims, recent studies and ratings that changed." />
       <div>
-        <Section id="radar-spread" title="Where the evidence stands" note={`The ratings of all ${topics.length} claims we've checked.`}>
+        <Section id="radar-spread" title="Where the evidence stands" note={`The ratings of all ${topics.length} claims in MedCheck, including the ones still under review.`}>
           <div className="card" style={{ padding: 18 }}><Spread topics={topics} /></div>
         </Section>
 
@@ -104,7 +104,7 @@ export default function RadarScreen({ topics, onOpenTopic, isSaved, onBack }) {
         </Section>
 
         {claims.length > 0 && (
-          <Section id="radar-claims" title="Newly checked claims">
+          <Section id="radar-claims" title="New claims">
             {(all ? claims : claims.slice(0, FIRST)).map(({ topic, at }) => (
               <ClaimRow key={topic.id} topic={topic} onOpen={onOpenTopic} note={shortDate(at)} />
             ))}
@@ -113,7 +113,7 @@ export default function RadarScreen({ topics, onOpenTopic, isSaved, onBack }) {
         )}
 
         {studies.length > 0 && (
-          <Section id="radar-studies" title="Newest studies behind our ratings" note="The most recent papers our checked claims cite, and what each one is part of.">
+          <Section id="radar-studies" title="Newest studies behind our ratings" note="The most recent papers our claims cite, and what each one is part of.">
             <div className="card entries">{studies.map(({ topic, source }) => (
               <div key={source.pmid} className="entry">
                 <div className="meta" style={{ marginBottom: 4 }}>{[source.year, source.type, source.publisher].filter(Boolean).join(" · ")}</div>

@@ -14,6 +14,7 @@
 // The chat has no memory between questions on purpose: each question is checked on its own.
 import React, { useEffect, useRef, useState } from "react";
 import { Activity, ArrowUp, BadgeCheck, Bot, CupSoda, Lightbulb, MessageCircleQuestion, RotateCcw, Sparkles } from "lucide-react";
+import { provenance } from "../lib/provenance.js";
 import { callApi } from "../lib/api.js";
 import { answerFor } from "../lib/match.js";
 import { sameClaims } from "../lib/search.js";
@@ -316,7 +317,7 @@ function BotReply({ m, topics, user, onOpenTopic, onGoToAccount, onAgree, onCanc
   if (m.kind === "reviewed") {
     return (
       <>
-        <p style={{ margin: "0 0 12px", color: COLORS.dark, fontWeight: 600 }}>Good news, our team has already checked this one!</p>
+        <p style={{ margin: "0 0 12px", color: COLORS.dark, fontWeight: 600 }}>{provenance(m.results[0]).kind === "team" ? "Good news, our team has already checked this one!" : "MedCheck has this one, but it's still under review. An AI summarized it."}</p>
         <p style={{ margin: "0 0 10px" }}>{m.results[0].short}</p>
         {rows(m.results)}
         <p style={{ margin: "6px 0 0", fontSize: 13, color: COLORS.muted }}>Tap the claim to see the evidence and sources.</p>

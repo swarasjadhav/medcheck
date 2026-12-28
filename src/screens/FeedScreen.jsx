@@ -134,7 +134,7 @@ export default function FeedScreen({ topics, onOpenTopic, onBrowse, isSaved, onT
             return (
               <Slide key="end" label="The end">
                 <div className="slide-body">
-                  <h2>That's every claim{filtered ? " here" : " we've checked"}.</h2>
+                  <h2>That's every claim{filtered ? " here" : " we have"}.</h2>
                   <p className="slide-short">Heard something else? Search for it, or send it to our team to check.</p>
                   <button type="button" className="slide-open" onClick={onBrowse}><Search size={17} aria-hidden="true" /> Search or pick a topic</button>
                   <button type="button" className="slide-again" onClick={onAddClaim}><CirclePlus size={16} aria-hidden="true" /> Add a claim</button>

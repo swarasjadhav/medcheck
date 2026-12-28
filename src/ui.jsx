@@ -206,6 +206,7 @@ export function ClaimRow({ topic, onOpen, trailing, note }) {
         </span>
         <span style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "6px 12px" }}>
           <RatingBadge level={topic.verdict} />
+          {provenance(topic).kind === "ai" && <span className="meta">Under review</span>}
           {note && <span className="meta">{note}</span>}
         </span>
       </button>

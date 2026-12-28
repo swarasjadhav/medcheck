@@ -2011,6 +2011,9 @@ html:has(body.intro) {
   .spot-grid {
     grid-template-columns: repeat(2, 1fr);
   }
+  .spot-grid > .spot:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
 }
 .spot {
   padding: 22px 24px 26px;
@@ -2424,4 +2427,12 @@ html:has(body.intro) {
 }
 .award-link:hover {
   color: var(--dark);
+}
+
+/* The phone pictures fill their frame. This small logo inside the drawn phone must not. */
+.phone-drawn .chat-top img {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  aspect-ratio: auto;
 }

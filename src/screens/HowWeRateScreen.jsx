@@ -13,13 +13,17 @@ const REVIEW_STEPS = [
   "Every page lists its sources, its limitations, and what new evidence would change our conclusion.",
 ];
 
-// Shown only while AI summaries are switched on, so the page never describes something that isn't happening.
+// Claims with these labels stay in the app while AI is off, so what the labels mean is always shown.
+// LIVE_AI_STEPS are about new AI writing, so they show only while it's on.
 const AI_STEPS = [
   "Claims labeled \"Drafted with AI help, checked by the MedCheck team\" were first written by an AI that only summarizes its sources: PubMed studies and pages from trusted health organizations such as MedlinePlus, the CDC, the NHS and Mayo Clinic.",
   "Our rating rules, not the AI, pick the rating from what those sources found.",
   "Claims labeled \"Summarized by AI\" were also written by an AI. Our team chose to put them in the app, but no one has checked them line by line.",
+  "A claim that no one has checked line by line is taken down after two reports.",
+];
+const LIVE_AI_STEPS = [
   "A second AI checks new drafts against their sources. Then a person on our team decides if a claim goes in the app.",
-  "The AI never writes about diagnoses, treatment choices, medicines, doses, a person's own symptoms or test results, or emergencies. Those go to our team. A claim is taken down after two reports.",
+  "The AI never writes about diagnoses, treatment choices, medicines, doses, a person's own symptoms or test results, or emergencies. Those go to our team.",
 ];
 
 const paragraph = { fontFamily: SANS, fontSize: 15, lineHeight: 1.6, color: COLORS.body, margin: "0 0 14px" };
@@ -70,16 +74,12 @@ export default function HowWeRateScreen({ onBack }) {
           ))}
         </ol>
 
-        {aiOn && (
-          <>
-            <h2 className="section-heading" style={{ marginTop: 32 }}>Claims summarized by AI</h2>
-            <ul style={{ ...paragraph, paddingLeft: 20 }}>
-              {AI_STEPS.map((step) => (
-                <li key={step} style={{ marginBottom: 8 }}>{step}</li>
-              ))}
-            </ul>
-          </>
-        )}
+        <h2 className="section-heading" style={{ marginTop: 32 }}>Claims written with AI</h2>
+        <ul style={{ ...paragraph, paddingLeft: 20 }}>
+          {(aiOn ? [...AI_STEPS, ...LIVE_AI_STEPS] : [...AI_STEPS, "AI writing is off right now, so no new claims are being written this way."]).map((step) => (
+            <li key={step} style={{ marginBottom: 8 }}>{step}</li>
+          ))}
+        </ul>
 
         <h2 className="section-heading" style={{ marginTop: 32 }}>Why ratings can change</h2>
         <p style={paragraph}>

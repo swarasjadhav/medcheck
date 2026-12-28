@@ -39,12 +39,12 @@ export default function ScreenshotCheck({ user, onGoToAccount, onPick, compact =
     // Shown, not hidden, so people know the feature exists.
     return (
       <div style={{ fontFamily: SANS, fontSize: 13, color: COLORS.muted }}>
-        <button type="button" style={{ ...secondaryButton, minHeight: 44, opacity: 0.6, cursor: "default" }} disabled aria-describedby="shot-off" aria-label={compact ? "Check a screenshot of a post (paused)" : undefined}>
+        <button type="button" style={{ ...secondaryButton, minHeight: 44, opacity: 0.6, cursor: "default" }} disabled aria-describedby="shot-off" aria-label={compact ? "Check a screenshot of a post (off right now)" : undefined}>
           <ImageUp size={15} aria-hidden="true" style={{ marginRight: compact ? 0 : 6, verticalAlign: "-2px" }} />
           {!compact && "Check a screenshot of a post"}
         </button>
-        {!compact && <p id="shot-off" style={{ margin: "4px 0 0" }}>The screenshot checker is paused while we choose a new AI service. You can type the claim instead.</p>}
-        {compact && <span id="shot-off" className="sr-only">The screenshot checker is paused while we choose a new AI service.</span>}
+        {!compact && <p id="shot-off" style={{ margin: "4px 0 0" }}>The screenshot checker is off right now. You can type the claim instead.</p>}
+        {compact && <span id="shot-off" className="sr-only">The screenshot checker is off right now.</span>}
       </div>
     );
   }

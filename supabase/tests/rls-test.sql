@@ -252,6 +252,7 @@ select pg_temp.check((select count(*) from public.claim_history where claim_id =
 select pg_temp.expect_error($q$select * from public.research_records$q$, 'anon read research records');
 select pg_temp.expect_error($q$select * from public.research_alerts$q$, 'anon read alerts');
 select pg_temp.expect_error($q$select * from public.claim_watch$q$, 'anon read watch list');
+select pg_temp.expect_error($q$select * from public.ai_work$q$, 'anon read work in progress');
 select pg_temp.expect_error($q$insert into public.claim_history (claim_id, kind) values ('pub-claim', 'updated')$q$, 'anon write history');
 reset role;
 set role authenticated;
@@ -260,6 +261,7 @@ select pg_temp.check((select count(*) from public.research_alerts) = 0, 'strange
 select pg_temp.check((select count(*) from public.research_records) = 0, 'stranger sees no research records');
 update public.research_alerts set status = 'done';
 select pg_temp.expect_error($q$insert into public.research_alerts (claim_id, kind, pmid, title) values ('pub-claim', 'new_study', '2', 'T')$q$, 'stranger add alert');
+select pg_temp.expect_error($q$insert into public.ai_work (key) values ('x')$q$, 'signed-in person blocks an answer');
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
 select pg_temp.check((select status from public.research_alerts where pmid = '1') = 'new', 'stranger could not close an alert');
 update public.research_alerts set status = 'done' where pmid = '1';

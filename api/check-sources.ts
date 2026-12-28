@@ -20,6 +20,7 @@ import { efetch, NLM_CREDIT, pubmedUrl, studyTypeFromPubMed } from "./_lib/pubme
 import { claimEvidence } from "./_lib/claim-evidence.js";
 import { publicEvidence } from "./_lib/evidence.js";
 import { linksFrom, quickSearch } from "./_lib/quicklinks.js";
+import { shared } from "./_lib/once.js";
 import { questionKey } from "./_lib/same-question.js";
 import { adminClient, isTeamMember, startPost, userFromRequest } from "./_lib/server.js";
 
@@ -32,6 +33,21 @@ const CACHE_MS = 12 * 3_600_000;
 const cache = new Map<string, { at: number; found: Found }>();
 const PER_MINUTE = 20;
 const recent = new Map<string, number[]>();
+
+// Kept in the database too (research_records, migration 0013), so another copy of the server, or the
+// same one after a restart, finds it. A question about someone ("my son...") is never written down.
+const ABOUT_SOMEONE = /\b(i|i'm|i’m|i've|i’ve|me|my|mine|we|our|he|she|his|her)\b|@|\d{5,}/i;
+const listKey = (key: string) => `list:${key}`.slice(0, 300);
+type Admin = NonNullable<ReturnType<typeof adminClient>>;
+async function savedList(admin: Admin, key: string): Promise<{ at: number; found: Found } | null> {
+  const { data } = await admin.from("research_records").select("evidence, searched_at").eq("normalized_claim", listKey(key)).maybeSingle();
+  const at = Date.parse(data?.searched_at ?? "");
+  return data && Date.now() - at < CACHE_MS ? { at, found: data.evidence as Found } : null;
+}
+async function saveList(admin: Admin, key: string, claim: string, found: Found) {
+  if (ABOUT_SOMEONE.test(claim)) return;
+  await admin.from("research_records").upsert({ normalized_claim: listKey(key), claim_text: claim.slice(0, 300), evidence: found, searched_at: found.research.searched_at }, { onConflict: "normalized_claim" });
+}
 
 function tooMany(ip: string): boolean {
   const now = Date.now();
@@ -50,14 +66,18 @@ async function searchSources(req: VercelRequest, res: VercelResponse) {
       const key = questionKey(claim);
       const hit = cache.get(key);
       if (hit && Date.now() - hit.at < CACHE_MS) return hit.found;
-      const e = await quickSearch(claim);
-      const found = { links: linksFrom(e), research: publicEvidence(e) };
-      // A search that didn't finish is never kept: the next person gets a fresh try.
-      if (found.links.length && e.complete) {
-        if (cache.size > 2000) cache.clear();
-        cache.set(key, { at: Date.now(), found });
-      }
-      return found;
+      return shared(key, async () => {
+        const admin = adminClient();
+        const saved = admin ? await savedList(admin, key) : null;
+        const found = saved?.found ?? await (async () => { const e = await quickSearch(claim); return { links: linksFrom(e), research: publicEvidence(e) }; })();
+        // A search that didn't finish is never kept: the next person gets a fresh try.
+        if (found.links.length && found.research.complete) {
+          if (cache.size > 2000) cache.clear();
+          cache.set(key, { at: saved?.at ?? Date.now(), found });
+          if (admin && !saved) await saveList(admin, key, claim, found);
+        }
+        return found;
+      });
     });
     return res.status(out.http).json(out.body);
   } catch {

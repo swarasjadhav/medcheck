@@ -8,7 +8,8 @@ import { CONSENT_VERSION } from "./_lib/answer.js";
 import { autoPublish, saveAgentDraft, searchAutoPublishOn } from "./_lib/drafts.js";
 import { isKnown, knownClaims } from "./_lib/dedupe.js";
 import { geminiReady, makeGen } from "./_lib/gemini.js";
-import { adminClient, dailyBudgetUsd, startPost, userFromRequest } from "./_lib/server.js";
+import { adminClient, startPost, userFromRequest } from "./_lib/server.js";
+import { appBudgetUsd } from "./_lib/budget.js";
 import { makeFindSites, MAX_SITE_PAGES, readPage } from "./_lib/sites.js";
 import { checkSubmission, precheck } from "./_lib/submission.js";
 import { verifyDraft } from "./_lib/verify.js";
@@ -41,7 +42,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   // Counts as one of the person's daily AI uses, so one account can't flood the app.
   const limit = Math.max(0, Number(process.env.AI_DAILY_LIMIT_PER_USER ?? "3")) || 3;
-  const { data: ok, error } = await admin.rpc("take_ai_quota", { p_user: user.id, p_user_limit: limit, p_budget_usd: dailyBudgetUsd() });
+  const { data: ok, error } = await admin.rpc("take_ai_quota", { p_user: user.id, p_user_limit: limit, p_budget_usd: await appBudgetUsd(admin) });
   if (error || ok !== true) return res.status(429).json({ error: "You've reached today's limit for AI features. Try again tomorrow." });
 
   const gen = makeGen();

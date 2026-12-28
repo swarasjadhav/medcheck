@@ -19,7 +19,8 @@ import { IDEA_LIST_RUN, ideaErrorResponse, makeDraftJob } from "./_lib/draftjob.
 import { isKnown } from "./_lib/dedupe.js";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { adminClient, dailyBudgetUsd, isTeamMember, startPost, userFromRequest } from "./_lib/server.js";
+import { adminClient, isTeamMember, startPost, userFromRequest } from "./_lib/server.js";
+import { appBudgetUsd, monthLeftUsd } from "./_lib/budget.js";
 
 // One claim (draft and check) can take a few minutes.
 export const config = { maxDuration: 300 };
@@ -47,7 +48,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   // Team runs count against the app's daily budget, not a person's limit.
   const { data: allowed, error: qErr } = await admin.rpc("take_ai_quota", {
-    p_user: null, p_user_limit: 0, p_budget_usd: dailyBudgetUsd(),
+    p_user: null, p_user_limit: 0, p_budget_usd: await appBudgetUsd(admin),
   });
   if (qErr) return res.status(500).json({ error: "Couldn't check today's AI budget." });
   if (!allowed) return res.status(429).json({ error: "Today's AI budget is used up. It resets at midnight UTC." });
@@ -79,6 +80,9 @@ async function ideaListClaim(admin: NonNullable<ReturnType<typeof adminClient>>,
   const job = makeDraftJob(admin, makeGen(), IDEA_LIST_RUN);
   const cap = envSettings(process.env).ideaListBudgetUsd;
   const [totals, known] = await Promise.all([job.totals(), job.known()]);
+  if ((await monthLeftUsd(admin)) < ROOM_PER_CLAIM_USD) {
+    return res.status(429).json({ error: "This month's AI spending cap is reached. It starts again on the 1st, or raise AI_MONTHLY_BUDGET_USD in Vercel and redeploy.", spent_usd: totals.spent_usd });
+  }
   if (totals.spent_usd + ROOM_PER_CLAIM_USD > cap) {
     return res.status(429).json({ error: `The idea list's spending cap ($${cap}) is reached. Raise AI_IDEA_LIST_BUDGET_USD in Vercel and redeploy to go on.`, spent_usd: totals.spent_usd });
   }

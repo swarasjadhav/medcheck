@@ -10,12 +10,15 @@ import { costUsd, type AskFn } from "./agent.js";
 import { fetchFullText } from "./europepmc.js";
 import { efetch, type PubMedRecord } from "./pubmed.js";
 import { realDeps, research, type Evidence, type Paper, type ResearchDeps } from "./research.js";
+import { shared } from "./once.js";
 import { questionKey } from "./same-question.js";
 import { suggestTerms } from "./terms.js";
 import type { Assessment } from "./verdict.js";
 
 /** What the app may show: no abstracts, no page text. */
 export type PublicEvidence = Pick<Evidence, "searched_at" | "evaluated_at" | "complete" | "databases" | "coverage" | "queries"> & {
+  /** How the claim was read: each idea with the names searched for. Not in records saved before Dec 28, 2026. */
+  ideas?: string[][];
   papers: Paper[]; trials: number; more_papers: number;
 };
 export type StoredEvidence = Omit<Evidence, "records" | "others">;
@@ -31,7 +34,7 @@ export function publicEvidence(e: StoredEvidence, a?: Assessment | null): Public
   const shown = [...papers.filter((p) => p.read), ...papers.filter((p) => !p.read)].slice(0, MAX_SHOWN);
   return {
     searched_at: e.searched_at, ...(a ? { evaluated_at: a.evaluated_at } : e.evaluated_at ? { evaluated_at: e.evaluated_at } : {}),
-    complete: e.complete, databases: e.databases, coverage: e.coverage, queries: e.queries,
+    complete: e.complete, databases: e.databases, coverage: e.coverage, queries: e.queries, ideas: e.ideas,
     papers: shown, trials: e.trials.length, more_papers: papers.length - shown.length,
   };
 }
@@ -89,7 +92,10 @@ async function save(admin: SupabaseClient, e: Evidence): Promise<void> {
 }
 
 /** The evidence record for a claim: reused when it's fresh, searched for when it isn't. */
-export async function getEvidence(claim: string, deps: EvidenceDeps = {}): Promise<Evidence> {
+export function getEvidence(claim: string, deps: EvidenceDeps = {}): Promise<Evidence> {
+  return deps.fresh ? find(claim, deps) : shared(`evidence:${questionKey(claim)}`, () => find(claim, deps));
+}
+async function find(claim: string, deps: EvidenceDeps): Promise<Evidence> {
   const key = questionKey(claim);
   if (!deps.fresh) {
     const hit = memory.get(key);

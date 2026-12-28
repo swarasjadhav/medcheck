@@ -8,9 +8,9 @@ import { approveMany, bulkLists, suggestionFor, undoApproveMany } from "./lib/bu
 import { EVIDENCE_LEVELS } from "./evidence-levels.js";
 import { COLORS, LEVEL_COLORS, SANS, primaryButton, secondaryButton } from "./ui.jsx";
 
-const card = { background: COLORS.white, boxShadow: "var(--shadow)", borderRadius: 16, padding: 16, marginBottom: 16, fontFamily: SANS, fontSize: 14, lineHeight: 1.55, color: COLORS.body };
-const plural = (n) => `${n} ${n === 1 ? "claim" : "claims"}`;
-const rating = (v) => <span style={{ fontWeight: 600, color: LEVEL_COLORS[v]?.text }}>{EVIDENCE_LEVELS[v]?.label}</span>;
+export const card = { background: COLORS.white, boxShadow: "var(--shadow)", borderRadius: 16, padding: 16, marginBottom: 16, fontFamily: SANS, fontSize: 14, lineHeight: 1.55, color: COLORS.body };
+export const plural = (n) => `${n} ${n === 1 ? "claim" : "claims"}`;
+export const rating = (v) => <span style={{ fontWeight: 600, color: LEVEL_COLORS[v]?.text }}>{EVIDENCE_LEVELS[v]?.label}</span>;
 
 // What each button did is kept on this device, so Undo still works after a reload.
 const KEY = "medcheck.bulk.done";
@@ -22,10 +22,44 @@ const readDone = () => {
 };
 const keepDone = (v) => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* private mode */ } };
 
-export default function BulkApprove({ rows, onChanged }) {
-  const [kind, setKind] = useState(null); // "approve" | "fix"
+/** The ticked list for one bulk button, then one confirmation. Everything starts ticked. */
+export function BulkPick({ list, detail, keep, verb, busy, onRun }) {
   const [off, setOff] = useState([]); // unticked ids
   const [sure, setSure] = useState(false);
+  const ids = list.map((r) => r.id).filter((id) => !off.includes(id));
+  return (
+    <div style={{ marginTop: 14 }}>
+      <p style={{ margin: "0 0 8px", fontWeight: 600, color: COLORS.dark }}>{ids.length} of {list.length} ticked. {keep}</p>
+      <ul style={{ listStyle: "none", margin: "0 0 14px", padding: 0, maxHeight: 420, overflowY: "auto", border: `1px solid ${COLORS.border}`, borderRadius: 12 }}>
+        {list.map((r) => (
+          <li key={r.id} style={{ borderBottom: `1px solid ${COLORS.border}` }}>
+            <label style={{ display: "flex", gap: 12, alignItems: "flex-start", padding: "10px 12px", cursor: "pointer" }}>
+              <input type="checkbox" disabled={busy} checked={!off.includes(r.id)} onChange={(e) => { setSure(false); setOff(e.target.checked ? off.filter((x) => x !== r.id) : [...off, r.id]); }} style={{ width: 20, height: 20, marginTop: 1, flex: "none" }} />
+              <span style={{ minWidth: 0 }}>
+                <span style={{ display: "block", fontWeight: 600, color: COLORS.dark }}>{r.claim}</span>
+                {detail(r)}
+              </span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      {sure ? (
+        <div role="group" aria-label="Confirm">
+          <p style={{ margin: "0 0 10px", fontWeight: 600, color: COLORS.dark }}>Put {plural(ids.length)} in the app now? Everyone will be able to see {ids.length === 1 ? "it" : "them"} right away.</p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            <button type="button" autoFocus disabled={busy} onClick={() => onRun(ids)} style={{ ...primaryButton, opacity: busy ? 0.5 : 1 }}>{busy ? "Working…" : `Yes, put ${plural(ids.length)} in`}</button>
+            <button type="button" disabled={busy} onClick={() => setSure(false)} style={secondaryButton}>Cancel</button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" disabled={busy || !ids.length} onClick={() => setSure(true)} style={{ ...primaryButton, opacity: ids.length ? 1 : 0.5 }}>{verb} {plural(ids.length)}</button>
+      )}
+    </div>
+  );
+}
+
+export default function BulkApprove({ rows, onChanged }) {
+  const [kind, setKind] = useState(null); // "approve" | "fix"
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [skipped, setSkipped] = useState([]);
@@ -33,18 +67,17 @@ export default function BulkApprove({ rows, onChanged }) {
   const [note, setNote] = useState("");
   const lists = bulkLists(rows);
   const list = kind ? lists[kind] : [];
-  const ids = list.map((r) => r.id).filter((id) => !off.includes(id));
   if (!lists.approve.length && !lists.fix.length && !KINDS.some((k) => done[k].length) && !note) return null;
 
-  const open = (k) => { setKind(kind === k ? null : k); setOff([]); setSure(false); setError(""); setNote(""); setSkipped([]); };
+  const open = (k) => { setKind(kind === k ? null : k); setError(""); setNote(""); setSkipped([]); };
   const act = async (fn) => {
     setBusy(true);
     setError("");
-    try { await fn(); } catch (e) { setError(e.message || String(e)); } finally { setBusy(false); setSure(false); }
+    try { await fn(); } catch (e) { setError(e.message || String(e)); } finally { setBusy(false); }
   };
   const names = (list) => list.map((s) => ({ ...s, claim: rows.find((r) => r.id === s.id)?.claim || s.id }));
   const remember = (k, list) => { const next = { ...done, [k]: list }; keepDone(next); setDone(next); };
-  const run = () => act(async () => {
+  const run = (ids) => act(async () => {
     const out = kind === "fix" ? await callApi("team-tools", { action: "bulk-fix", ids }) : { done: await approveMany(supabase, ids), skipped: [] };
     const missed = kind === "approve" ? ids.filter((id) => !out.done.includes(id)).map((id) => ({ id, why: "It isn't paused any more." })) : out.skipped;
     remember(kind, [...new Set([...done[kind], ...out.done])]);
@@ -71,39 +104,25 @@ export default function BulkApprove({ rows, onChanged }) {
         {lists.fix.length > 0 && <button type="button" disabled={busy} aria-expanded={kind === "fix"} onClick={() => open("fix")} style={kind === "fix" ? primaryButton : secondaryButton}>Fix and approve all ({lists.fix.length})</button>}
       </div>
       {kind && list.length > 0 && (
-        <div style={{ marginTop: 14 }}>
-          <p style={{ margin: "0 0 8px", fontWeight: 600, color: COLORS.dark }}>{ids.length} of {list.length} ticked. Untick any you want to leave paused.</p>
-          <ul style={{ listStyle: "none", margin: "0 0 14px", padding: 0, maxHeight: 420, overflowY: "auto", border: `1px solid ${COLORS.border}`, borderRadius: 12 }}>
-            {list.map((r) => {
-              const s = suggestionFor(r);
-              const to = s?.edits?.verdict;
-              return (
-                <li key={r.id} style={{ borderBottom: `1px solid ${COLORS.border}` }}>
-                  <label style={{ display: "flex", gap: 12, alignItems: "flex-start", padding: "10px 12px", cursor: "pointer" }}>
-                    <input type="checkbox" disabled={busy} checked={!off.includes(r.id)} onChange={(e) => { setSure(false); setOff(e.target.checked ? off.filter((x) => x !== r.id) : [...off, r.id]); }} style={{ width: 20, height: 20, marginTop: 1, flex: "none" }} />
-                    <span style={{ minWidth: 0 }}>
-                      <span style={{ display: "block", fontWeight: 600, color: COLORS.dark }}>{r.claim}</span>
-                      {rating(r.verdict)}{to && to !== r.verdict && <> changes to {rating(to)}</>}
-                      <span style={{ display: "block" }}>{s?.edits?.short || r.short}</span>
-                      {kind === "fix" && <span style={{ display: "block", fontSize: 13, color: COLORS.muted }}>Why: {s?.why}</span>}
-                    </span>
-                  </label>
-                </li>
-              );
-            })}
-          </ul>
-          {sure ? (
-            <div role="group" aria-label="Confirm">
-              <p style={{ margin: "0 0 10px", fontWeight: 600, color: COLORS.dark }}>Put {plural(ids.length)} in the app now? Everyone will be able to see {ids.length === 1 ? "it" : "them"} right away.</p>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                <button type="button" autoFocus disabled={busy} onClick={run} style={{ ...primaryButton, opacity: busy ? 0.5 : 1 }}>{busy ? "Working…" : `Yes, put ${plural(ids.length)} in`}</button>
-                <button type="button" disabled={busy} onClick={() => setSure(false)} style={secondaryButton}>Cancel</button>
-              </div>
-            </div>
-          ) : (
-            <button type="button" disabled={busy || !ids.length} onClick={() => setSure(true)} style={{ ...primaryButton, opacity: ids.length ? 1 : 0.5 }}>{kind === "fix" ? "Fix and approve" : "Approve"} {plural(ids.length)}</button>
-          )}
-        </div>
+        <BulkPick
+          key={kind}
+          list={list}
+          keep="Untick any you want to leave paused."
+          verb={kind === "fix" ? "Fix and approve" : "Approve"}
+          busy={busy}
+          onRun={run}
+          detail={(r) => {
+            const s = suggestionFor(r);
+            const to = s?.edits?.verdict;
+            return (
+              <>
+                {rating(r.verdict)}{to && to !== r.verdict && <> changes to {rating(to)}</>}
+                <span style={{ display: "block" }}>{s?.edits?.short || r.short}</span>
+                {kind === "fix" && <span style={{ display: "block", fontSize: 13, color: COLORS.muted }}>Why: {s?.why}</span>}
+              </>
+            );
+          }}
+        />
       )}
       {note && <p role="status" style={{ margin: "14px 0 0", fontWeight: 600, color: COLORS.dark }}>{note}</p>}
       {skipped.length > 0 && <ul style={{ margin: "8px 0 0", paddingLeft: 20 }}>{skipped.map((s) => <li key={s.id}><strong>{s.claim}</strong>: not changed. {s.why}</li>)}</ul>}

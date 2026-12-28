@@ -15,10 +15,14 @@ import SubmittedClaims from "../SubmittedClaims.jsx";
 import { ResearchFolds, VerdictCard } from "../ResearchDetails.jsx";
 import { BackButton, COLORS, LEVEL_COLORS, SANS, SERIF, ScreenTitle, primaryButton, secondaryButton } from "../ui.jsx";
 
+// Loaded only when the tab opens, so visitors never download the unpublished claims.
+const NewClaims = React.lazy(() => import("../NewClaims.jsx"));
+
 const TABS = [
   { id: "add", label: "Add claims" },
   { id: "drafts", label: "Drafts" },
   { id: "users", label: "From users" },
+  { id: "new", label: "New claims" },
   { id: "paused", label: "Paused claims" },
   { id: "requests", label: "Requests" },
   { id: "reports", label: "Reports" },
@@ -888,6 +892,7 @@ export default function ReviewScreen({ user, onPublished, onBack }) {
           {tab === "add" && <><DraftAllIdeas onPublished={onPublished} /><AddClaims onPublished={onPublished} /></>}
           {tab === "drafts" && <Drafts me={user.id} onPublished={onPublished} />}
           {tab === "users" && <SubmittedClaims onPublished={onPublished} />}
+          {tab === "new" && <React.Suspense fallback={<p role="status">Loading…</p>}><NewClaims onPublished={onPublished} /></React.Suspense>}
           {tab === "paused" && <PausedClaims onPublished={onPublished} />}
           {tab === "requests" && <Requests />}
           {tab === "reports" && <Reports />}

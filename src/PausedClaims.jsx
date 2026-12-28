@@ -56,7 +56,14 @@ const load = () => supabase.from("claims")
   .select("id, claim, aliases, verdict, short, explanation, limitations, would_change, caution, status, checked_by, sources(position, title, publisher, year, url, pmid, study_type)")
   .eq("status", "paused").order("claim");
 
-function PausedCard({ row, onDone, onPublished }) {
+async function retire(db, row) {
+  const { error } = await db.from("claims").update({ status: "retired" }).eq("id", row.id).eq("status", "paused");
+  if (error) throw error;
+}
+
+/** One claim to read, fix, approve or reject. `approveWith` and `rejectWith` say what the buttons do,
+ * so New claims can use the same card for claims that aren't in the database yet. */
+export function PausedCard({ row, onDone, onPublished, approveWith = putBack, rejectWith = retire, tag = "" }) {
   const [edits, setEdits] = useState(null);
   const [withdrawn, setWithdrawn] = useState([]);
   const [note, setNote] = useState("");
@@ -80,19 +87,19 @@ function PausedCard({ row, onDone, onPublished }) {
     }
   };
   const approve = () => act(async () => {
-    const out = await putBack(supabase, row, edits || {}, note.trim());
+    const out = await approveWith(supabase, row, edits || {}, note.trim());
     onDone(row, out.message);
     if (out.published) onPublished();
   });
   const reject = () => act(async () => {
-    const { error: e } = await supabase.from("claims").update({ status: "retired" }).eq("id", row.id).eq("status", "paused");
-    if (e) throw e;
+    await rejectWith(supabase, row);
     onDone(row, "Rejected. It stays out of the app.", true);
   });
 
   return (
     <article style={card}>
       <h3 style={{ fontSize: 17, lineHeight: 1.35, margin: "0 0 6px", color: COLORS.dark }}>"{row.claim}"</h3>
+      {tag && <p style={{ ...small, margin: "0 0 6px" }}>{tag}</p>}
       <div style={{ fontWeight: 700, color: LEVEL_COLORS[now.verdict]?.text }}>{EVIDENCE_LEVELS[now.verdict]?.label}</div>
       {!edits && <p style={{ margin: "6px 0" }}>{row.short}</p>}
       {concern && <p style={{ margin: "6px 0", fontWeight: 600, color: COLORS.rust }}>{concern}</p>}

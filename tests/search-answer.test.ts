@@ -66,6 +66,7 @@ test("a sentence with a dose, advice, statistics, a plan or only half the claim 
     "Creatine at 5 g a day did not cause any hair loss in these men.",
     "Doctors should recommend creatine because it does not cause hair loss.",
     "Creatine showed no effect on hair loss in either group (P < 0.05).",
+    "A nonlinear association of creatine with hair loss was not observed (P for nonlinearity = 0.214).",
     "We aimed to test whether creatine is associated with hair loss.",
     "Further research is needed on whether creatine causes hair loss.",
     "Creatine improved strength in all of the groups that were tested here.",

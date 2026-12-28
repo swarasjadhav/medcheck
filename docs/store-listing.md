@@ -35,7 +35,7 @@ Links the stores ask for:
 ```
 Health claims spread fast on social media. MedCheck helps you check them.
 
-Instead of a simple "true" or "false," MedCheck shows how strong the evidence is behind a claim, explains it in plain words, and links to the real studies so you can read them yourself. Over 200 claims are checked, and every rating is approved by a person on our team.
+Instead of a simple "true" or "false," MedCheck shows how strong the evidence is behind a claim, explains it in plain words, and links to the real studies so you can read them yourself. Over 200 claims are checked against published research.
 
 FOUR EVIDENCE RATINGS
 • Strong evidence: well-designed studies or reviews support the claim.
@@ -63,7 +63,7 @@ EVERY CLAIM SHOWS
 • The real sources: title, journal and year
 
 HONEST ABOUT AI
-Some claims are drafted with AI help from the sources. A person on our team checks and approves every one before it's published, and they're labeled.
+Some claims were written with AI help from the sources, and their label says so. It also tells you whether our team has checked the claim line by line or it was summarized by AI.
 
 PRIVATE BY DESIGN
 No ads. No tracking. No account needed. An optional account syncs your saved claims, and you can delete it anytime in the app.
@@ -134,7 +134,7 @@ No account is needed to use the app. To test account features, create one on the
   Password: [demo password]
 Accounts can be deleted in the app: Account > Delete my account.
 
-AI: no AI runs on what users type in this version. Some published claims were drafted with AI help and every one was checked and approved by our team before publishing; they are labeled. Users can report any claim with "Report this content".
+AI: no AI runs on what users type in this version. Some published claims were written with AI help from their sources. Each is labeled "Drafted with AI help, checked by the MedCheck team" or, if no one on the team has checked it line by line, "Summarized by AI". Users can report any claim with "Report this content".
 ```
 
 Make a real demo account in Supabase and fill it in before submitting.

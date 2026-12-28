@@ -67,6 +67,7 @@ export const NOTE_RULES = `How to write each note:
 - Match the claim's key words, not just its topic:
   - A claim that something cures or treats a disease is tested only by studies that treat people who have it. Studies of risk or prevention are not about it (relevant: false).
   - A claim that something prevents a disease is tested by studies of who gets it. Studies of treating it are not about it.
+  - A claim that something prevents a disease is about whether people get it. If a study found just as many people got it, but they were sick for less time or less badly, that alone is no_effect for this claim, not mixed. If fewer people got it in some group (for example only athletes), it is still mixed with small_effect.
   - A claim of a benefit "beyond" or "more than" something is tested only by studies that compare with that thing. Studies with no such comparison are not about it.
   - A claim about healthy people, or about kids, is tested by studies in those people (or reviews that report them). Studies only in patients with a disease are not about it.
   - A claim that names no group of people is about people in general. A study only in people with a particular disease or condition (for example only people with IBS, sleep apnea or after a course of antibiotics) is still relevant: give its direction as usual and set narrower_group to true.
@@ -128,7 +129,7 @@ export const SummarySchema = z.object({
 export type Usage = { input_tokens: number; output_tokens: number };
 /** One structured AI call. Tests pass a fake; the server uses makeAsk(makeGen()). */
 export type AskFn = <T extends z.ZodType>(
-  step: "sort" | "words" | "notes" | "site_notes" | "summary" | "check_notes" | "check" | "screenshot" | "rewrite" | "rewrite_check" | "digest" | "fix" | "terms",
+  step: "sort" | "words" | "notes" | "site_notes" | "summary" | "check_notes" | "check" | "screenshot" | "rewrite" | "rewrite_check" | "digest" | "fix" | "terms" | "public_summary" | "public_check",
   schema: T, system: string, prompt: string, maxTokens: number,
 ) => Promise<{ data: z.infer<T>; usage: Usage }>;
 
@@ -137,9 +138,10 @@ export class Refused extends Error {}
 export function makeAsk(gen: GenFn, model = draftModel(), thinking: "off" | "low" = "off"): AskFn {
   return async (step, schema, system, prompt, maxTokens) => {
     // The study and website notes decide the rating, so they get a little thinking time: it makes
-    // the labels more careful and more alike from one run to the next. (Google advises leaving
+    // the labels more careful and more alike from one run to the next. So does the writing, which
+    // otherwise says a little more than its sources and fails the double-check. (Google advises leaving
     // Gemini 3 at its default temperature, so lowering the temperature isn't used for this.)
-    const level = step === "notes" || step === "site_notes" || step === "check_notes" ? "low" : thinking;
+    const level = step === "notes" || step === "site_notes" || step === "check_notes" || step === "summary" || step === "fix" ? "low" : thinking;
     const res = await gen({ model, system, prompt, maxTokens, jsonSchema: toGeminiSchema(schema), thinking: level });
     if (res.blockReason || (res.finishReason && DECLINED.has(res.finishReason))) throw new Refused("The model declined");
     if (res.finishReason && res.finishReason !== "STOP") throw new Error(`No usable answer (finish reason: ${res.finishReason})`);
@@ -188,6 +190,14 @@ export const siteNotesToStudyNotes = (notes: z.infer<typeof SiteNoteSchema>[], k
   }));
 
 const SHORT_PROBLEM = "The one-line summary is missing or too long";
+
+/** The most studies one call takes notes on. A longer list is split and the parts are read at the same
+ *  time: the notes on 40 studies are too much writing for one call to finish quickly. */
+export const NOTES_AT_ONCE = 14;
+export function batches<T>(list: T[], size = NOTES_AT_ONCE): T[][] {
+  const n = Math.max(1, Math.ceil(list.length / size)), each = Math.ceil(list.length / n);
+  return Array.from({ length: n }, (_, i) => list.slice(i * each, (i + 1) * each));
+}
 
 /** Abstracts for a prompt, each wrapped as untrusted text. */
 export const abstractText = (records: PubMedRecord[]) => records
@@ -366,7 +376,8 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
     const websites = websiteText(pages);
 
     // Study notes for a batch of PubMed records. Notes for PMIDs outside the batch are dropped.
-    const noteRecords = async (batch: PubMedRecord[]): Promise<StudyNote[]> => {
+    const noteRecords = async (list: PubMedRecord[]) => (await Promise.all(batches(list).map(noteBatch))).flat();
+    const noteBatch = async (batch: PubMedRecord[]): Promise<StudyNote[]> => {
       if (!batch.length) return [];
       const allowed = new Set(batch.map((r) => r.pmid));
       const notes = await ask("notes", NotesSchema, RULES,
@@ -416,18 +427,19 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
 
     // The second reader, a different model, notes the same studies and pages on its own. A study
     // counts only as far as both readers agree (combineNotes in rubric.ts).
-    const second = await (deps.askSecond ?? ask)("check_notes", SecondReadSchema, SECOND_RULES,
+    const reads = await Promise.all(batches(records).map((batch, i) => (deps.askSecond ?? ask)("check_notes", SecondReadSchema, SECOND_RULES,
       `Sort the claim into one group.\n${SORT_GROUPS}\nThen make your own note for every abstract (PMID, design, whether it studied people, sample size, ` +
       `relevant, direction, small_effect, link_only and narrower_group), and for every website page (by id, like S1) say whether ` +
       `it addresses this exact claim and whether it supports it, contradicts it, finds no effect, is mixed or unclear. ` +
-      `${NOTE_RULES}\n${wrap("claim", claim)}\n${abstractText(records)}\n${websites}`, 12000);
-    add(second.usage);
+      `${NOTE_RULES}\n${wrap("claim", claim)}\n${abstractText(batch)}\n${i === 0 ? websites : ""}`, 12000)));
+    for (const r of reads) add(r.usage);
+    const second = { category: reads[0].data.category, studies: reads.flatMap((r) => r.data.studies), websites: reads[0].data.websites };
     const first = studies;
     const secondNotes = [
-      ...applyPubMedFacts(second.data.studies as StudyNote[], records),
-      ...siteNotesToStudyNotes(second.data.websites, allowedSites),
+      ...applyPubMedFacts(second.studies as StudyNote[], records),
+      ...siteNotesToStudyNotes(second.websites, allowedSites),
     ];
-    const readers = { first, second: secondNotes, second_category: second.data.category };
+    const readers = { first, second: secondNotes, second_category: second.category };
     const linkClaim = isLinkClaim(claim);
     const firstRating = rate(first, { linkClaim }).rating;
     const secondRating = rate(secondNotes, { linkClaim }).rating;
@@ -472,7 +484,10 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
         `Lead with what reviews, guidelines and controlled trials found, before single studies. A study that only watched ` +
         `people can show that two things go together, not that one causes the other: write that it found a link ` +
         `(for example "was linked with"), never that one thing causes, prevents or improves another.${linkNote} ` +
-        `No advice, no doses, no numbers you can't point to in an abstract or quote.${retry}\n${wrap("claim", claim)}\n${summaryAbstracts}\n${websiteText(usePages)}`, 8000);
+        `${EXACT_WORDS} ` +
+        // Told up front, never as a retry: a hedged summary under Strong still stops the draft, since the notes may be wrong.
+        (rating === "strong" ? `If the reviews and trials plainly found what the claim says, "short" says so plainly, with no "may", "suggests", "linked", "small", "limited" or "some studies", and the limits go in the limitations. If they didn't plainly find it, say what they did find. ` : "") +
+        `No advice, no doses (don't use the word "dose" either: say "a higher amount"), no numbers you can't point to in an abstract or quote.${retry}\n${wrap("claim", claim)}\n${summaryAbstracts}\n${websiteText(usePages)}`, 8000);
       add(s.usage);
       // Any dash that slips through is replaced before the code check, so the checker sees the final text.
       // With no website pages, a "sites" entry can't point at anything: it is dropped, and the line
@@ -504,7 +519,7 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
     // evidence doesn't back the claim while the rating says it does (or the other way round), the
     // notes were probably wrong, so nothing goes out and the team sees why.
     const disagreement = summaryContradictsRating(summary.short, rating, { claim });
-    if (disagreement) return done({ status: "failed_validation", category, rating, ...both, trace, problems: [disagreement] });
+    if (disagreement) return done({ status: "failed_validation", category, rating, ...both, trace, problems: [disagreement, `It said: "${summary.short}"`] });
 
     const lines = [...summary.sentences, ...summary.limitations];
     const used = new Set(lines.flatMap((l) => l.pmids));
@@ -544,6 +559,14 @@ export const RATING_MEANING: Record<Rating, string> = {
   unclear: "there are few studies, low-quality studies, or results that conflict.",
   contradicts: "good-quality studies show the claim is false.",
 };
+
+/** For the summary and its one rewrite: the ways a sentence most often says more than its sources. */
+export const EXACT_WORDS =
+  `Say who each finding is about, as narrowly as the source does: if it was only in people who had already recovered, say so. ` +
+  `If a line names two findings from different groups, split it or keep one. ` +
+  `Words like "several" or "many" must fit the number of separate studies the line cites, and an update of a review is the same review. ` +
+  `"No difference between two treatments" is not "no effect". Never name a study as an example of something it didn't find. ` +
+  `Leave a finding out rather than guess. Fewer lines that are exactly right are better than more lines.`;
 
 /** How the summary must cite, naming the exact ids it may use. */
 export function citeInstructions(hasStudies: boolean, siteIds: string[]): string {

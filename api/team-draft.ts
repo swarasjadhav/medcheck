@@ -13,6 +13,7 @@ import { GEMINI_PAUSED, makeGen, teamAiReady } from "./_lib/gemini.js";
 import { saveAgentDraft } from "./_lib/drafts.js";
 import { checkAndFix } from "./_lib/repair.js";
 import { claudeReady, isVisitorsText, VISITORS_TEXT } from "./_lib/claude.js";
+import { alreadySummarized } from "./_lib/summary-store.js";
 import { gate, normalizeClaim } from "./_lib/safety.js";
 import { envSettings, ROOM_PER_CLAIM_USD } from "./_lib/autodraft.js";
 import { IDEA_LIST_RUN, ideaErrorResponse, makeDraftJob } from "./_lib/draftjob.js";
@@ -39,11 +40,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   if (req.body?.run === IDEA_LIST_RUN) return ideaListClaim(admin, user.id, g.text, res);
 
-  // What a visitor typed is never sent to Claude, only a claim in the team's own words.
+  // What a visitor typed isn't sent to Claude, unless they agreed to Claude and it already summarized
+  // that claim. Everything else needs the team's own words.
   if (claudeReady()) {
-    const { data: asked, error } = await admin.from("claim_requests").select("claim_text").neq("user_id", user.id).limit(10000);
+    const { data: asked, error } = await admin.from("claim_requests").select("claim_text").or(`user_id.is.null,user_id.neq.${user.id}`).limit(10000);
     if (error) return res.status(500).json({ error: "Couldn't check whether a visitor sent this claim. Please try again." });
-    if (isVisitorsText(g.text, (asked ?? []).map((r) => String(r.claim_text)))) return res.status(400).json({ error: VISITORS_TEXT, kind: "visitor_text" });
+    const agreed = await alreadySummarized(admin, [g.text]);
+    if (!agreed.size && isVisitorsText(g.text, (asked ?? []).map((r) => String(r.claim_text)))) return res.status(400).json({ error: VISITORS_TEXT, kind: "visitor_text" });
   }
 
   // The same goes for claims people added themselves (api/submit-claim.ts).

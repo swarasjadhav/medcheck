@@ -23,16 +23,54 @@ export function retryPlan(err, tries) {
   return null;
 }
 
+/** The server answers within 300 seconds or not at all. */
+export const GIVE_UP_MS = 320_000;
+/** Each press of the button pauses after about this much, so a test left alone can't use up the credit. */
+export const PAUSE_AFTER_USD = 1;
+
+/**
+ * Waits for `work`, but gives up when it takes too long or someone presses Stop. A request that was open
+ * when the computer slept can wait forever. The clock is read again and again, because a single long
+ * timer stands still during sleep.
+ * @template T
+ * @param {Promise<T>} work
+ * @param {{ shouldStop?: () => boolean, ms?: number, every?: number, now?: () => number }} [opts]
+ * @returns {Promise<T>}
+ */
+export function orGiveUp(work, { shouldStop = () => false, ms = GIVE_UP_MS, every = 1000, now = Date.now } = {}) {
+  const started = now();
+  return new Promise((resolve, reject) => {
+    const timer = setInterval(() => {
+      if (!shouldStop() && now() - started < ms) return;
+      clearInterval(timer);
+      reject(Object.assign(new Error("The server didn't answer in time."), { network: true }));
+    }, every);
+    work.then(resolve, reject).finally(() => clearInterval(timer));
+  });
+}
+
+/** Runs `work` only if no other tab of this browser is running the test. Returns false when one is. */
+export async function onlyOneTab(work, locks = globalThis.navigator?.locks) {
+  if (!locks) { await work(); return true; }
+  return locks.request("medcheck-accuracy-test", { ifAvailable: true }, async (lock) => {
+    if (!lock) return false;
+    await work();
+    return true;
+  });
+}
+
 /**
  * Runs cases from `startAt`, adding to `rows`.
  * call(index) -> row; sleep(ms); onProgress({ rows, index, waiting }); shouldStop() -> boolean;
- * save(rows) after each claim. Returns { rows, stoppedAt, error } (stoppedAt null when finished).
+ * save(rows) after each claim. Pauses once the claims run now cost maxSpend dollars.
+ * Returns { rows, stoppedAt, error, paused } (stoppedAt null when finished).
  * @param {{ call: (i: number) => Promise<any>, sleep: (ms: number) => Promise<any>, onProgress?: (p: any) => void,
- *   shouldStop?: () => boolean, save?: (rows: any[]) => void, rows?: any[], startAt?: number, cases?: { claim: string }[] }} opts
- * @returns {Promise<{ rows: any[], stoppedAt: number | null, error: any }>}
+ *   shouldStop?: () => boolean, save?: (rows: any[]) => void, rows?: any[], startAt?: number, cases?: { claim: string }[], maxSpend?: number }} opts
+ * @returns {Promise<{ rows: any[], stoppedAt: number | null, error: any, paused?: boolean }>}
  */
 export async function runAccuracy(opts) {
-  const { call, sleep, onProgress = () => {}, shouldStop = () => false, save = () => {}, rows = [], cases = EVAL_CASES } = opts;
+  const { call, sleep, onProgress = () => {}, shouldStop = () => false, save = () => {}, rows = [], cases = EVAL_CASES, maxSpend = Infinity } = opts;
+  let spent = 0;
   const startAt = opts.startAt ?? rows.length;
   /** @type {any[]} */
   const done = [...rows];
@@ -42,19 +80,22 @@ export async function runAccuracy(opts) {
     if (!got.row) return { rows: done, stoppedAt: i, error: got.error };
     done.push(got.row);
     save(done);
+    spent += got.row.cost_usd ?? 0;
+    if (spent >= maxSpend && i + 1 < cases.length) return { rows: done, stoppedAt: i + 1, error: null, paused: true };
   }
   return { rows: done, stoppedAt: null, error: null };
 }
 
 /** One claim, with the waiting rules. Returns { row } or { row: null, error }. */
 async function runOne(i, { call, sleep, shouldStop, onWait, onStart }) {
-  onStart();
   for (let tries = 0; ; tries++) {
+    onStart();
     try {
       return { row: await call(i), error: null };
     } catch (e) {
+      if (shouldStop()) return { row: null, error: null };
       const plan = retryPlan(e, tries);
-      if (!plan || shouldStop()) return { row: null, error: e };
+      if (!plan) return { row: null, error: e };
       onWait(plan.reason);
       await sleep(plan.wait);
       if (shouldStop()) return { row: null, error: null };
@@ -164,6 +205,7 @@ export function resultsText(rows, score, labels = {}, practice = null) {
     const ai = r.rating ? name(r.rating) : String(r.status ?? "").replaceAll("_", " ");
     const check = r.status === "ai_draft" ? (r.pass ? "passed the double-check" : "failed the double-check") : "";
     out.push(`   ${r.tricky ? "Tricky claim" : `Team: ${name(r.team)}`} | AI: ${ai}${r.checker_rating ? ` | Second reader alone: ${name(r.checker_rating)}` : ""}${check ? ` | ${check}` : ""}`);
+    if (r.secs) out.push(`   Took ${r.secs} seconds, about $${(r.cost_usd ?? 0).toFixed(2)}`);
     if (r.short) out.push(`   Summary: ${r.short}`);
     if (r.reasons?.length) out.push(`   Why: ${r.reasons.join("; ")}`);
     if (r.trace?.length) out.push(`   How it was rated: ${r.trace.join(" / ")}`);

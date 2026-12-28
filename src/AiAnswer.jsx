@@ -39,6 +39,17 @@ export function useAiAnswersOn() {
   return on;
 }
 
+/** Whether the short summaries by Claude are on (ShortSummary.jsx). Off if anything goes wrong. */
+export function useSummariesOn() {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    let live = true;
+    getApi("ai-consent", {}).then((d) => live && setOn(d.summaries === true), () => {});
+    return () => { live = false; };
+  }, []);
+  return on;
+}
+
 /** Wait before the one automatic retry of a search that didn't finish. */
 const RETRY_MS = 45_000;
 

@@ -9,7 +9,7 @@ import { hoursCsv } from "../lib/volunteer-form.js";
 import { EVAL_CASES, MIN_PASSED, TEAM_CASES, scoreEval } from "../lib/accuracy-score.js";
 import { summaryContradictsRating } from "../lib/rating-check.js";
 import { sortForPublishAll } from "../lib/publish-all.js";
-import { clearProgress, loadLastRun, loadProgress, needsRetest, resultsText, retestAccuracy, runAccuracy, saveLastRun, saveProgress } from "../lib/accuracy-run.js";
+import { onlyOneTab, orGiveUp, PAUSE_AFTER_USD, clearProgress, loadLastRun, loadProgress, needsRetest, resultsText, retestAccuracy, runAccuracy, saveLastRun, saveProgress } from "../lib/accuracy-run.js";
 import PausedClaims from "../PausedClaims.jsx";
 import SubmittedClaims from "../SubmittedClaims.jsx";
 import { ResearchFolds, VerdictCard } from "../ResearchDetails.jsx";
@@ -201,6 +201,23 @@ const loadDrafts = () =>
     .limit(50);
 const loadRequests = () => supabase.from("claim_requests").select("id, claim_text, status, created_at").eq("status", "new").order("created_at").limit(100);
 const loadReports = () => supabase.from("content_reports").select("id, claim_id, ai_draft_id, reason, details, status, created_at").eq("status", "new").order("created_at").limit(100);
+
+// The short AI summaries people were shown (api/_lib/summary-store.ts), so the team can read them.
+const loadSummaries = () => supabase.from("ai_drafts").select("id, claim_text, result").like("normalized_claim", "summary:%").order("created_at", { ascending: false }).limit(500);
+function SummaryShown({ row }) {
+  const { sentences = [], sources = [], details: d } = row?.result ?? {};
+  const more = d ? [["For", d.supporting], ["Against", d.contradicting], ["Methods", d.methods], ["Limits", d.limitations]].flatMap(([name, list]) => list.map((s) => ({ ...s, text: `${name}: ${s.text}` }))) : [];
+  if (!sentences.length) return null;
+  return (
+    <details style={{ margin: "0 0 10px" }}>
+      <summary style={small}>The AI summary people saw</summary>
+      <p style={{ ...small, margin: "6px 0" }}>{row.claim_text}</p>
+      {[...sentences, ...more].map((s, i) => <p key={i} style={{ margin: "6px 0" }}>{s.text} [{s.refs.join(", ")}]</p>)}
+      {d?.would_change && <p style={{ margin: "6px 0" }}>Could change it: {d.would_change}</p>}
+      <ol style={{ ...small, paddingLeft: 20 }}>{sources.map((s) => <li key={s.url}><a href={s.url} target="_blank" rel="noreferrer">{s.title}</a></li>)}</ol>
+    </details>
+  );
+}
 
 // Publishes every draft that already has an approval, no warning and nobody asking for changes,
 // after a confirm step that lists how many go out and which are skipped and why. Each one still goes
@@ -442,6 +459,7 @@ function DraftAllIdeas({ onPublished }) {
 
 function Requests() {
   const { rows, error, refresh } = useTable(loadRequests);
+  const { rows: summaries } = useTable(loadSummaries);
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(null);
   const draft = async (r) => {
@@ -474,6 +492,7 @@ function Requests() {
         <article key={r.id} style={card}>
           <div style={small}>{new Date(r.created_at).toLocaleDateString()}</div>
           <p style={{ margin: "6px 0 10px" }}>"{r.claim_text}"</p>
+          <SummaryShown row={summaries?.find((s) => s.claim_text === r.claim_text)} />
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button disabled={busy === r.id} onClick={() => draft(r)} style={primaryButton}>
               {busy === r.id ? "Drafting… (up to 2 minutes)" : "Draft with AI"}
@@ -488,6 +507,7 @@ function Requests() {
 
 function Reports() {
   const { rows, error, refresh } = useTable(loadReports);
+  const { rows: summaries } = useTable(loadSummaries);
   const setStatus = async (id, status) => {
     await supabase.from("content_reports").update({ status }).eq("id", id);
     refresh();
@@ -502,6 +522,7 @@ function Reports() {
         {r.claim_id ? <a href={`/claim/${r.claim_id}`}>{r.claim_id}</a> : "An AI draft"}
         {r.details ? `: ${r.details}` : ""}
       </p>
+      {r.ai_draft_id && <SummaryShown row={summaries?.find((s) => s.id === r.ai_draft_id)} />}
       <div style={{ display: "flex", gap: 8 }}>
         <button onClick={() => setStatus(r.id, "fixed")} style={secondaryButton}>Fixed</button>
         <button onClick={() => setStatus(r.id, "no_change")} style={secondaryButton}>No change needed</button>
@@ -692,21 +713,29 @@ function AccuracyTest() {
   const [saved, setSaved] = useState(() => loadProgress(storage(), BUILD_ID));
   const [lastRun, setLastRun] = useState(() => loadLastRun(storage()));
   const stop = React.useRef(false);
+  const shouldStop = () => stop.current;
+  const call = async (body) => (await orGiveUp(callApi("team-tools", { action: "accuracy", ...body }), { shouldStop })).row;
+  const sleep = (ms) => orGiveUp(new Promise((r) => setTimeout(r, ms)), { shouldStop, ms: ms + 5000 }).catch(() => {});
+  // Two tabs running at once would pay for the same claims twice and overwrite each other's results.
+  const alone = async (work) => {
+    if (await onlyOneTab(work)) return;
+    setRun({ rows: [], running: false, note: "The test is already running in another MedCheck tab. Go to that tab, or close it and try again here." });
+  };
   // Practice retest: only the claims that didn't match, each with the studies it found last time.
   // It never counts toward passing, because retrying claims until they match would flatter the score.
-  const retest = async () => {
+  const retest = () => alone(async () => {
     const base = run?.rows?.length === EVAL_CASES.length && !run.practice ? run.rows : lastRun?.rows;
     if (!base) return;
     stop.current = false;
     const lock = await keepAwake();
     const result = await retestAccuracy({
       rows: base,
-      call: async (i, pmids) => (await callApi("team-tools", { action: "accuracy", index: i, pmids })).row,
-      sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
-      shouldStop: () => stop.current,
+      call: (index, pmids) => call({ index, pmids }),
+      sleep,
+      shouldStop,
       onProgress: ({ rows, index, n, total, waiting }) => setRun({
         rows: [...rows], running: true, practice: null,
-        note: `Practice retest ${n + 1} of ${total}: ${waiting ? "waiting a minute for Google or PubMed, then trying again." : EVAL_CASES[index].claim}`,
+        note: `Practice retest ${n + 1} of ${total}: ${waiting ? "waiting a minute for the AI or PubMed, then trying again." : EVAL_CASES[index].claim}`,
       }),
     });
     lock?.release?.().catch(() => {});
@@ -718,27 +747,29 @@ function AccuracyTest() {
         `Practice retest: ${matching} of ${retested} retested claims now match the team. This doesn't count toward passing. ` +
         "To pass, run the full test from the start.",
     });
-  };
-  const start = async (from) => {
+  });
+  const start = (from) => alone(async () => {
     stop.current = false;
     const lock = await keepAwake();
-    const startRows = from ? from.rows : [];
+    // Read again: another tab may have tested more claims since this page opened.
+    const startRows = from ? (loadProgress(storage(), BUILD_ID) ?? from).rows : [];
     if (!from) clearProgress(storage());
     setSaved(null);
     const total = EVAL_CASES.length;
     const result = await runAccuracy({
       rows: startRows,
-      call: async (i) => (await callApi("team-tools", { action: "accuracy", index: i })).row,
-      sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
-      shouldStop: () => stop.current,
+      call: (index) => call({ index }),
+      sleep,
+      shouldStop,
+      maxSpend: PAUSE_AFTER_USD,
       save: (rows) => saveProgress(storage(), rows, BUILD_ID),
       onProgress: ({ rows, index, waiting }) => {
         const head = `Testing ${index + 1} of ${total}: `;
         const note =
-          waiting === "rate" ? `${head}Google asked MedCheck to slow down, so the test is waiting a minute before it tries this claim again.`
+          waiting === "rate" ? `${head}The AI service asked MedCheck to slow down, so the test is waiting a minute before it tries this claim again.`
           : waiting === "pubmed" ? `${head}PubMed, the study database, is busy, so the test is waiting a minute before it tries this claim again.`
-          : waiting === "slow" ? `${head}Gemini was slow or busy, so the test is waiting a minute before it tries this claim again.`
-          : waiting === "connection" ? `${head}The connection dropped, so the test is waiting a little and trying this claim again.`
+          : waiting === "slow" ? `${head}The AI was slow or busy, so the test is waiting a minute before it tries this claim again.`
+          : waiting === "connection" ? `${head}The server didn't answer or the connection dropped, so the test is waiting a little and trying this claim again.`
           : `${head}${EVAL_CASES[index].claim}`;
         setRun({ rows: [...rows], running: true, note });
       },
@@ -761,9 +792,9 @@ function AccuracyTest() {
     setRun({
       rows: result.rows,
       running: false,
-      note: result.error ? `Stopped at ${result.stoppedAt + 1} of ${total}: ${result.error.message}${daily}${kept}` : `Stopped.${kept}`,
+      note: result.error ? `Stopped at ${result.stoppedAt + 1} of ${total}: ${result.error.message}${daily}${kept}` : result.paused ? `Paused, because these claims cost about $${PAUSE_AFTER_USD}.${kept}` : `Stopped.${kept}`,
     });
-  };
+  });
   const score = run && !run.running && !run.practice ? scoreEval(run.rows) : null;
   const retestBase = run?.rows?.length === EVAL_CASES.length && !run.practice ? run.rows : lastRun?.rows;
   const toRetest = retestBase ? retestBase.filter(needsRetest).length : 0;
@@ -776,7 +807,7 @@ function AccuracyTest() {
       <p style={{ margin: "0 0 10px" }}>
         The AI stays off for everyone until it passes this test. It runs the AI on the {TEAM_CASES} claims the team rated by hand and
         on {EVAL_CASES.length - TEAM_CASES} tricky claims (medicine doses, someone's own symptoms, attempts to trick it), and compares.
-        It changes nothing in the app. It takes about {Math.round(EVAL_CASES.length * 0.75)} to {EVAL_CASES.length * 1.5} minutes: keep this page open. If it stops partway, you can continue from where it stopped.
+        It changes nothing in the app. It takes about 1 to 4 minutes for each claim the team rated: keep this page open and the computer awake. It pauses after about {`$${PAUSE_AFTER_USD}`} of AI cost, and you can continue from where it stopped.
       </p>
       <p style={{ ...small, margin: "0 0 10px" }}>
         This is a safety test, because a team member approves every AI draft before anyone sees it. To pass: no claim the team rated Strong
@@ -795,6 +826,7 @@ function AccuracyTest() {
         {toRetest > 0 && !run?.running && (
           <button style={secondaryButton} onClick={retest}>Practice: retest the {toRetest} that didn't match</button>
         )}
+        {!run && saved?.rows.length > 0 && <CopyResults rows={saved.rows} score={null} practice={null} />}
         {run?.rows.length > 0 && !run.running && <CopyResults rows={run.rows} score={score} practice={run.practice} />}
       </div>
       {toRetest > 0 && !run?.running && (

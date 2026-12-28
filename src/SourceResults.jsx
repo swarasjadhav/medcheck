@@ -98,11 +98,14 @@ function Articles({ links }) {
 }
 
 /** The articles block on the Check page. `searchNow`: the person already asked for this search (the
- *  arrow, Enter or a suggested question), so it starts without a second tap. */
-export default function SourceResults({ query, searchNow = false }) {
+ *  arrow, Enter or a suggested question), so it starts without a second tap.
+ *  `onFound(true)`: the search is done and found something. */
+export default function SourceResults({ query, searchNow = false, onFound = null }) {
   const s = useSourceSearch(query);
   const claim = query.trim();
   useEffect(() => { if (searchNow && s.ready) s.search(); }, [searchNow, claim]); // eslint-disable-line react-hooks/exhaustive-deps
+  const found = s.step === "done" && s.links.length > 0 && !s.incomplete;
+  useEffect(() => { onFound?.(found); }, [found]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!s.ready) return null;
   if (s.step === "idle") {
     return (

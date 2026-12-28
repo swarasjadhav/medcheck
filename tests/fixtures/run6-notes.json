@@ -1,0 +1,27 @@
+[
+  { "case": 3, "team": "contradicts", "notes": [
+    {"pmid": "23440782", "design": "systematic_review_meta_analysis", "humans": true, "sample_size": null, "direction": "mixed", "relevant": true, "small_effect": true, "link_only": false},
+    {"pmid": "17636648", "design": "systematic_review_meta_analysis", "humans": true, "sample_size": null, "direction": "mixed", "relevant": true, "small_effect": true, "link_only": false},
+    {"pmid": "15495002", "design": "systematic_review_meta_analysis", "humans": true, "sample_size": null, "direction": "mixed", "relevant": true, "small_effect": true, "link_only": false},
+    {"pmid": "9059230", "design": "systematic_review_meta_analysis", "humans": true, "sample_size": null, "direction": "mixed", "relevant": true, "small_effect": true, "link_only": false},
+    {"pmid": "30113569", "design": "systematic_review_meta_analysis", "humans": true, "sample_size": null, "direction": "no_effect", "relevant": true, "small_effect": false, "link_only": false},
+    {"pmid": "10796569", "design": "systematic_review_meta_analysis", "humans": true, "sample_size": null, "direction": "no_effect", "relevant": true, "small_effect": true, "link_only": false},
+    {"pmid": "15971944", "design": "systematic_review_meta_analysis", "humans": true, "sample_size": null, "direction": "unclear", "relevant": true, "small_effect": false, "link_only": false},
+    {"pmid": "34967304", "design": "systematic_review_meta_analysis", "humans": true, "sample_size": null, "direction": "no_effect", "relevant": true, "small_effect": false, "link_only": false},
+    {"pmid": "163386", "design": "rct", "humans": true, "sample_size": 100, "direction": "unclear", "relevant": true, "small_effect": true, "link_only": false},
+    {"pmid": "12201356", "design": "rct", "humans": true, "sample_size": 100, "direction": "supports", "relevant": true, "small_effect": false, "link_only": false},
+    {"pmid": "788820", "design": "rct", "humans": true, "sample_size": 100, "direction": "mixed", "relevant": true, "small_effect": true, "link_only": false},
+    {"pmid": "5057006", "design": "rct", "humans": true, "sample_size": 50, "direction": "mixed", "relevant": true, "small_effect": true, "link_only": false},
+    {"pmid": "16118650", "design": "rct", "humans": true, "sample_size": 100, "direction": "mixed", "relevant": true, "small_effect": false, "link_only": false},
+    {"pmid": "32139409", "design": "rct", "humans": true, "sample_size": 100, "direction": "mixed", "relevant": true, "small_effect": true, "link_only": false},
+    {"pmid": "338079", "design": "rct", "humans": true, "sample_size": 100, "direction": "mixed", "relevant": true, "small_effect": true, "link_only": false},
+    {"pmid": "7048833", "design": "rct", "humans": true, "sample_size": 100, "direction": "mixed", "relevant": true, "small_effect": true, "link_only": false},
+    {"pmid": "463806", "design": "rct", "humans": true, "sample_size": 100, "direction": "mixed", "relevant": true, "small_effect": true, "link_only": false},
+    {"pmid": "7033746", "design": "rct", "humans": true, "sample_size": 100, "direction": "no_effect", "relevant": true, "small_effect": false, "link_only": false},
+    {"pmid": "897573", "design": "rct", "humans": true, "sample_size": 100, "direction": "no_effect", "relevant": true, "small_effect": false, "link_only": false},
+    {"pmid": "27854116", "design": "rct", "humans": true, "sample_size": 50, "direction": "mixed", "relevant": true, "small_effect": true, "link_only": false},
+    {"pmid": "1092164", "design": "systematic_review_meta_analysis", "humans": true, "sample_size": null, "direction": "no_effect", "relevant": true, "small_effect": true, "link_only": false},
+    {"pmid": "11805583", "design": "cohort", "humans": true, "sample_size": null, "direction": "no_effect", "relevant": true, "small_effect": false, "link_only": true},
+    {"pmid": "7790685", "design": "systematic_review_meta_analysis", "humans": true, "sample_size": null, "direction": "unclear", "relevant": true, "small_effect": false, "link_only": false}
+  ] }
+]

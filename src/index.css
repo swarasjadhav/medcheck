@@ -2865,6 +2865,7 @@ details[open] > summary::after {
   font-style: normal;
 }
 .add-form textarea,
+.add-input,
 .add-link {
   box-sizing: border-box;
   width: 100%;
@@ -2872,6 +2873,12 @@ details[open] > summary::after {
   border-radius: 12px;
   background: var(--c-bg);
   color: var(--c-text);
+}
+.add-input {
+  min-height: 48px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 16px;
 }
 .add-form textarea {
   display: block;

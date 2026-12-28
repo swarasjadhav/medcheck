@@ -59,3 +59,31 @@ export async function approveSubmission(db, draft, content) {
   if (held) return { published: false, message: `Your approval is saved, but it isn't published yet: ${held.message}.` };
   return { published: true, message: "Approved. It's in the app now." };
 }
+
+/**
+ * Everyone who added a claim, with their approved claims together, for volunteer hours. Grouped by
+ * account, so two people with the same name stay apart. Dates are the days claims were sent. Pure.
+ * @param {any[]} drafts @param {{ from?: string, to?: string }} [dates] YYYY-MM-DD, both included
+ */
+export function peopleFrom(drafts, { from = "", to = "" } = {}) {
+  const people = new Map();
+  for (const d of drafts || []) {
+    // A deleted account's claims have no name and no account, so there is nobody to credit.
+    if (!isSubmission(d) || !d.created_by) continue;
+    const at = new Date(d.created_at);
+    if ((from && at < new Date(`${from}T00:00:00`)) || (to && at > new Date(`${to}T23:59:59.999`))) continue;
+    const s = d.content.submission;
+    const p = people.get(d.created_by) ?? { id: d.created_by, name: "", school: "", sent: 0, waiting: 0, approved: [] };
+    // Drafts come oldest first, so the latest name and school they gave are used.
+    p.name = s.name || p.name;
+    p.school = s.school || p.school;
+    p.sent++;
+    if (d.status === "in_review") p.waiting++;
+    if (d.status === "published") p.approved.push({ id: d.id, claimId: d.claim_id, claim: d.content.claim, sentAt: d.created_at });
+    people.set(d.created_by, p);
+  }
+  return [...people.values()].sort((a, b) => b.approved.length - a.approved.length || a.name.localeCompare(b.name));
+}
+
+/** Hours for a number of approved claims, to two decimals. */
+export const hoursFor = (approved, minutesEach) => Math.round((approved * minutesEach * 100) / 60) / 100;

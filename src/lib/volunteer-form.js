@@ -66,14 +66,19 @@ export function buildSubmission(form) {
   };
 }
 
-/** The hours log as a spreadsheet file (CSV) the team can send to HOSA. */
-export function hoursCsv(rows) {
+/** Rows of cells as a spreadsheet file (CSV). */
+export function csv(rows) {
   const cell = (v) => {
     let s = String(v ?? "");
     if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; // stops spreadsheet formulas
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
+  return rows.map((r) => r.map(cell).join(",")).join("\n") + "\n";
+}
+
+/** The hours log as a spreadsheet file (CSV) the team can send to HOSA. */
+export function hoursCsv(rows) {
   const head = ["Name", "School", "Email", "Status", "Claims submitted", "Claims approved", "Hours"];
-  const lines = rows.map((r) => [r.display_name, r.school, r.email, r.status, r.submitted, r.approved, r.hours].map(cell).join(","));
-  return [head.join(","), ...lines].join("\n") + "\n";
+  const lines = rows.map((r) => [r.display_name, r.school, r.email, r.status, r.submitted, r.approved, r.hours]);
+  return csv([head, ...lines]);
 }

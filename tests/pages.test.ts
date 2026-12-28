@@ -7,6 +7,7 @@ import { isLink, tidyPaste } from "../src/lib/search-input.js";
 import { evidenceChanges, loadHistory, newestClaims, newestStudies, ratingCounts } from "../src/lib/radar.js";
 import { topLinks } from "../src/lib/research-view.js";
 import { categoriesOf, groupByCategory } from "../src/lib/categories.js";
+import { feedSlides } from "../src/lib/feed.js";
 import { provenance } from "../src/lib/provenance.js";
 import { studyKinds } from "../src/lib/study-kinds.js";
 import { TOPICS } from "../src/topics-data.js";
@@ -97,4 +98,12 @@ test("a search shows a few links first: two health pages, then studies, and tria
   assert.deepEqual(topLinks(links).map((l) => l.url), ["MedlinePlus-1", "MedlinePlus-2", "PubMed-1", "PubMed-2", "PubMed-3"]);
   assert.deepEqual(topLinks([link("ClinicalTrials.gov", 1)]).map((l) => l.source), ["ClinicalTrials.gov"]);
   assert.deepEqual(topLinks([]), []);
+});
+
+test("the Feed swipes through every claim once, and never answers today's myth before asking it", () => {
+  const [a, b, c, d] = ["a", "b", "c", "d"].map((id) => ({ id }));
+  const names = (list: { kind: string; topic?: { id: string } }[]) => list.map((s) => s.topic?.id ?? s.kind);
+  assert.deepEqual(names(feedSlides([a, b, c, d], a)), ["b", "c", "myth", "d", "a", "end"]);
+  assert.deepEqual(names(feedSlides([a, b])), ["a", "b", "end"]);
+  assert.deepEqual(names(feedSlides([a], a)), ["myth", "a", "end"]);
 });

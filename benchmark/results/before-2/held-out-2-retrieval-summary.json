@@ -1,0 +1,59 @@
+{
+ "run_at": "2026-12-28T01:45:29.000Z",
+ "labels_reviewed_by": null,
+ "claims": 22,
+ "incomplete": [
+  "Low-fat diets work better than low-carb diets for weight loss",
+  "Peppermint oil eases irritable bowel syndrome",
+  "Cranberry juice prevents urinary tract infections",
+  "Drinking coffee helps you live longer",
+  "Eating nuts lowers the risk of heart disease",
+  "Tylenol fixes back pain",
+  "Glucosamine relieves knee arthritis pain",
+  "Ginkgo prevents memory loss",
+  "Wearing masks stops you catching viruses",
+  "Ginger settles your stomach during pregnancy",
+  "Birth control pills make you gain weight",
+  "Pacifiers lower the risk of sudden infant death",
+  "Garlic wards off colds",
+  "Vaping helps people quit smoking",
+  "Treating gum disease lowers blood sugar in people with diabetes"
+ ],
+ "nothing_to_read": [],
+ "references": 7,
+ "references_found": 3,
+ "references_read": 3,
+ "held_out": {
+  "references": 7,
+  "found": 3,
+  "read": 3
+ },
+ "missed": [
+  {
+   "claim": "Music eases pain after surgery",
+   "pmid": "26277246",
+   "title": "Music as an aid for postoperative recovery in adults: a systematic review and meta-analysis.",
+   "step": "not found"
+  },
+  {
+   "claim": "Sitting all day shortens your life",
+   "pmid": "27475271",
+   "title": "Does physical activity attenuate, or even eliminate, the detrimental association of sitting time with mortality?",
+   "step": "not found"
+  },
+  {
+   "claim": "Running wears out your knees",
+   "pmid": "28504066",
+   "title": "The Association of Recreational and Competitive Running With Hip and Knee Osteoarthritis",
+   "step": "not found"
+  },
+  {
+   "claim": "Standing desks burn a lot more calories",
+   "pmid": "29385357",
+   "title": "Differences of energy expenditure while sitting versus standing",
+   "step": "not found"
+  }
+ ],
+ "retracted_read": [],
+ "median_seconds": 3.7
+}

@@ -6,7 +6,8 @@ import type { Verdict } from "./verdict.js";
 export type Category = "supported" | "contradicted" | "mixed" | "insufficient" | "population" | "exaggerated" | "complex";
 export type BenchmarkClaim = {
   claim: string; category: Category;
-  must_find: { pmid: string; title: string }[];
+  /** or: other versions of the same review, which count too. */
+  must_find: { pmid: string; title: string; or?: string[] }[];
   /** Its papers were chosen before the search was adjusted and never used to adjust it. */
   held_out?: boolean;
 };
@@ -31,8 +32,9 @@ export function retrievalRow(c: BenchmarkClaim, e: Evidence, seconds: number): R
     claim: c.claim, category: c.category, ...(c.held_out ? { held_out: true } : {}), complete: e.complete, seconds,
     discovered: e.coverage.discovered, screened: e.coverage.screened, relevant: e.coverage.relevant, read: read.length,
     must_find: c.must_find.map((m) => {
-      const p = e.papers.find((x) => x.pmid === m.pmid);
-      return { ...m, found: Boolean(p), relevant: Boolean(p && p.role !== "off"), read: Boolean(p?.read) };
+      const versions = e.papers.filter((x) => x.pmid && [m.pmid, ...(m.or ?? [])].includes(x.pmid));
+      const p = versions.find((x) => x.read) ?? versions.find((x) => x.role !== "off") ?? versions[0];
+      return { pmid: m.pmid, title: m.title, found: Boolean(p), relevant: Boolean(p && p.role !== "off"), read: Boolean(p?.read) };
     }),
     retracted_read: read.filter((p) => p.notice?.kind === "retracted").map((p) => p.pmid ?? p.key),
     databases: e.databases.map((d) => ({ name: d.name, status: d.status })),

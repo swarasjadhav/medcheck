@@ -3,6 +3,7 @@
 //   npx tsx scripts/benchmark.ts retrieval            free, no AI: does the search find the known papers?
 //   npx tsx scripts/benchmark.ts verdict              needs GEMINI_API_KEY, costs money: do the verdicts fit?
 //   ... --only 1-25   just those claims     ... --refs   just the claims with a known paper
+//   ... --set held-out-2   another set of claims, benchmark/held-out-2.json
 //   ... --adjust      with a known paper, but not the held-out ones: for trying out changes to the search
 //
 // Results go in benchmark/results/<kind>.jsonl, one line per claim. A claim that already has a finished
@@ -20,7 +21,10 @@ const pmidOf = (url: string) => /pubmed\.ncbi\.nlm\.nih\.gov\/(\d+)/.exec(url)?.
 
 async function main() {
   if (kind !== "retrieval" && kind !== "verdict") throw new Error("Say which test to run: retrieval or verdict.");
-  const bench = JSON.parse(await readFile("benchmark/claims.json", "utf8")) as Benchmark;
+  const set = args.includes("--set") ? args[args.indexOf("--set") + 1] : "claims";
+  if (!/^[a-z0-9-]+$/.test(set ?? "")) throw new Error("Name a file in benchmark/, such as --set held-out-2.");
+  const name = set === "claims" ? kind : `${set}-${kind}`;
+  const bench = JSON.parse(await readFile(`benchmark/${set}.json`, "utf8")) as Benchmark;
   const only = /^(\d+)-(\d+)$/.exec(args[args.indexOf("--only") + 1] ?? "");
   let claims = bench.claims;
   if (args.includes("--only") && only) claims = claims.slice(Number(only[1]) - 1, Number(only[2]));
@@ -28,7 +32,7 @@ async function main() {
   if (args.includes("--adjust")) claims = claims.filter((c) => c.must_find.length && !c.held_out);
 
   await mkdir("benchmark/results", { recursive: true });
-  const file = `benchmark/results/${kind}.jsonl`;
+  const file = `benchmark/results/${name}.jsonl`;
   const lines = (await readFile(file, "utf8").catch(() => "")).split("\n").filter(Boolean).map((l) => JSON.parse(l) as RetrievalRow | VerdictRow);
   const finished = (r: RetrievalRow | VerdictRow) => ("complete" in r ? r.complete : r.status !== "incomplete_search");
   const done = new Set(lines.filter(finished).map((r) => r.claim));
@@ -60,7 +64,7 @@ async function main() {
   // The last line for a claim wins: a claim that failed may have been run again.
   const latest = [...new Map(lines.map((r) => [r.claim, r])).values()];
   const score = kind === "retrieval" ? scoreRetrieval(latest as RetrievalRow[]) : scoreVerdicts(latest as VerdictRow[]);
-  await writeFile(`benchmark/results/${kind}-summary.json`, `${JSON.stringify({ run_at: new Date().toISOString(), labels_reviewed_by: bench.reviewed_by, ...score }, null, 1)}\n`);
+  await writeFile(`benchmark/results/${name}-summary.json`, `${JSON.stringify({ run_at: new Date().toISOString(), labels_reviewed_by: bench.reviewed_by, ...score }, null, 1)}\n`);
   console.log(JSON.stringify(score, null, 1));
   if (kind === "verdict" && !bench.reviewed_by) console.log("\nNobody has confirmed the expected answers yet, so this score isn't proof of accuracy.");
 }

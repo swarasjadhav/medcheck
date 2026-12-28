@@ -1,0 +1,270 @@
+{
+ "about": "22 more claims, each with one well-known paper, chosen on Dec 28 2026 before the search was changed that day. The first held-out papers in claims.json were studied to find out why they were missed, so they can't judge the search any more. These can, as long as nobody adjusts the search to them. 'or' lists earlier or later versions of the same review. Categories are an AI's draft, not a reviewed answer.",
+ "reviewed_by": null,
+ "claims": [
+  {
+   "claim": "Low-fat diets work better than low-carb diets for weight loss",
+   "category": "contradicted",
+   "must_find": [
+    {
+     "pmid": "29466592",
+     "title": "Effect of Low-Fat vs Low-Carbohydrate Diet on 12-Month Weight Loss in Overweight Adults and the Association With Genotype Pattern or Insulin Secretion: The DIETFITS Randomized Clinical Trial."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Peppermint oil eases irritable bowel syndrome",
+   "category": "supported",
+   "must_find": [
+    {
+     "pmid": "30654773",
+     "title": "The impact of peppermint oil on the irritable bowel syndrome: a meta-analysis of the pooled clinical data."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Cranberry juice prevents urinary tract infections",
+   "category": "mixed",
+   "must_find": [
+    {
+     "pmid": "37947276",
+     "title": "Cranberries for preventing urinary tract infections.",
+     "or": [
+      "37068952",
+      "23076891"
+     ]
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Drinking coffee helps you live longer",
+   "category": "mixed",
+   "must_find": [
+    {
+     "pmid": "29330262",
+     "title": "Coffee consumption and health: umbrella review of meta-analyses of multiple health outcomes.",
+     "or": [
+      "29167102"
+     ]
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Eating nuts lowers the risk of heart disease",
+   "category": "supported",
+   "must_find": [
+    {
+     "pmid": "27916000",
+     "title": "Nut consumption and risk of cardiovascular disease, total cancer, all-cause and cause-specific mortality: a systematic review and dose-response meta-analysis of prospective studies."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Tylenol fixes back pain",
+   "category": "contradicted",
+   "must_find": [
+    {
+     "pmid": "25064594",
+     "title": "Efficacy of paracetamol for acute low-back pain: a double-blind, randomised controlled trial."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Glucosamine relieves knee arthritis pain",
+   "category": "contradicted",
+   "must_find": [
+    {
+     "pmid": "16495392",
+     "title": "Glucosamine, chondroitin sulfate, and the two in combination for painful knee osteoarthritis."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Ginkgo prevents memory loss",
+   "category": "contradicted",
+   "must_find": [
+    {
+     "pmid": "19017911",
+     "title": "Ginkgo biloba for prevention of dementia: a randomized controlled trial."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Wearing masks stops you catching viruses",
+   "category": "mixed",
+   "must_find": [
+    {
+     "pmid": "36715243",
+     "title": "Physical interventions to interrupt or reduce the spread of respiratory viruses.",
+     "or": [
+      "33215698",
+      "21735402"
+     ]
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Ginger settles your stomach during pregnancy",
+   "category": "supported",
+   "must_find": [
+    {
+     "pmid": "24642205",
+     "title": "A systematic review and meta-analysis of the effect and safety of ginger in the treatment of pregnancy-associated nausea and vomiting."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Birth control pills make you gain weight",
+   "category": "contradicted",
+   "must_find": [
+    {
+     "pmid": "24477630",
+     "title": "Combination contraceptives: effects on weight.",
+     "or": [
+      "21901687"
+     ]
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Pacifiers lower the risk of sudden infant death",
+   "category": "supported",
+   "must_find": [
+    {
+     "pmid": "16216900",
+     "title": "Do pacifiers reduce the risk of sudden infant death syndrome? A meta-analysis."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Garlic wards off colds",
+   "category": "insufficient",
+   "must_find": [
+    {
+     "pmid": "25386977",
+     "title": "Garlic for the common cold.",
+     "or": [
+      "22419312"
+     ]
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Vaping helps people quit smoking",
+   "category": "supported",
+   "must_find": [
+    {
+     "pmid": "42642048",
+     "title": "Electronic cigarettes for smoking cessation.",
+     "or": [
+      "41212103",
+      "38189560",
+      "34519354"
+     ]
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Milk makes acne worse",
+   "category": "mixed",
+   "must_find": [
+    {
+     "pmid": "30096883",
+     "title": "Dairy Intake and Acne Vulgaris: A Systematic Review and Meta-Analysis of 78,529 Children, Adolescents, and Young Adults."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Foam rolling speeds up muscle recovery",
+   "category": "mixed",
+   "must_find": [
+    {
+     "pmid": "31024339",
+     "title": "A Meta-Analysis of the Effects of Foam Rolling on Performance and Recovery."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Music eases pain after surgery",
+   "category": "supported",
+   "must_find": [
+    {
+     "pmid": "26277246",
+     "title": "Music as an aid for postoperative recovery in adults: a systematic review and meta-analysis."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Sitting all day shortens your life",
+   "category": "supported",
+   "must_find": [
+    {
+     "pmid": "27475271",
+     "title": "Does physical activity attenuate, or even eliminate, the detrimental association of sitting time with mortality?"
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Saunas are good for your heart",
+   "category": "mixed",
+   "must_find": [
+    {
+     "pmid": "25705824",
+     "title": "Association between sauna bathing and fatal cardiovascular and all-cause mortality events."
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Running wears out your knees",
+   "category": "contradicted",
+   "must_find": [
+    {
+     "pmid": "28504066",
+     "title": "The Association of Recreational and Competitive Running With Hip and Knee Osteoarthritis"
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Standing desks burn a lot more calories",
+   "category": "exaggerated",
+   "must_find": [
+    {
+     "pmid": "29385357",
+     "title": "Differences of energy expenditure while sitting versus standing"
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "claim": "Treating gum disease lowers blood sugar in people with diabetes",
+   "category": "supported",
+   "must_find": [
+    {
+     "pmid": "35420698",
+     "title": "Treatment of periodontitis for glycaemic control in people with diabetes mellitus."
+    }
+   ],
+   "held_out": true
+  }
+ ]
+}

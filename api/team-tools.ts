@@ -40,7 +40,8 @@ import { knownClaims } from "./_lib/dedupe.js";
 import { GEMINI_PAUSED, teamAiReady, friendlyGeminiError, isDailyLimit, isGoogleServerError, isRateLimit, isTimeout, makeGen } from "./_lib/gemini.js";
 import { claudeReady } from "./_lib/claude.js";
 import { findPopularClaims, pagesForToday, parsePageList } from "./_lib/popular.js";
-import { adminClient, dailyBudgetUsd, isTeamMember, startPost, userFromRequest } from "./_lib/server.js";
+import { adminClient, isTeamMember, startPost, userFromRequest } from "./_lib/server.js";
+import { appBudgetUsd } from "./_lib/budget.js";
 import { EVAL_CASES } from "../src/lib/accuracy-score.js";
 
 export const config = { maxDuration: 300 };
@@ -87,7 +88,7 @@ async function batch(admin: SupabaseClient, req: VercelRequest, res: VercelRespo
   let popular: string[] = [];
   if (pickTopics(requests, [], known, count).length < count) {
     // Reading the pages is free; listing the beliefs is one small Gemini call per page.
-    const { data: allowed } = await admin.rpc("take_ai_quota", { p_user: null, p_user_limit: 0, p_budget_usd: dailyBudgetUsd() });
+    const { data: allowed } = await admin.rpc("take_ai_quota", { p_user: null, p_user_limit: 0, p_budget_usd: await appBudgetUsd(admin) });
     if (allowed === true) {
       const pages = pagesForToday(parsePageList((await lines("myth-pages.txt")).join("\n")), 2);
       const found = await findPopularClaims(makeGen(), pages).catch(() => ({ claims: [] as string[], cost_usd: 0 }));

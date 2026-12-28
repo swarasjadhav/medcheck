@@ -32,6 +32,7 @@ import { saveAgentDraft } from "./_lib/drafts.js";
 import { MONITOR_RUN, monitorStore, runMonitor } from "./_lib/monitor.js";
 import { checkAndFix } from "./_lib/repair.js";
 import { adminClient } from "./_lib/server.js";
+import { monthLeftUsd } from "./_lib/budget.js";
 
 export const config = { maxDuration: 300 };
 
@@ -59,7 +60,7 @@ async function monitor(res: VercelResponse) {
     redraftLimit: Math.max(0, settings.recheckDaily - totals.finished),
     budgetLeftUsd: async () => {
       const spent = await Promise.all([MONITOR_RUN, NIGHTLY_RUN].map((run) => makeDraftJob(admin, gen!, run).totals(utcMidnight())));
-      return settings.dailyBudgetUsd - spent.reduce((n, t) => n + t.spent_usd, 0);
+      return Math.min(await monthLeftUsd(admin), settings.dailyBudgetUsd - spent.reduce((n, t) => n + t.spent_usd, 0));
     },
     redraft: gen && job ? async (c) => {
       const d = await draftFromEvidence(c.claim, { gen, admin, fresh: true });
@@ -74,6 +75,8 @@ async function monitor(res: VercelResponse) {
       return { cost_usd, saved };
     } : null,
   });
+  // Saved searches are only ever reused for 12 hours. A month is long enough to look into a problem.
+  await admin.from("research_records").delete().lt("searched_at", new Date(Date.now() - 30 * 86_400_000).toISOString());
   return res.status(200).json(out);
 }
 
@@ -96,11 +99,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if ((await job.busy()) || (await ideaRun.busy())) return res.status(200).json({ ran: false, reason: "Another run is still working. This one stops." });
   const timeLeftMs = () => 280_000 - (Date.now() - started);
   const opts = { nightly: true, autoPublish: settings.autoPublish, timeLeftMs };
+  // The month's cap covers these jobs too, so tonight's caps shrink to what is left of it.
+  const left = await monthLeftUsd(admin);
+  const [ideasSpent, claimsToday] = await Promise.all([ideaRun.totals(), job.totals(utcMidnight())]);
 
   const out = await runNightly({
     ideas: {
       perNight: settings.dailyIdeas,
-      capUsd: settings.ideaListBudgetUsd,
+      capUsd: Math.min(settings.ideaListBudgetUsd, ideasSpent.spent_usd + left),
       left: async () => {
         const [all, known] = await Promise.all([lines("claim-ideas.txt"), ideaRun.known()]);
         return pickTopics([], all, known, all.length);
@@ -110,7 +116,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       draft: (claim) => ideaRun.draftOne(claim, null, opts),
     },
     dailyClaims: settings.dailyClaims,
-    dailyBudgetUsd: settings.dailyBudgetUsd,
+    dailyBudgetUsd: Math.min(settings.dailyBudgetUsd, claimsToday.spent_usd + left),
     timeLeftMs,
     today: async () => {
       const t = await job.totals(utcMidnight());

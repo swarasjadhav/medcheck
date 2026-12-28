@@ -61,12 +61,13 @@ The app keeps the built-in 20 as a backup, so it still works offline or if Supab
 | `AI_SEARCH_AUTO_PUBLISH` | Leave empty or `false`: every claim a person searches or submits waits for a team member. Only `true` turns it on: a claim a person searches or submits is added to MedCheck at once when it passes every check (general health claim, AI double-check passed, database switch on with a passed accuracy test), labeled "Summarized by AI", and pauses after 2 reports. The team still sees it. |
 | `AI_CRON_DAILY_CLAIMS` | New claims the nightly job finds and drafts a night. Default 25. |
 | `AI_CRON_DAILY_IDEAS` | Ideas from the idea list the nightly job drafts a night, before it looks for new claims. Default 25, at most 50. Set 0 to skip the idea list at night. |
+| `AI_MONTHLY_BUDGET_USD` | The cap for all AI work in a calendar month (UTC), the nightly jobs and the idea list included. Default 20. If the spending can't be read, nothing is spent. These are our own estimates, so set a hard limit in the AI service's billing page too. |
 | `AI_CRON_DAILY_BUDGET_USD` | The nightly job's own daily cap. Default 1. It doesn't count toward `AI_DAILY_BUDGET_USD`. |
 | `AI_IDEA_LIST_BUDGET_USD` | The spending cap for "Draft every idea" in Review, for the whole run. Default 6. It doesn't count toward `AI_DAILY_BUDGET_USD`. |
 | `AI_CRON_AUTO_PUBLISH` | Leave `false`. `true` publishes nightly claims that pass the AI double-check without waiting for the team. See "Publishing without the team" below. |
 | `AI_RECHECK_DAILY` | Published claims the nightly check may draft again when new studies could change the rating. Default 3, at most 20. Works only while `AI_CRON_ENABLED` is `true`, and each draft waits for a person. |
 | `RESEARCH_MONITOR` | Optional. `off` stops the nightly check for new studies and retractions. It uses no AI. |
-| `RESEARCH_MAX_RECORDS`, `RESEARCH_MAX_SEARCHES`, `RESEARCH_MAX_READ` | Optional limits for one claim's search: records screened (400), PubMed searches (16) and studies read by the AI (30). See docs/research-engine.md. |
+| `RESEARCH_MAX_RECORDS`, `RESEARCH_MAX_SEARCHES`, `RESEARCH_MAX_READ` | Optional limits for one claim's search: records screened (500), PubMed searches (16) and studies read by the AI (40). See docs/research-engine.md. |
 | `OPENALEX_API_KEY` | Optional and free, from openalex.org. Adds one more index to the search. Without it OpenAlex isn't searched. |
 | `CRON_SECRET` | Needed for the nightly jobs. A long random password you make up, for example from `openssl rand -hex 32`. |
 

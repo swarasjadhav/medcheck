@@ -10,6 +10,7 @@ import { costUsd, type AskFn } from "./agent.js";
 import { fetchFullText } from "./europepmc.js";
 import { efetch, type PubMedRecord } from "./pubmed.js";
 import { realDeps, research, type Evidence, type Paper, type ResearchDeps } from "./research.js";
+import { shared } from "./once.js";
 import { questionKey } from "./same-question.js";
 import { suggestTerms } from "./terms.js";
 import type { Assessment } from "./verdict.js";
@@ -91,7 +92,10 @@ async function save(admin: SupabaseClient, e: Evidence): Promise<void> {
 }
 
 /** The evidence record for a claim: reused when it's fresh, searched for when it isn't. */
-export async function getEvidence(claim: string, deps: EvidenceDeps = {}): Promise<Evidence> {
+export function getEvidence(claim: string, deps: EvidenceDeps = {}): Promise<Evidence> {
+  return deps.fresh ? find(claim, deps) : shared(`evidence:${questionKey(claim)}`, () => find(claim, deps));
+}
+async function find(claim: string, deps: EvidenceDeps): Promise<Evidence> {
   const key = questionKey(claim);
   if (!deps.fresh) {
     const hit = memory.get(key);

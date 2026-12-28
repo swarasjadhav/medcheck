@@ -15,7 +15,7 @@ import { ClaimRow, primaryButton } from "./ui.jsx";
 export function ClosestClaim({ topic, onOpen }) {
   return (
     <section aria-labelledby="closest-title" className="page-section closest-claim">
-      <h2 id="closest-title">The closest claim we've checked</h2>
+      <h2 id="closest-title">The closest claim we have</h2>
       <ClaimRow topic={topic} onOpen={onOpen} />
       <p className="meta">It isn't exactly what you asked, so its rating may not fit your question.</p>
     </section>

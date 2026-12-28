@@ -4,6 +4,7 @@
 // team member writes the answer and approves it. No AI is used. The rules are in src/lib/add-claim.js.
 import React, { useEffect, useMemo, useState } from "react";
 import { CircleAlert, CircleCheck, Link2, Phone, Plus, Send, X } from "lucide-react";
+import { provenance } from "../lib/provenance.js";
 import { callApi } from "../lib/api.js";
 import { checkAddClaim, checkLink, EMPTY_FORM, keepForm, MAX_CLAIM, MAX_NAME, MAX_NOTE, MAX_SCHOOL, MAX_SOURCES, RATINGS, readForm } from "../lib/add-claim.js";
 import { EMERGENCY_MESSAGE, isEmergency } from "../lib/emergency.js";
@@ -123,7 +124,7 @@ export default function AddClaimScreen({ topics, user, onBack, onOpenTopic, onGo
           )}
           {same && !emergency && (
             <div className="add-same">
-              <p>We've already checked this one:</p>
+              <p>{provenance(same).kind === "team" ? "We've already checked this one:" : "We already have this one. It's still under review:"}</p>
               <ClaimRow topic={same} onOpen={onOpenTopic} />
             </div>
           )}

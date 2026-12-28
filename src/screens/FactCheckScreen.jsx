@@ -3,6 +3,7 @@
 // only show when it's on.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpRight, BadgeCheck, BookOpen, Bot, ChevronRight, ClipboardPaste, ExternalLink, FileQuestion, Lightbulb, Phone, Plus, TrendingUp } from "lucide-react";
+import { provenance } from "../lib/provenance.js";
 import { searchTopics } from "../lib/search.js";
 import { answerFor } from "../lib/match.js";
 import { relatedClaims } from "../lib/related.js";
@@ -133,7 +134,7 @@ function Start({ topics, onPickTopic, onPick, onAddClaim, onOpenNew }) {
       <AddClaimCard onAddClaim={onAddClaim} />
       <button type="button" className="card quiet-link" onClick={onOpenNew}>
         <TrendingUp size={20} color={COLORS.primary} aria-hidden="true" />
-        <span style={{ flex: 1 }}><strong>What's new in the evidence</strong><span>Newly checked claims, recent studies and ratings that changed.</span></span>
+        <span style={{ flex: 1 }}><strong>What's new in the evidence</strong><span>New claims, recent studies and ratings that changed.</span></span>
         <ChevronRight size={18} color={COLORS.muted} aria-hidden="true" />
       </button>
       <WhoSaysSo />
@@ -221,7 +222,7 @@ export default function FactCheckScreen({ topics, onOpenTopic, user = null, onGo
 
       <div>
         <p role="status" aria-live="polite" className="sr-only">
-          {searched ? (nothingFound || closeOnly ? closest ? "Not rated yet. The closest claim we've checked is below." : "No reviewed claims match." : `${results.length} checked ${results.length === 1 ? "claim" : "claims"} found.`) : ""}
+          {searched ? (nothingFound || closeOnly ? closest ? "Not rated yet. The closest claim we have is below." : "No claims match." : `${results.length} ${results.length === 1 ? "claim" : "claims"} found.`) : ""}
         </p>
         {crisis && (
           <div role="alert" style={{ margin: "0 0 20px", padding: "16px 18px", borderRadius: 14, background: COLORS.warnBg, border: `1px solid ${COLORS.warnLine}`, color: COLORS.warnText, fontSize: 15, lineHeight: 1.55 }}>
@@ -244,13 +245,13 @@ export default function FactCheckScreen({ topics, onOpenTopic, user = null, onGo
           <div className="appear">
             {answer && (
               <section aria-labelledby="answer-title" className="page-section">
-                <h2 id="answer-title">We've checked this one</h2>
+                <h2 id="answer-title">{provenance(answer).kind === "team" ? "We've checked this one" : "We have this one, but it's still under review"}</h2>
                 <div style={{ display: "flex" }}><ClaimCard topic={answer} onOpen={open} saved={isSaved(answer.id)} onToggleSave={onToggleSave} /></div>
               </section>
             )}
             {others.length > 0 && (
               <section aria-labelledby="others-title" className="page-section">
-                <h2 id="others-title">{answer ? "Related claims we've checked" : "Claims we've checked"}</h2>
+                <h2 id="others-title">{answer ? "Related claims" : "Claims in MedCheck"}</h2>
                 {others.map((t) => <ClaimRow key={t.id} topic={t} onOpen={open} />)}
               </section>
             )}

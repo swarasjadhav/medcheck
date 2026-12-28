@@ -1,9 +1,11 @@
 // Review > From users: claims people added with their own rating and sources (src/screens/AddClaimScreen.jsx).
 // The team reads the sources, writes the answer, picks the rating and approves, or rejects it.
-// Nothing is published until someone taps Approve and publish.
+// Nothing is published until someone taps Approve and publish. Below the claims, each sender's approved
+// claims are listed together for volunteer hours. Names are for the team only.
 import React, { useCallback, useEffect, useState } from "react";
 import { supabase } from "./lib/supabase.js";
-import { approveSubmission, editedContent, isSubmission, missingParts, saveSubmission } from "./lib/submitted-claims.js";
+import { approveSubmission, editedContent, hoursFor, isSubmission, missingParts, peopleFrom, saveSubmission } from "./lib/submitted-claims.js";
+import { MINUTES_PER_APPROVED_CLAIM, csv } from "./lib/volunteer-form.js";
 import { summaryContradictsRating } from "./lib/rating-check.js";
 import { EVIDENCE_LEVELS } from "./evidence-levels.js";
 import { FIELDS, card, field, small } from "./PausedClaims.jsx";
@@ -44,7 +46,7 @@ function SubmissionCard({ draft, onDone, onPublished, onSaved }) {
 
   return (
     <article style={card}>
-      <div style={small}>Added by a user · {new Date(draft.created_at).toLocaleDateString()}</div>
+      <div style={small}>From <strong>{c.submission.name || "someone who gave no name"}</strong>{c.submission.school ? `, ${c.submission.school}` : ""} · {new Date(draft.created_at).toLocaleDateString()}</div>
       <h3 style={{ fontSize: 17, lineHeight: 1.35, margin: "4px 0 10px", color: COLORS.dark }}>"{c.claim}"</h3>
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}><span>They rated it</span> <RatingBadge level={c.submission.rating} /></div>
       {c.submission.note && <p style={{ margin: "10px 0 0" }}><strong>What they say the sources show:</strong> {c.submission.note}</p>}
@@ -102,6 +104,68 @@ function SubmissionCard({ draft, onDone, onPublished, onSaved }) {
   );
 }
 
+const loadAll = async () => {
+  const all = [];
+  // The database returns at most 1,000 rows at a time.
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase.from("claim_drafts").select("id, claim_id, content, origin, status, created_at, created_by")
+      .eq("origin", "request").order("created_at").order("id").range(from, from + 999);
+    if (error) throw error;
+    all.push(...data);
+    if (data.length < 1000) return all;
+  }
+};
+
+/** Each sender's approved claims and hours. The team sets how long a claim counts for. */
+function People({ changed }) {
+  const [drafts, setDrafts] = useState(null);
+  const [error, setError] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [minutes, setMinutes] = useState(String(MINUTES_PER_APPROVED_CLAIM));
+  useEffect(() => { loadAll().then((d) => { setDrafts(d); setError(""); }, (e) => setError(e.message)); }, [changed]);
+  const people = peopleFrom(drafts, { from, to });
+  const each = Math.max(0, Number(minutes) || 0);
+  const download = () => {
+    const rows = people.map((p) => [p.name, p.school, p.sent, p.approved.length, hoursFor(p.approved.length, each), p.approved.map((a) => a.claim).join("; ")]);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv([["Name", "School or club", "Claims sent", "Claims approved", "Hours", "Approved claims"], ...rows])], { type: "text/csv" }));
+    a.download = "medcheck-added-claims-hours.csv";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  const box = { ...field, minHeight: 44 };
+  return (
+    <section style={{ marginTop: 28 }}>
+      <h2 style={{ fontSize: 18, margin: "0 0 6px", color: COLORS.dark }}>People and volunteer hours</h2>
+      <p style={{ margin: "0 0 12px", fontSize: 14, lineHeight: 1.55, color: COLORS.body }}>Only approved claims count. You decide how many minutes each one is worth. Names are never shown in the app, so share this list only with the club giving the hours.</p>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10, marginBottom: 14 }}>
+        <label style={small}>Minutes per claim<input type="number" min="0" max="600" inputMode="numeric" value={minutes} onChange={(e) => setMinutes(e.target.value)} style={box} /></label>
+        <label style={small}>Sent from<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} style={box} /></label>
+        <label style={small}>Sent up to<input type="date" value={to} onChange={(e) => setTo(e.target.value)} style={box} /></label>
+      </div>
+      {error && <p role="alert" style={{ color: COLORS.rust }}>{error}</p>}
+      {drafts && !people.length && <p style={small}>Nobody has added a claim{from || to ? " in these dates" : " yet"}.</p>}
+      {people.map((p) => (
+        <article key={p.id} style={card}>
+          <strong style={{ fontSize: 16, color: COLORS.dark }}>{p.name || "No name given"}</strong>
+          {p.school && <span style={small}> · {p.school}</span>}
+          <div>{p.approved.length} approved of {p.sent} sent{p.waiting ? `, ${p.waiting} waiting` : ""} · <strong>{hoursFor(p.approved.length, each)} hours</strong></div>
+          {p.approved.length > 0 && (
+            <details>
+              <summary style={{ cursor: "pointer", minHeight: 44, lineHeight: "44px", fontWeight: 600, color: COLORS.primary }}>Approved claims</summary>
+              <ul style={{ margin: 0, paddingLeft: 20 }}>
+                {p.approved.map((a) => <li key={a.id}><a href={`/claim/${a.claimId}`}>{a.claim}</a> <span style={small}>sent {new Date(a.sentAt).toLocaleDateString()}</span></li>)}
+              </ul>
+            </details>
+          )}
+        </article>
+      ))}
+      {people.length > 0 && <button type="button" onClick={download} style={secondaryButton}>Download spreadsheet (CSV)</button>}
+    </section>
+  );
+}
+
 export default function SubmittedClaims({ onPublished }) {
   const [rows, setRows] = useState(null);
   const [error, setError] = useState("");
@@ -139,6 +203,7 @@ export default function SubmittedClaims({ onPublished }) {
       )}
       {error && <p role="alert" style={{ color: COLORS.rust }}>{error}</p>}
       {rows.map((r) => <SubmissionCard key={r.id} draft={r} onDone={done} onPublished={onPublished} onSaved={(d) => setRows((list) => list.map((x) => (x.id === d.id ? d : x)))} />)}
+      <People changed={last} />
     </section>
   );
 }

@@ -1,4 +1,4 @@
-// The rules for "Add a claim": a person sends a claim, the rating they'd give it and 1 to 3 links.
+// The rules for "Add a claim": a person sends their name, a claim, the rating they'd give it and 1 to 3 links.
 // Plain code, no AI and no network. The form uses it while someone types, and the server
 // (api/submit-claim.ts) runs the same checks again, so they can't be skipped.
 import { claimProblem } from "./claim-check.js";
@@ -9,6 +9,8 @@ export const RATINGS = ["strong", "limited", "unclear", "contradicts"];
 export const MAX_SOURCES = 3;
 export const MAX_CLAIM = 200;
 export const MAX_NOTE = 600;
+export const MAX_NAME = 80;
+export const MAX_SCHOOL = 120;
 
 const tidy = (v) => noDashes(String(v ?? "").normalize("NFKC")).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, " ").replace(/\s+/g, " ").trim();
 
@@ -67,6 +69,11 @@ export function checkAddClaim(raw) {
   if (claim.length < 5 || problem) errors.claim = "Write the whole claim in one sentence, like \"Sugar makes kids hyperactive\".";
   else if (claim.length > MAX_CLAIM) errors.claim = `Please keep the claim under ${MAX_CLAIM} characters.`;
   else if (hasPersonalDetails(claim)) errors.claim = LEAVE_OUT;
+  // The name is for the team only, so it can give volunteer hours. It is never published.
+  const name = tidy(raw?.name);
+  const school = tidy(raw?.school);
+  if (!/^[\p{L}\p{M}][\p{L}\p{M}.'’ -]*$/u.test(name) || (name.match(/\p{L}/gu) || []).length < 2 || name.length > MAX_NAME) errors.name = "Write your first and last name.";
+  if (school.length > MAX_SCHOOL || /\S+@\S+\.\w|https?:|(?:\d[\s().-]*){7,}/i.test(school)) errors.school = "Write only the name of your school or club.";
   if (!RATINGS.includes(raw?.rating)) errors.rating = "Pick the rating you think fits.";
   if (note.length > MAX_NOTE) errors.note = `Please keep this under ${MAX_NOTE} characters.`;
   else if (hasPersonalDetails(note)) errors.note = LEAVE_OUT;
@@ -80,12 +87,12 @@ export function checkAddClaim(raw) {
   }
   if (links.length > MAX_SOURCES) errors.links = `Add up to ${MAX_SOURCES} links.`;
   else if (!links.length) errors.links = "Add at least one link.";
-  return { errors, value: Object.keys(errors).length ? null : { claim, rating: raw.rating, note, sources } };
+  return { errors, value: Object.keys(errors).length ? null : { name, school, claim, rating: raw.rating, note, sources } };
 }
 
 // What someone has typed is kept in this browser tab, so signing in doesn't lose it.
 const KEY = "medcheck-add-claim";
-export const EMPTY_FORM = { claim: "", rating: "", note: "", links: [""] };
+export const EMPTY_FORM = { name: "", school: "", claim: "", rating: "", note: "", links: [""] };
 export function readForm() {
   try {
     const f = JSON.parse(sessionStorage.getItem(KEY) || "null");

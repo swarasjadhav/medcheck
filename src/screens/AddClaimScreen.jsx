@@ -1,11 +1,13 @@
 // /add: anyone signed in can add a claim, the rating they'd give it, and links to credible sources.
+// They also give their name, which is never published, so the team can give volunteer hours.
 // It goes to the team's Review list (src/SubmittedClaims.jsx) and appears in MedCheck only after a
 // team member writes the answer and approves it. No AI is used. The rules are in src/lib/add-claim.js.
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { CircleAlert, CircleCheck, Link2, Phone, Plus, Send, X } from "lucide-react";
 import { callApi } from "../lib/api.js";
-import { checkAddClaim, checkLink, EMPTY_FORM, keepForm, MAX_CLAIM, MAX_NOTE, MAX_SOURCES, RATINGS, readForm } from "../lib/add-claim.js";
+import { checkAddClaim, checkLink, EMPTY_FORM, keepForm, MAX_CLAIM, MAX_NAME, MAX_NOTE, MAX_SCHOOL, MAX_SOURCES, RATINGS, readForm } from "../lib/add-claim.js";
 import { EMERGENCY_MESSAGE, isEmergency } from "../lib/emergency.js";
+import { myVolunteerRow } from "../lib/volunteer.js";
 import { sameClaims } from "../lib/search.js";
 import { EVIDENCE_LEVELS } from "../evidence-levels.js";
 import { NotifyButton } from "../WaitingClaims.jsx";
@@ -66,6 +68,15 @@ export default function AddClaimScreen({ topics, user, onBack, onOpenTopic, onGo
     keepForm(next);
     setErrors((e) => ({ ...e, [part]: undefined }));
   };
+  // Volunteers already gave their name and school, so those are filled in.
+  useEffect(() => {
+    if (!user) return undefined;
+    let live = true;
+    myVolunteerRow(user.id).then((v) => {
+      if (live && v) setForm((f) => ({ ...f, name: f.name || v.display_name, school: f.school || v.school }));
+    }, () => {});
+    return () => { live = false; };
+  }, [user]);
   const setLink = (i, value) => set("links", form.links.map((l, n) => (n === i ? value : l)));
   const same = useMemo(() => (form.claim.trim().length > 8 ? sameClaims(topics, form.claim)[0] : null), [topics, form.claim]);
   const emergency = isEmergency(form.claim) || isEmergency(form.note);
@@ -91,7 +102,7 @@ export default function AddClaimScreen({ topics, user, onBack, onOpenTopic, onGo
     }
   };
 
-  if (sent) return <Sent sent={sent} onBack={onBack} onAgain={() => { setForm(EMPTY_FORM); setErrors({}); setSent(null); }} />;
+  if (sent) return <Sent sent={sent} onBack={onBack} onAgain={() => { setForm({ ...EMPTY_FORM, name: form.name, school: form.school }); setErrors({}); setSent(null); }} />;
   return (
     <div className="page">
       <BackButton onClick={onBack} />
@@ -150,12 +161,23 @@ export default function AddClaimScreen({ topics, user, onBack, onOpenTopic, onGo
           <Problem id="add-note-problem">{!emergency && errors.note}</Problem>
         </section>
 
+        <section className="card">
+          <h2 className="add-title"><i aria-hidden="true">4</i> Who's sending it?</h2>
+          <p className="add-hint">It's never shown in the app. Our team uses it to give volunteer hours, and may share your name and hours with your school club if you volunteer for one.</p>
+          <label htmlFor="add-name" className="add-label">Your first and last name</label>
+          <input id="add-name" className="add-input" autoComplete="name" value={form.name} maxLength={MAX_NAME} onChange={(e) => set("name", e.target.value)} aria-invalid={Boolean(errors.name)} aria-describedby="add-name-problem" />
+          <Problem id="add-name-problem">{errors.name}</Problem>
+          <label htmlFor="add-school" className="add-label">School or club <span>(optional)</span></label>
+          <input id="add-school" className="add-input" value={form.school} maxLength={MAX_SCHOOL} onChange={(e) => set("school", e.target.value)} placeholder="Reagan HOSA" aria-invalid={Boolean(errors.school)} aria-describedby="add-school-problem" />
+          <Problem id="add-school-problem">{errors.school}</Problem>
+        </section>
+
         {failed && <Problem>{failed}</Problem>}
         <button type="submit" style={{ ...bigActionButton, opacity: busy || emergency ? 0.6 : 1 }} disabled={busy || emergency}>
           {busy ? "Checking your sources…" : user ? <><Send size={18} aria-hidden="true" /> Send to the team</> : "Sign in to send"}
         </button>
         <p className="add-hint" style={{ textAlign: "center", margin: "12px 0 0" }}>
-          {user ? "Your name and email are never published." : "We'll keep what you've written while you sign in."} Please don't include anything personal.
+          {user ? "Please don't put anything personal in the claim or your notes." : "We'll keep what you've written while you sign in."}
         </p>
       </form>
     </div>

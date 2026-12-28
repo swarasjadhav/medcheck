@@ -1,4 +1,4 @@
-// POST /api/submit-claim  { claim, rating, note?, links: string[] }
+// POST /api/submit-claim  { name, school?, claim, rating, note?, links: string[] }
 // "Add a claim", for anyone signed in. Every check is in api/_lib/submission.ts. No AI is used, so it
 // works while the AI features are off. The claim is saved as a draft (origin "request") on the team's
 // Review list. Nobody else sees it until a team member writes the answer and approves it.

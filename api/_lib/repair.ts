@@ -6,7 +6,7 @@
 // source that says the opposite, readers who disagree, a missing source). The second check has the
 // same rules as the first. A rewritten draft that passes still waits for a person (CheckResult.fixed).
 import { z } from "zod";
-import { checkSummary, makeAsk, RATING_MEANING, summaryContradictsRating, wrap, type AskFn, type CitedLine, type Draft } from "./agent.js";
+import { checkSummary, EXACT_WORDS, makeAsk, RATING_MEANING, summaryContradictsRating, wrap, type AskFn, type CitedLine, type Draft } from "./agent.js";
 import { draftModel, geminiCostUsd, makeGen } from "./gemini.js";
 import { saysUnclear } from "../../src/lib/rating-check.js";
 import { noDashes } from "./text.js";
@@ -93,7 +93,7 @@ export async function checkAndFix(claim: string, draft: Draft, deps: RepairDeps 
       `Rewrite only the lines the checker rejected, so that every part is in the sources each line cites. ` +
       `Return one entry for each rejected line number. Cite only ids the draft already uses, in "pmids" and "sites" (both empty for the one-line summary). ` +
       `Set "remove" to true if the sources can't back a line at all; the one-line summary can't be removed. ` +
-      `The rating stays "${draft.rating}": ${draft.rating ? RATING_MEANING[draft.rating] : ""} The one-line summary must fit it.\n` +
+      `The rating stays "${draft.rating}": ${draft.rating ? RATING_MEANING[draft.rating] : ""} The one-line summary must fit it. ${EXACT_WORDS}\n` +
       `${wrap("claim", claim)}\n${wrap("lines", numbered)}\n` +
       `${wrap("reasons", first.fixes.map((f) => `Line ${f.index}: ${f.reason}`).join("\n"))}\n${first.evidence ?? ""}`, 4000);
     const used = { input: res.usage.input_tokens, output: res.usage.output_tokens };

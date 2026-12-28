@@ -10,7 +10,10 @@
 //     see docs/ai-double-check.md).
 // Every answer is checked by a second AI and saved as a draft for the team. No AI rating is shown:
 // a draft appears in the claims list only after a team member approves it. Order: api/_lib/answer.ts.
+import { createHash } from "node:crypto";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
+import { appBudgetUsd } from "./_lib/budget.js";
+import { oneAtATime } from "./_lib/once.js";
 import { costUsd, makeAsk } from "./_lib/agent.js";
 import { draftFromEvidence } from "./_lib/evidence-draft.js";
 import { getEvidence, publicEvidence, type PublicEvidence } from "./_lib/evidence.js";
@@ -63,13 +66,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const claude = makeClaudeGen(claudePublicReady());
     const perDay = Math.max(1, Math.floor(Number(process.env.CLAUDE_SUMMARIES_PER_DAY)) || 10);
     try {
-      const out = await runSummary(req.body?.claim, {
+      const work = () => runSummary(req.body?.claim, {
         ...checks,
         saved: (key) => savedSummary(admin, key),
         // The same quick search as the list of articles on the page. No AI picks the words.
         collect: async (claim) => { const e = await quickSearch(claim); return e.complete ? sourcesFrom(e) : null; },
         takeQuota: async () => {
-          const { data, error } = await admin.rpc("take_ai_quota", { p_user: user!.id, p_user_limit: perDay, p_budget_usd: dailyBudgetUsd() });
+          const { data, error } = await admin.rpc("take_ai_quota", { p_user: user!.id, p_user_limit: perDay, p_budget_usd: await appBudgetUsd(admin) });
           return !error && data === true;
         },
         write: makeAsk(claude, CLAUDE_DRAFT_MODEL, "low"),
@@ -79,6 +82,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         save: (claim, key, s, cost) => saveSummary(admin, claim, key, s, cost),
         sendToTeam: (claim) => requestOnce(admin, claim),
       });
+      // People who ask the same thing at once take turns, so the second one gets the first one's saved
+      // summary. The key is scrambled (a hash), because the words can be about the person asking.
+      const words = user && typeof req.body?.claim === "string" ? questionKey(req.body.claim) : "";
+      const out = words ? await oneAtATime(admin, `summary:${createHash("sha256").update(words).digest("hex")}`, work) : await work();
       return res.status(out.http).json(out.body);
     } catch {
       return res.status(500).json({ error: "The summary didn't work this time. The sources are still here to read." });

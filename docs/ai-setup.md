@@ -121,7 +121,10 @@ the library grows from real searches. The team can then draft it with Claude. A 
 
 Cost: about 2 to 5 cents for a new question (an estimate until it has run with a real key), and nothing
 for a saved one. `AI_DAILY_BUDGET_USD` stops new summaries and team drafts together once the day's total
-is reached.
+is reached, and `AI_MONTHLY_BUDGET_USD` (default 20) stops new summaries once the month's total is. Both use
+our own cost estimates, so set a hard limit on the Claude account's billing page too. Searching, sources and saved
+summaries keep working. When people ask the same thing at the same moment, one summary is written and shared.
+Across servers that needs the `ai_work` table from migration 0013; without it, two could be written.
 
 ### The research search (no AI, no key needed)
 

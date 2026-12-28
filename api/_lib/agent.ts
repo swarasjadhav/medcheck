@@ -485,7 +485,9 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
         `people can show that two things go together, not that one causes the other: write that it found a link ` +
         `(for example "was linked with"), never that one thing causes, prevents or improves another.${linkNote} ` +
         `${EXACT_WORDS} ` +
-        `No advice, no doses, no numbers you can't point to in an abstract or quote.${retry}\n${wrap("claim", claim)}\n${summaryAbstracts}\n${websiteText(usePages)}`, 8000);
+        // Told up front, never as a retry: a hedged summary under Strong still stops the draft, since the notes may be wrong.
+        (rating === "strong" ? `If the reviews and trials plainly found what the claim says, "short" says so plainly, with no "may", "suggests", "linked", "small", "limited" or "some studies", and the limits go in the limitations. If they didn't plainly find it, say what they did find. ` : "") +
+        `No advice, no doses (don't use the word "dose" either: say "a higher amount"), no numbers you can't point to in an abstract or quote.${retry}\n${wrap("claim", claim)}\n${summaryAbstracts}\n${websiteText(usePages)}`, 8000);
       add(s.usage);
       // Any dash that slips through is replaced before the code check, so the checker sees the final text.
       // With no website pages, a "sites" entry can't point at anything: it is dropped, and the line
@@ -517,7 +519,7 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
     // evidence doesn't back the claim while the rating says it does (or the other way round), the
     // notes were probably wrong, so nothing goes out and the team sees why.
     const disagreement = summaryContradictsRating(summary.short, rating, { claim });
-    if (disagreement) return done({ status: "failed_validation", category, rating, ...both, trace, problems: [disagreement] });
+    if (disagreement) return done({ status: "failed_validation", category, rating, ...both, trace, problems: [disagreement, `It said: "${summary.short}"`] });
 
     const lines = [...summary.sentences, ...summary.limitations];
     const used = new Set(lines.flatMap((l) => l.pmids));

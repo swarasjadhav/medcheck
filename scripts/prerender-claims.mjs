@@ -124,7 +124,7 @@ export const APP_PAGES = [
     path: "/check",
     title: "Fact Check a health claim · MedCheck",
     description:
-      "Type a health claim you heard, or check a screenshot of a post, and see how strong the evidence is, with the sources linked.",
+      "Type a health claim you heard and see how strong the evidence is, with the sources linked.",
   },
   {
     path: "/radar",

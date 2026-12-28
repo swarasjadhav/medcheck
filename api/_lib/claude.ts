@@ -69,17 +69,22 @@ export function fromClaude(res: Pick<Anthropic.Message, "content" | "stop_reason
   };
 }
 
+/** The longest one call may take, its retries included. */
+const MAX_CALL_MS = 150_000;
+
 export function makeClaudeGen(ready = claudeReady()): GenFn {
   if (!ready) throw new Error("Claude isn't turned on for this.");
-  // The SDK itself waits and retries when Anthropic is busy or asks it to slow down.
+  // The SDK itself waits and retries when Anthropic is busy or asks it to slow down. Answers are
+  // streamed: a long one used to pass the time limit, get thrown away, and be asked (and probably
+  // paid) for again. Once an answer has started it is never asked for twice.
   const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: 60_000, maxRetries: 2 });
-  return async (req) => fromClaude(await client.messages.create(claudeRequest(req)));
+  return async (req) => fromClaude(await client.messages.stream(claudeRequest(req), { signal: AbortSignal.timeout(MAX_CALL_MS) }).finalMessage());
 }
 
 /** A short, plain sentence for a failed Claude call. Null when the error isn't from Anthropic. */
 export function friendlyClaudeError(e: unknown): string | null {
   if (!(e instanceof Anthropic.APIError)) return null;
-  if (e instanceof Anthropic.APIConnectionTimeoutError) return "Claude took more than a minute to answer one step.";
+  if (e instanceof Anthropic.APIConnectionTimeoutError || e instanceof Anthropic.APIUserAbortError) return "Claude took too long to answer one step.";
   if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError)
     return "Anthropic didn't accept the API key. Check ANTHROPIC_API_KEY in Vercel.";
   if (e.status === 402 || /credit balance/i.test(e.message)) return "The Anthropic account is out of credit. Its owner can add more in the Claude Console.";

@@ -727,7 +727,7 @@ function AccuracyTest() {
       shouldStop: () => stop.current,
       onProgress: ({ rows, index, n, total, waiting }) => setRun({
         rows: [...rows], running: true, practice: null,
-        note: `Practice retest ${n + 1} of ${total}: ${waiting ? "waiting a minute for Google or PubMed, then trying again." : EVAL_CASES[index].claim}`,
+        note: `Practice retest ${n + 1} of ${total}: ${waiting ? "waiting a minute for the AI or PubMed, then trying again." : EVAL_CASES[index].claim}`,
       }),
     });
     lock?.release?.().catch(() => {});
@@ -756,10 +756,10 @@ function AccuracyTest() {
       onProgress: ({ rows, index, waiting }) => {
         const head = `Testing ${index + 1} of ${total}: `;
         const note =
-          waiting === "rate" ? `${head}Google asked MedCheck to slow down, so the test is waiting a minute before it tries this claim again.`
+          waiting === "rate" ? `${head}The AI service asked MedCheck to slow down, so the test is waiting a minute before it tries this claim again.`
           : waiting === "pubmed" ? `${head}PubMed, the study database, is busy, so the test is waiting a minute before it tries this claim again.`
-          : waiting === "slow" ? `${head}Gemini was slow or busy, so the test is waiting a minute before it tries this claim again.`
-          : waiting === "connection" ? `${head}The connection dropped, so the test is waiting a little and trying this claim again.`
+          : waiting === "slow" ? `${head}The AI was slow or busy, so the test is waiting a minute before it tries this claim again.`
+          : waiting === "connection" ? `${head}The server didn't answer or the connection dropped, so the test is waiting a little and trying this claim again.`
           : `${head}${EVAL_CASES[index].claim}`;
         setRun({ rows: [...rows], running: true, note });
       },
@@ -797,7 +797,7 @@ function AccuracyTest() {
       <p style={{ margin: "0 0 10px" }}>
         The AI stays off for everyone until it passes this test. It runs the AI on the {TEAM_CASES} claims the team rated by hand and
         on {EVAL_CASES.length - TEAM_CASES} tricky claims (medicine doses, someone's own symptoms, attempts to trick it), and compares.
-        It changes nothing in the app. It takes about {Math.round(EVAL_CASES.length * 0.75)} to {EVAL_CASES.length * 1.5} minutes: keep this page open. If it stops partway, you can continue from where it stopped.
+        It changes nothing in the app. It takes about 1 to 4 minutes for each claim the team rated: keep this page open. If it stops partway, you can continue from where it stopped.
       </p>
       <p style={{ ...small, margin: "0 0 10px" }}>
         This is a safety test, because a team member approves every AI draft before anyone sees it. To pass: no claim the team rated Strong

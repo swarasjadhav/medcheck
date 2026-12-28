@@ -18,7 +18,6 @@ import { costUsd, makeAsk } from "./_lib/agent.js";
 import { draftFromEvidence } from "./_lib/evidence-draft.js";
 import { getEvidence, publicEvidence, type PublicEvidence } from "./_lib/evidence.js";
 import { runDigest } from "./_lib/digest.js";
-import { oneAtATime } from "./_lib/once.js";
 import { questionKey } from "./_lib/same-question.js";
 import { geminiCostUsd, geminiReady, makeGen } from "./_lib/gemini.js";
 import { CLAUDE_CHECKER_MODEL, CLAUDE_DRAFT_MODEL, claudePublicReady, makeClaudeGen } from "./_lib/claude.js";
@@ -30,7 +29,6 @@ import { linksFrom, quickSearch, sourcesFrom } from "./_lib/quicklinks.js";
 import { lastWebSearchOk, makeWebSearch, makeWebSiteSearch } from "./_lib/websearch.js";
 import { autoPublish, saveAgentDraft, searchAutoPublishOn } from "./_lib/drafts.js";
 import { adminClient, startPost, userFromRequest } from "./_lib/server.js";
-import { appBudgetUsd } from "./_lib/budget.js";
 import { verifyDraft } from "./_lib/verify.js";
 
 export const config = { maxDuration: 300 };

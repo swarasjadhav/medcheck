@@ -48,8 +48,8 @@ export async function runAccuracy(opts) {
 
 /** One claim, with the waiting rules. Returns { row } or { row: null, error }. */
 async function runOne(i, { call, sleep, shouldStop, onWait, onStart }) {
-  onStart();
   for (let tries = 0; ; tries++) {
+    onStart();
     try {
       return { row: await call(i), error: null };
     } catch (e) {
@@ -164,6 +164,7 @@ export function resultsText(rows, score, labels = {}, practice = null) {
     const ai = r.rating ? name(r.rating) : String(r.status ?? "").replaceAll("_", " ");
     const check = r.status === "ai_draft" ? (r.pass ? "passed the double-check" : "failed the double-check") : "";
     out.push(`   ${r.tricky ? "Tricky claim" : `Team: ${name(r.team)}`} | AI: ${ai}${r.checker_rating ? ` | Second reader alone: ${name(r.checker_rating)}` : ""}${check ? ` | ${check}` : ""}`);
+    if (r.secs) out.push(`   Took ${r.secs} seconds, about $${(r.cost_usd ?? 0).toFixed(2)}`);
     if (r.short) out.push(`   Summary: ${r.short}`);
     if (r.reasons?.length) out.push(`   Why: ${r.reasons.join("; ")}`);
     if (r.trace?.length) out.push(`   How it was rated: ${r.trace.join(" / ")}`);

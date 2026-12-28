@@ -189,6 +189,14 @@ export const siteNotesToStudyNotes = (notes: z.infer<typeof SiteNoteSchema>[], k
 
 const SHORT_PROBLEM = "The one-line summary is missing or too long";
 
+/** The most studies one call takes notes on. A longer list is split and the parts are read at the same
+ *  time: the notes on 40 studies are too much writing for one call to finish quickly. */
+export const NOTES_AT_ONCE = 14;
+export function batches<T>(list: T[], size = NOTES_AT_ONCE): T[][] {
+  const n = Math.max(1, Math.ceil(list.length / size)), each = Math.ceil(list.length / n);
+  return Array.from({ length: n }, (_, i) => list.slice(i * each, (i + 1) * each));
+}
+
 /** Abstracts for a prompt, each wrapped as untrusted text. */
 export const abstractText = (records: PubMedRecord[]) => records
   .map((r) => wrap("abstract", `PMID ${r.pmid} (${r.year ?? "year unknown"}, ${r.publicationTypes.join("; ")}): ${r.title}\n${abstractFor(r)}`))
@@ -366,7 +374,8 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
     const websites = websiteText(pages);
 
     // Study notes for a batch of PubMed records. Notes for PMIDs outside the batch are dropped.
-    const noteRecords = async (batch: PubMedRecord[]): Promise<StudyNote[]> => {
+    const noteRecords = async (list: PubMedRecord[]) => (await Promise.all(batches(list).map(noteBatch))).flat();
+    const noteBatch = async (batch: PubMedRecord[]): Promise<StudyNote[]> => {
       if (!batch.length) return [];
       const allowed = new Set(batch.map((r) => r.pmid));
       const notes = await ask("notes", NotesSchema, RULES,
@@ -416,18 +425,19 @@ export async function draftClaim(claim: string, deps: AgentDeps): Promise<Draft>
 
     // The second reader, a different model, notes the same studies and pages on its own. A study
     // counts only as far as both readers agree (combineNotes in rubric.ts).
-    const second = await (deps.askSecond ?? ask)("check_notes", SecondReadSchema, SECOND_RULES,
+    const reads = await Promise.all(batches(records).map((batch, i) => (deps.askSecond ?? ask)("check_notes", SecondReadSchema, SECOND_RULES,
       `Sort the claim into one group.\n${SORT_GROUPS}\nThen make your own note for every abstract (PMID, design, whether it studied people, sample size, ` +
       `relevant, direction, small_effect, link_only and narrower_group), and for every website page (by id, like S1) say whether ` +
       `it addresses this exact claim and whether it supports it, contradicts it, finds no effect, is mixed or unclear. ` +
-      `${NOTE_RULES}\n${wrap("claim", claim)}\n${abstractText(records)}\n${websites}`, 12000);
-    add(second.usage);
+      `${NOTE_RULES}\n${wrap("claim", claim)}\n${abstractText(batch)}\n${i === 0 ? websites : ""}`, 12000)));
+    for (const r of reads) add(r.usage);
+    const second = { category: reads[0].data.category, studies: reads.flatMap((r) => r.data.studies), websites: reads[0].data.websites };
     const first = studies;
     const secondNotes = [
-      ...applyPubMedFacts(second.data.studies as StudyNote[], records),
-      ...siteNotesToStudyNotes(second.data.websites, allowedSites),
+      ...applyPubMedFacts(second.studies as StudyNote[], records),
+      ...siteNotesToStudyNotes(second.websites, allowedSites),
     ];
-    const readers = { first, second: secondNotes, second_category: second.data.category };
+    const readers = { first, second: secondNotes, second_category: second.category };
     const linkClaim = isLinkClaim(claim);
     const firstRating = rate(first, { linkClaim }).rating;
     const secondRating = rate(secondNotes, { linkClaim }).rating;

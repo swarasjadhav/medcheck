@@ -39,7 +39,7 @@ export const SAME_IDEA: string[][] = [
   ["appetite", "satiety", "hunger", "food intake"],
   ["sunburned", "sunburn", "ultraviolet"],
   ["teeth", "tooth", "dental", "enamel"],
-  ["stain", "stains", "staining", "stained", "discoloration", "discolouration", "color stability", "colour stability", "tooth color", "color change", "pigmentation"],
+  ["stain", "stains", "staining", "stained", "discolor", "discolors", "discolored", "discoloration", "discolouration", "color stability", "colour stability", "tooth color", "color change", "pigmentation"],
   ["rots", "rot", "caries", "cavities", "erosion"],
   ["brushing", "toothbrushing"],
   ["heart attacks", "heart attack", "myocardial infarction", "cardiovascular", "coronary"],
@@ -70,6 +70,37 @@ export const SAME_IDEA: string[][] = [
   ["carrots", "carrot", "beta-carotene", "vitamin a"],
   ["night vision", "dark adaptation", "night blindness"],
   ["dim light", "low light", "poor lighting", "illumination"],
+  // Everyday phrases and what papers call them.
+  ["broken bones", "broken bone", "break bones", "breaking bones", "fractures", "fracture"],
+  ["early death", "dying early", "die early", "die young", "premature death", "mortality"],
+  ["lifespan", "life span", "longevity", "life expectancy", "live longer", "longer life", "mortality"],
+  ["older adults", "older people", "elderly", "seniors", "old age", "aging"],
+  ["steps a day", "steps per day", "daily steps", "step count", "step counts"],
+  ["muscle strength", "strength gains", "muscular strength"],
+  ["medication", "medications", "medicine", "drug therapy", "pharmacotherapy"],
+  // Medicines and products by the names people use at home.
+  ["tylenol", "acetaminophen", "paracetamol"], ["advil", "motrin", "ibuprofen"], ["aleve", "naproxen"], ["benadryl", "diphenhydramine"],
+  ["ozempic", "wegovy", "semaglutide", "glp-1 receptor agonists"], ["painkillers", "painkiller", "pain relievers", "analgesics", "anti-inflammatory agents"],
+  ["antidepressants", "ssris", "selective serotonin reuptake inhibitors"], ["birth control pills", "birth control pill", "the pill", "birth control", "oral contraceptives", "hormonal contraceptives", "contraceptives", "contraception"],
+  ["vaping", "vape", "vapes", "e-cigarettes", "e-cigarette", "electronic cigarettes", "electronic cigarette"], ["weed", "marijuana", "cannabis"], ["nicotine gum", "nicotine replacement therapy"],
+  ["antacids", "proton pump inhibitors", "omeprazole"], ["deodorant", "antiperspirant", "antiperspirants"], ["essential oils", "aromatherapy"],
+  ["baking soda", "sodium bicarbonate"], ["epsom salt", "magnesium sulfate"], ["pacifier", "pacifiers", "dummy"], ["face mask", "face masks", "masks", "mask", "respirators"],
+  // Conditions and symptoms.
+  ["gum disease", "periodontitis", "periodontal disease", "gingivitis"], ["tooth decay", "dental caries", "caries", "cavities"], ["bad breath", "halitosis"], ["canker sores", "aphthous stomatitis"], ["cold sores", "herpes labialis"],
+  ["heartburn", "acid reflux", "gastroesophageal reflux"], ["upset stomach", "nausea", "dyspepsia", "vomiting"], ["morning sickness", "nausea", "vomiting of pregnancy"], ["constipation"], ["bloating", "flatulence", "abdominal distension"], ["diarrhea", "gastroenteritis"],
+  ["high blood sugar", "hyperglycemia"], ["high blood pressure", "hypertension"], ["blood clots", "blood clot", "thrombosis", "venous thromboembolism"], ["blocked arteries", "clogged arteries", "atherosclerosis"],
+  ["hair loss", "balding", "alopecia"], ["dandruff", "seborrheic dermatitis"], ["eczema", "atopic dermatitis"], ["hives", "urticaria"], ["stretch marks", "striae distensae"], ["athletes foot", "tinea pedis"], ["scars", "cicatrix"],
+  ["hay fever", "allergic rhinitis", "seasonal allergies"], ["stuffy nose", "nasal congestion"], ["sore throat", "pharyngitis"], ["pink eye", "conjunctivitis"], ["ear infection", "ear infections", "otitis media"], ["bladder infection", "bladder infections", "urinary tract infection", "urinary tract infections", "cystitis"], ["yeast infection", "yeast infections", "candidiasis"], ["stomach ulcers", "ulcers", "peptic ulcer"],
+  ["tiredness", "fatigue", "exhaustion"], ["period pain", "period cramps", "menstrual cramps", "dysmenorrhea"], ["hot flashes", "hot flushes", "vasomotor symptoms"], ["memory loss", "dementia", "cognitive decline", "alzheimer disease"], ["migraines", "migraine", "headache"],
+  ["shin splints", "medial tibial stress syndrome"], ["knee pain", "knee osteoarthritis"], ["bad posture", "posture"], ["snoring", "sleep apnea"], ["sudden infant death", "sids", "crib death"], ["getting pregnant", "fertility", "conception"], ["miscarriage", "spontaneous abortion"],
+  ["bruises", "contusions"], ["hangover", "hangovers", "alcohol-induced headache"], ["stress", "psychological stress"], ["being happy", "happiness", "well-being"], ["mental health", "depression", "well-being"],
+  // Parts of the body.
+  ["kidneys", "kidney", "renal", "kidney function"], ["liver", "hepatic"], ["lungs", "lung", "pulmonary"], ["brain", "cerebral"], ["cancer", "neoplasms", "carcinoma", "tumor"],
+  ["artificial crowns", "artificial crown", "dental crowns", "dental crown", "porcelain crowns", "crowns", "ceramic crowns", "dental ceramics", "dental restorations"], ["dental fillings", "fillings", "composite resin", "composite resins"], ["natural teeth", "natural enamel", "teeth", "tooth", "enamel"],
+  // Habits.
+  ["sitting", "sedentary", "sitting time", "sedentary behavior"], ["standing desks", "standing desk", "sit-stand", "standing"], ["jogging", "running"], ["working out", "exercise", "physical activity"], ["naps", "nap", "napping"], ["quit smoking", "quitting smoking", "stop smoking", "smoking cessation"],
+  ["burn calories", "burns calories", "more calories", "energy expenditure"], ["junk food", "fast food"], ["fizzy water", "sparkling water", "carbonated water", "carbonated beverages"], ["diet soda", "artificially sweetened beverages"], ["msg", "monosodium glutamate"], ["seed oils", "vegetable oils", "linoleic acid"], ["nuts", "nut consumption", "tree nuts"],
+  ["low-carb diets", "low-carb diet", "low-carb", "low-carbohydrate diet", "low-carbohydrate", "ketogenic diet"], ["low-fat diets", "low-fat diet", "low-fat"], ["keto diet", "keto", "ketogenic diet"], ["shortens your life", "shorten your life", "take years off your life", "mortality"],
   // Common health words, so two-word names stay together and find what papers call them.
   ["skin cancer", "skin cancers", "melanoma", "squamous cell carcinoma"],
   ["colon cancer", "bowel cancer", "colorectal cancer", "colorectal neoplasms"],
@@ -112,7 +143,7 @@ export const SAME_IDEA: string[][] = [
   ["coconut water"],
   ["muscle memory"],
   ["breast cancer"],
-  ["green tea"], ["black tea"], ["apple cider vinegar"], ["red meat"], ["processed meat"], ["blue light"], ["dark chocolate"],
+  ["green tea"], ["black tea"], ["apple cider vinegar"], ["red meat"], ["processed meat"], ["blue light"], ["dark chocolate", "cocoa", "cacao"],
   ["artificial sweeteners", "sweeteners", "aspartame", "sucralose"],
   ["blood sugar", "blood glucose", "glycemic", "glycaemic"], ["blood pressure", "hypertension"],
   ["intermittent fasting", "time-restricted eating", "alternate-day fasting"], ["gut health", "gut microbiota", "gut microbiome"],
@@ -128,6 +159,9 @@ const WORDING = new Set(("works work well single day days every just real instan
   "prevents prevent stops stop linked aids aid plain common healthy unhealthy harmful " +
   "drink drinking eat eating take taking wear wearing use using before after like way dont cant system " +
   "protect protects avoid cure cures cured help helps risk risks supplements supplement lead leads less more spending time enough harder gets get rid give gives draw out far other any one everyone together because people back faster worsens worsen melts erase erases destroys ruins calm calms soothe soothes relieve relieves first low-dose always never state mind treat treats treated directly automatically dramatically permanently " +
+  "build builds building built grow grows growing strengthen strengthens weaken weakens weakened shorten shortens lengthen extend extends slow slows trigger triggers fight fights block blocks kill kills " +
+  "but either human humans natural naturally treating treatment curing wiping using avoiding adding cutting doing going having " +
+  "fix fixes ease eases settle settles keep keeps turn turns wears wore worn ward wards off away down over speed speeds burn burns quit quits great terrible huge serious severe longer shorter " +
   "caused clear body your remove removes bags bag").split(" "));
 
 // "Vitamin D" is one idea. Without this the "D" is lost and vitamin C papers come up.
@@ -140,7 +174,8 @@ const SPELLINGS: [RegExp, string][] = [
   [/estrogen/, "oestrogen"], [/pediatric/, "paediatric"], [/esophag/, "oesophag"], [/edema/, "oedema"], [/celiac/, "coeliac"], [/fetal/, "foetal"], [/leukemia/, "leukaemia"], [/aging\b/, "ageing"],
 ];
 /** One for many and many for one, where it's plain how: "peanuts", "allergy". Otherwise the word itself. */
-const otherNumber = (w: string) => w.length < 4 || /ing$|[^a-z]$|[suio]s$/.test(w) ? w
+const ONE_FORM = /^(vitamin|teeth|tooth|feet|men|women|children|mice|bacteria|colds|older|younger|early|broken|sleep|water|health|blood|life|loss|diabetes|sitting|standing|running)\b|(ed|er|en|ly|ic|al|ous|ive|ity|ness|therapy)$/;
+const otherNumber = (w: string) => w.length < 4 || ONE_FORM.test(w) || /ing$|[^a-z]$|[suio]s$/.test(w) ? w
   : /ies$/.test(w) ? `${w.slice(0, -3)}y` : /s$/.test(w) ? w.slice(0, -1) : /[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ies` : `${w}s`;
 /** The same names, each in both spellings, a hyphenated name without its hyphen, and the claim's own word
  *  as one and as many ("peanuts", "peanut"): PubMed takes each exactly as written. Pure. */
@@ -154,12 +189,51 @@ export const withSpellings = (names: string[]): string[] => [...new Set([
 const NOT_A_KIND = new Set(["and", "the", "for", "your", "with", "from", "cause", "causes", "chronic", "all", "some", "new"]);
 const KIND_OF = / ([a-z]+) (cancer|cancers|disease|diseases|pain|allergy|allergies|infection|infections|deficiency|surgery)(?= )/g;
 
+/** What PubMed's own vocabulary (MeSH) adds to a claim's ideas. */
+export type Vocabulary = {
+  /** The ideas, each with its subject heading added when PubMed has one ("tiredness": "fatigue"). */
+  ideas: string[][];
+  /** The headings alone, by idea. */
+  headings: string[][];
+  /** A wider name for an idea: "chocolate" for "dark chocolate". Enough for background, never for a test of the claim. */
+  wider: string[][];
+  /** Ideas that are one everyday word PubMed has no heading for ("skipping"), or that come after a
+   *  comparison or a reason ("as much as smoking"). A paper may leave them out
+   *  and still be background. Never all of them: at least two ideas always stay. */
+  loose: number[];
+};
+// Headings PubMed gives an everyday word in a sense health claims don't mean ("strength training" is not schooling).
+const WRONG_SENSE = new Set(["education", "affect", "men", "persons", "work", "nature", "running", "walking", "death", "awareness", "comprehension", "methods"]);
+/** Where a claim turns to a comparison, a reason or a way it works. The ideas after it are extras. */
+const EXTRA = / (as much as|as well as|as bad as|better than|more than|worse than|because|by) /;
+/** Pure. found: what PubMed answered (pubmed.ts subjectHeadings), or null when it didn't. */
+export function withHeadings(ideas: string[][], found: { from: string; headings: string[] }[] | null, claim = ""): Vocabulary {
+  const said = flat(claim), turn = said.search(EXTRA);
+  const headings: string[][] = [], wider: string[][] = [], loose: number[] = [];
+  const same = (a: string, b: string) => a === b || otherNumber(a) === b || a === otherNumber(b);
+  ideas.forEach((names, i) => {
+    const words = names[0].split(/[ -]/);
+    headings[i] = (found ?? []).filter((f) => same(f.from, names[0])).flatMap((f) => f.headings).filter((h) => !WRONG_SENSE.has(h) || h === names[0]).slice(0, 2);
+    wider[i] = headings[i].length || words.length < 2 ? [] : (found ?? []).filter((f) => same(f.from, words.at(-1)!) && f.from.length > 3).flatMap((f) => f.headings).slice(0, 1);
+    // One or two names: no line of its own in SAME_IDEA, only the word and its plural.
+    const at = said.indexOf(` ${names[0]} `);
+    if ((found && words.length === 1 && !headings[i].length && names.length <= 2) || (turn > 0 && at > turn)) loose.push(i);
+  });
+  return {
+    headings, wider, loose: ideas.length - loose.length >= 2 ? loose : [],
+    ideas: ideas.map((names, i) => [...new Set([...names, ...headings[i]])]),
+  };
+}
+
 const MAX_IDEAS = 4;
 const flat = (s: string) => ` ${s.toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9-]+/g, " ").trim()} `;
 
+// Damage to teeth is measured in ways that mean nothing for a kidney or an eye.
+const TEETH = /\b(teeth|tooth|dental|enamel|gums?|toothpaste)\b/i, TEETH_ONLY = new Set(["erosion", "microhardness", "roughness", "demineralization"]);
 /** The ideas in a claim, each as the names to search for, the claim's own word first. Pure. */
 export function claimIdeas(claim: string): string[][] {
-  return plainIdeas(claim).map(withSpellings);
+  const teeth = TEETH.test(claim);
+  return plainIdeas(claim).map((names) => withSpellings(teeth ? names : names.filter((n, i) => i === 0 || !TEETH_ONLY.has(n))));
 }
 
 function plainIdeas(claim: string): string[][] {
@@ -219,22 +293,29 @@ const ideasIn = (text: string, ideas: string[][]) => {
 // Studies of people being treated for one illness say little about people in general.
 const PATIENT_GROUP = /\b(cancer|oncolog\w*|chemotherapy|tumou?rs?|surg(ery|ical)|postoperative|dialysis|transplant\w*|stroke|dementia|parkinson\w*|schizophreni\w*|intensive care|critically ill|HIV|cystic fibrosis|cerebral palsy)\b/i;
 
+// "In cancer survivors" is about patients. "The risk of cancer" and "prevention of dementia" are about everyone.
+const PATIENTS = [
+  new RegExp(`\\b(in|among|during|after|undergoing|following|(patients|people|adults|children|women|men|individuals|persons|survivors) (with|of|on|on the)) ([\\w-]+ ){0,3}${PATIENT_GROUP.source}`, "i"),
+  new RegExp(`${PATIENT_GROUP.source} (patients?|survivors?|units?|recipients?)\\b`, "i"),
+];
 /** True when a study's title names a patient group the claim says nothing about. Pure. */
-export const otherPatients = (title: string, claim: string) => PATIENT_GROUP.test(title) && !PATIENT_GROUP.test(claim);
+export const otherPatients = (title: string, claim: string) => !PATIENT_GROUP.test(claim) && PATIENTS.some((re) => re.test(title));
 
 // Lab tests of man-made dental and medical materials say little about people's own bodies.
 const MATERIAL = /\b(dental materials|peek|pekk|polyether\w*|composites?|resins?|ceramics?|zirconia|dentures?|veneers?|brackets?|aligners?|acrylic|3d-printed|cad.?cam|glass ionomers?|restorative materials?|elastomer\w*|porcelain)\b/i;
 /** True when a study's title is about a man-made material the claim doesn't mention. Pure. */
-export const madeMaterial = (title: string, claim: string) => MATERIAL.test(title) && !MATERIAL.test(claim);
+export const madeMaterial = (title: string, claim: string) => MATERIAL.test(title) && !MATERIAL.test(claim) && !/\b(crowns?|fillings?|implants?|false teeth)\b/i.test(claim);
 
 // What people believe or say about a thing isn't a test of it.
 const ATTITUDES = /\b(hesitan\w*|refus\w*|beliefs?|attitudes?|perceptions?|misinformation|parental knowledge|parenting practices|knowledge,? attitudes?)\b/i;
 /** True when a study's title is about opinions of a thing, and the claim isn't. Pure. */
 export const aboutAttitudes = (title: string, claim: string) => ATTITUDES.test(title) && !ATTITUDES.test(claim);
 
+// Other things that share a word with something claims are about: an enzyme, an iron drip, a rare tumor.
+const OTHER_THINGS = / (creatine (kinase|phosphokinase|phosphate)|iron sucrose|sugar tumou?rs?|cold (agglutinin|ischemia|ischaemia)|(caffeine|creatinine) clearance)(?= )/g;
 /** Which of the claim's ideas a text names, by position. Pure. */
 export const ideasNamed = (text: string, ideas: string[][]): number[] => {
-  const t = flat(text);
+  const t = flat(text).replace(OTHER_THINGS, " ");
   return ideas.flatMap((names, i) => (names.some((n) => t.includes(` ${n.toLowerCase().replace(/s$/, "")}`)) ? [i] : []));
 };
 

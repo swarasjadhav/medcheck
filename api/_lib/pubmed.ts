@@ -50,9 +50,10 @@ export function failureOf(e: unknown): SearchFailure {
   return "unavailable";
 }
 
-async function eutils(path: string, params: Record<string, string>): Promise<Response> {
+async function eutils(path: string, params: Record<string, string>, ids: string[] = []): Promise<Response> {
   const url = new URL(`${EUTILS}/${path}`);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
+  for (const id of ids) url.searchParams.append("id", id);
   url.searchParams.set("tool", TOOL);
   if (process.env.NCBI_EMAIL) url.searchParams.set("email", process.env.NCBI_EMAIL);
   if (process.env.NCBI_API_KEY) url.searchParams.set("api_key", process.env.NCBI_API_KEY);
@@ -157,6 +158,43 @@ export async function esearch(term: string, retmax = 8, retstart = 0): Promise<{
   throw new SearchError(/rate limit/i.test(String(problem)) ? "rate_limited" : "unavailable", `PubMed search had an error: ${String(problem).slice(0, 80)}`);
 }
 
+/** The medical subject headings (MeSH) PubMed itself puts in place of everyday words: "tiredness" is
+ *  "fatigue". One free request for all the words. from: the words PubMed matched. */
+export type Heading = { from: string; headings: string[] };
+export async function subjectHeadings(names: string[]): Promise<Heading[]> {
+  const safe = names.map((n) => n.replace(/[^\p{L}\p{N} -]/gu, " ").trim()).filter(Boolean);
+  if (!safe.length) return [];
+  const res = await eutils("esearch.fcgi", { db: "pubmed", term: safe.map((n) => `(${n})`).join(" AND "), retmax: "0", retmode: "json" });
+  return parseHeadings(await res.json());
+}
+/** Pure. */
+export function parseHeadings(body: unknown): Heading[] {
+  const r = (body as { error?: string; esearchresult?: { translationset?: { from?: string; to?: string }[]; ERROR?: string } });
+  if (r?.error || r?.esearchresult?.ERROR || !r?.esearchresult) throw new SearchError("unavailable", "PubMed sent no headings");
+  return (r.esearchresult.translationset ?? []).flatMap((t) => {
+    const headings = [...String(t.to ?? "").matchAll(/"([^"]+)"\[MeSH Terms\]/g)].map((m) => m[1].toLowerCase()).filter((h) => /^[a-z0-9][a-z0-9 -]+$/.test(h));
+    return headings.length ? [{ from: String(t.from ?? "").toLowerCase().replaceAll('"', ""), headings: [...new Set(headings)] }] : [];
+  });
+}
+
+/** Papers PubMed lists as similar to each of these, closest first, one list per paper. It compares the
+ *  words and headings of the whole record, so it finds papers that call the same thing something else. */
+export async function similarPapers(pmids: string[], each = 20): Promise<string[]> {
+  const ids = pmids.filter((id) => /^\d{1,9}$/.test(id));
+  if (!ids.length) return [];
+  const res = await eutils("elink.fcgi", { dbfrom: "pubmed", db: "pubmed", cmd: "neighbor_score", linkname: "pubmed_pubmed", retmode: "json" }, ids);
+  return parseSimilar(await res.json(), each);
+}
+/** The lists, interleaved, without the papers asked about. Pure. */
+export function parseSimilar(body: unknown, each: number): string[] {
+  const sets = (body as { linksets?: { ids?: unknown[]; linksetdbs?: { linkname?: string; links?: ({ id?: unknown } | string)[] }[] }[] })?.linksets;
+  if (!Array.isArray(sets)) throw new SearchError("unavailable", "PubMed sent no similar papers");
+  const asked = new Set(sets.flatMap((s) => (s.ids ?? []).map(String)));
+  const lists = sets.map((s) => (s.linksetdbs?.find((d) => d.linkname === "pubmed_pubmed")?.links ?? [])
+    .map((l) => String(typeof l === "object" ? l.id : l)).filter((id) => /^\d{1,9}$/.test(id) && !asked.has(id)).slice(0, each));
+  return [...new Set(Array.from({ length: each }, (_, i) => lists.flatMap((l) => l[i] ?? [])).flat())];
+}
+
 /** Results are asked for a page at a time, until `max` or the end. */
 export const PAGE_SIZE = 100;
 export async function esearchPaged(term: string, max: number, search: (term: string, retmax: number, retstart?: number) => Promise<{ count: number; pmids: string[] }> = esearch): Promise<{ count: number; pmids: string[] }> {
@@ -189,6 +227,10 @@ export type PubMedRecord = {
   notice?: Notice;
   /** PMIDs in the paper's reference list, when PubMed has it. Shows which studies a review covers. */
   references?: string[];
+  /** PubMed's subject headings for the paper. */
+  headings?: string[];
+  /** Trial register numbers (NCT...). Two papers with the same one report the same trial. */
+  registered?: string[];
   /** The results and conclusions from the open-access full text, added when the abstract is thin. */
   fullText?: string;
 };
@@ -261,6 +303,9 @@ export function parsePubMedXml(xml: string): PubMedRecord[] {
     const references = [...new Set(lists.flatMap((l) => (l?.Reference ?? []) as any[])
       .flatMap((r) => (r?.ArticleIdList?.ArticleId ?? []) as any[])
       .filter((x) => x?.["@_IdType"] === "pubmed").map((x) => plain(x)).filter((x) => /^\d{1,9}$/.test(x)))];
+    const headings = ([cit.MeshHeadingList?.MeshHeading ?? []].flat() as any[]).map((h) => plain(h?.DescriptorName).toLowerCase()).filter(Boolean);
+    const banks = ([art.DataBankList?.DataBank ?? []].flat() as any[]).flatMap((b) => [b?.AccessionNumberList?.AccessionNumber ?? []].flat()).map(plain);
+    const registered = [...new Set([...banks, abstract].flatMap((t) => t.match(/\b(NCT\d{8}|ISRCTN\d{8}|ACTRN\d{14})\b/g) ?? []))];
     const author = art.AuthorList?.Author?.[0];
     const notice = noticeOf(types, cit.CommentsCorrectionsList?.CommentsCorrections ?? []);
     const language = plain((art.Language ?? [])[0]);
@@ -280,6 +325,7 @@ export function parsePubMedXml(xml: string): PubMedRecord[] {
       ...(language ? { language } : {}),
       ...(notice ? { notice } : {}),
       ...(references.length ? { references } : {}),
+      ...(headings.length ? { headings } : {}), ...(registered.length ? { registered } : {}),
     });
   }
   return out;
@@ -294,6 +340,11 @@ export async function efetch(pmids: string[]): Promise<PubMedRecord[]> {
     out.push(...parsePubMedXml(await res.text()));
   }
   return out;
+}
+
+/** An article's full text from PubMed Central, as XML. Publishers who don't allow it send no body. */
+export async function pmcXml(pmcid: string): Promise<string> {
+  return (await eutils("efetch.fcgi", { db: "pmc", id: pmcid.replace(/^PMC/, ""), retmode: "xml" })).text();
 }
 
 /** True for a paper that may not count as evidence any more. */

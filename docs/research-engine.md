@@ -32,27 +32,32 @@ topics and data first, then run the accuracy test and the verdict benchmark befo
 
 1. **Ideas.** Code splits the claim into its ideas and adds other names papers use for each, in American and
    British spelling (`concepts.ts`). "Coffee stains teeth" becomes coffee + staining, discoloration... +
-   teeth, dental, enamel... When AI is on it may suggest more names. It never writes or runs a search.
+   teeth, dental, enamel... It knows over 200 everyday names ("Tylenol", "gum disease"), and asks
+   PubMed for its own subject heading for each idea ("tiredness" is "fatigue"). When AI is on it may suggest more names. It never writes or runs a search.
 2. **Searches.** PubMed gets up to 16: the ideas, reviews and guidelines, its own subject headings, studies
-   that found **no effect**, Cochrane reviews, controlled trials, and wider ones when little turns up. Europe
-   PMC, ClinicalTrials.gov and MedlinePlus are searched at the same time. OpenAlex joins if it has a key.
+   that found **no effect**, Cochrane reviews, controlled trials, and wider ones when little turns up. A second
+   round adds what PubMed lists as similar to the best matches. Europe PMC (best matches, and most cited), ClinicalTrials.gov and MedlinePlus are searched at the same time. OpenAlex joins if it has a key.
 3. **Repeats.** Papers with the same PubMed ID, PMC ID or DOI are merged. A similar title alone never merges.
 4. **Screening.** Each paper is direct, background or left out, with the reason. Retracted papers, papers
    with no abstract, and studies of man-made materials or of patients the claim doesn't mention are left out.
-5. **Reading list.** The 30 best, with places kept for Cochrane and other reviews and for studies that found
-   no effect. Abstracts are used whole. When one leaves out the result, open full text is read if there is any.
+5. **Reading list.** The 40 best, with places kept for Cochrane and other reviews, the most cited papers and
+   studies that found no effect. Being cited a lot only earns a place on the list. It never counts toward a
+   rating. Abstracts are used whole. When one leaves out the result, open full text is read if there is any.
 
 **Showing is not searching.** The list on screen is short. The search behind it isn't.
 
-**Failures.** Each database is recorded as answered, partly answered or failed, with why (busy, too slow, down,
+**Cut-off searches.** Each search records how many records matched and how many were taken. `cut_off` on a
+database means there were more.
+
+**Failures.** A busy database is asked again, up to 5 times, waiting longer each time. Each database is recorded as answered, partly answered or failed, with why (busy, too slow, down,
 refused). If PubMed or Europe PMC can't be searched properly the record is marked incomplete: the app says
 so and offers to search again, and nothing is rated, saved or counted as "no evidence".
 
 | Setting (Vercel) | Default | What it limits |
 |---|---|---|
-| `RESEARCH_MAX_RECORDS` | 400 | PubMed records screened for one claim |
+| `RESEARCH_MAX_RECORDS` | 500 | PubMed records screened for one claim |
 | `RESEARCH_MAX_SEARCHES` | 16 | PubMed searches for one claim |
-| `RESEARCH_MAX_READ` | 30 | Studies the AI reads. This is what costs money. |
+| `RESEARCH_MAX_READ` | 40 | Studies the AI reads. This is what costs money. |
 
 ## 2. One record for everything (`evidence.ts`)
 
@@ -63,6 +68,12 @@ The same question in other words shares one record and one answer (`same-questio
 teeth?" and "Can coffee make my teeth yellow?" do. "Coffee never causes cancer" and "Coffee causes cancer"
 don't, and neither do two claims about different people or amounts.
 
+People who ask the same thing at the same moment share one search, and one paid answer (`once.ts`, table
+`ai_work`). The list of articles is saved too, but never for a question about a person ("my son...").
+
+**Spending** (`budget.ts`). `AI_DAILY_BUDGET_USD` caps the app's day and `AI_MONTHLY_BUDGET_USD` caps everything in
+a month. At a cap new AI work stops, and searching, sources and saved answers carry on.
+
 ## 3. Verdict and confidence (`verdict.ts`)
 
 - **Verdict:** Supported, Mostly Supported, Mixed Evidence, Mostly Contradicted, Contradicted, Insufficient
@@ -72,7 +83,8 @@ don't, and neither do two claims about different people or amounts.
   cause, readers who disagreed, or a gap in the search. The numbers are in `CONFIDENCE_RULES`.
 
 These are our own written rules. They are **not** a GRADE assessment, and there are no percentages. A trial that
-is already inside a counted review isn't counted again as independent proof.
+is already inside a counted review isn't counted again as independent proof, and several papers from one
+registered trial count once.
 
 The four older ratings (Strong, Limited, Unclear, Contradicts) are still stored and still shown on claims rated
 before. Those claims say "Confidence: not assessed yet". Nothing converts them automatically.
@@ -103,6 +115,7 @@ It never changes a published claim.
 | `research_records` | The search record for each question | The team |
 | `claim_watch` | When each claim was last checked and is next due | The team |
 | `research_alerts` | New studies, retractions, corrections and warnings | The team, who can also close them |
+| `ai_work` | Answers being written right now. Rows last a minute or two | Nobody but the server |
 | `claim_history` | What changed on a claim and when, added by a trigger | Everyone, for published claims |
 
 Only the server writes them. No existing table or row changes. The app works without the migration, but then
@@ -135,15 +148,15 @@ fix the category of each claim, add the papers a good search must find, and put 
 Papers marked `held_out` were picked before the search was adjusted and were never used to adjust it. Judge the
 search by those.
 
-**Search results, Dec 27, 2026** (with AI off, so no suggested names; no NCBI key). All 100 searches finished,
-with a median of 6 seconds.
+**Search results, Dec 28, 2026** (with AI off, so no suggested names; no NCBI key). Every search finished.
+"Before" is the search as it was on Dec 27. A key paper is one a good search must find.
 
-| Known papers | Found | On the reading list |
+| Key papers | Before: found, on the reading list | Now: found, on the reading list |
 |---|---|---|
-| Before the changes to names and ranking | 21 of 28 | 14 of 28 |
-| After, papers used to adjust it | 26 of 27 | 25 of 27 |
-| After, held-out papers | 13 of 18 | **10 of 18** |
+| `held-out-3`: never used to adjust the search | 7 of 16, 6 of 16 | 13 of 16, **12 of 16** |
+| `held-out-2`: seen while adjusting it | 10 of 21, 6 of 21 | 21 of 22, 19 of 22 |
+| `claims`, the 100 claims: seen while adjusting it | 39 of 45, 35 of 45 | 44 of 45, 40 of 45 |
 
-So on a new claim, expect the search to miss some key papers. Most misses are other names ("cocoa" for dark
-chocolate, "osteoporosis" for bone density). The held-out papers have now been seen, so pick new ones before
-adjusting the search again.
+Judge the search by the first row: on a new claim, expect it to miss about one key paper in four. It takes a
+median of 10 to 13 seconds, up from 4 to 6. All three sets have now been seen, so pick new papers before
+adjusting the search again (`--set <name>` runs `benchmark/<name>.json`). Sixteen papers is a small sample.

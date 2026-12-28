@@ -64,3 +64,13 @@ test("a followed claim is news only when it's reviewed again after being seen", 
   assert.equal(n.ratingChanged, true);
   assert.deepEqual(updates.updatedClaims([t({ publishedAt: "2026-12-20T00:00:00Z" })], [], seen), []);
 });
+
+test("a search that matched more than we take says so", () => {
+  const cut = { databases: [{ name: "PubMed", status: "ok", found: 372, cut_off: true }], coverage: { read: 1, full_text: 1 }, papers: [] };
+  assert.match(view.databaseLines(cut.databases)[0].text, /372 records taken. More matched/);
+  assert.match(view.searchLimits(cut, true).join(" "), /more records than we take/);
+  assert.equal(view.queryCount({ found: 100, matched: 464 }), "464 records matched, closest 100 taken");
+  assert.equal(view.queryCount({ found: 9, matched: 9 }), "9 found");
+  assert.equal(view.queryCount({ found: 9 }), "9 found");
+  assert.equal(view.queryCount({ found: null }), "didn't work");
+});

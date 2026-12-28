@@ -6,6 +6,7 @@
 // they endorse MedCheck. Their own guidance says to cache results for 12 to 24 hours; we only
 // look a topic up when a claim is drafted or checked.
 import { XMLParser } from "fast-xml-parser";
+import { askAgain } from "./retry.js";
 import type { SitePage } from "./sites.js";
 
 export const MEDLINEPLUS_CREDIT = "Health topic summaries from MedlinePlus.gov";
@@ -65,7 +66,7 @@ export async function searchMedlinePlus(term: string, retmax: number): Promise<T
   u.searchParams.set("retmax", String(retmax));
   u.searchParams.set("tool", TOOL);
   if (process.env.NCBI_EMAIL) u.searchParams.set("email", process.env.NCBI_EMAIL);
-  const res = await fetcher(u, { headers: { accept: "application/xml" } });
+  const res = await askAgain(() => fetcher(u, { headers: { accept: "application/xml" }, signal: AbortSignal.timeout(10_000) }));
   if (!res.ok) throw new Error(`MedlinePlus answered ${res.status}`);
   return parseMedlinePlus(await res.text());
 }

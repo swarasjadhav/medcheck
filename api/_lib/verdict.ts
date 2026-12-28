@@ -48,17 +48,26 @@ const findingOf = (s: StudyNote): StudyFinding["finding"] =>
   s.direction === "supports" ? "supports" : s.direction === "contradicts" || s.direction === "no_effect" ? "against" : s.direction === "mixed" ? "mixed" : "unclear";
 
 /** Pure. `references`: the PMIDs each counted review lists, so a trial inside a review isn't counted
- *  as a second, independent result. `gaps`: databases that didn't answer fully. */
+ *  as a second, independent result. `registered`: each paper's trial register numbers, so several
+ *  papers from one trial count once. `gaps`: databases that didn't answer fully. */
 export function assess(input: {
   rating: Rating; first: StudyNote[]; second: StudyNote[]; claim: string;
-  references?: Map<string, string[]>; gaps?: string[]; now?: Date;
+  references?: Map<string, string[]>; registered?: Map<string, string[]>; gaps?: string[]; now?: Date;
 }): Assessment {
   const { rating, claim } = input;
   const linkClaim = isLinkClaim(claim);
   const notes = combineNotes(input.first, input.second).map(settle);
   const about = notes.filter((s) => s.relevant);
-  const used = about.filter((s) => s.humans && weight(s) > 0);
   const isReview = (s: StudyNote) => s.design === "systematic_review_meta_analysis" || s.design === "guideline";
+  const countable = about.filter((s) => s.humans && weight(s) > 0);
+  // Papers from one trial (the same register number): the strongest and largest speaks for it.
+  const seen = new Set<string>(), repeats = new Set<string>();
+  for (const s of [...countable].filter((x) => !isReview(x)).sort((a, b) => weight(b) - weight(a) || (b.sample_size ?? 0) - (a.sample_size ?? 0))) {
+    const ids = input.registered?.get(s.pmid) ?? [];
+    if (ids.some((id) => seen.has(id))) repeats.add(s.pmid);
+    ids.forEach((id) => seen.add(id));
+  }
+  const used = countable.filter((s) => !repeats.has(s.pmid));
   const w = (f: StudyFinding["finding"]) => used.filter((s) => findingOf(s) === f).reduce((n, s) => n + weight(s), 0);
   const support = w("supports"), against = w("against"), mixed = w("mixed"), total = support + against + mixed;
 
@@ -127,7 +136,8 @@ export function assess(input: {
     why.push(`${list(told)}.`);
   } else why.push("We found no studies in people that tested this claim well enough to count.");
   if (lab) why.push(`${plural(lab, "lab or animal study", "lab or animal studies")} looked at it too. ${lab === 1 ? "It" : "They"} can suggest how something works, but not whether it happens in people's lives, so ${lab === 1 ? "it doesn't" : "they don't"} count toward the verdict.`);
-  else if (uncounted > 0) why.push(`${plural(uncounted, "more paper")} about it didn't count toward the verdict, because case reports and opinion reviews can't test a claim.`);
+  else if (uncounted > repeats.size) why.push(`${plural(uncounted - repeats.size, "more paper")} about it didn't count toward the verdict, because case reports and opinion reviews can't test a claim.`);
+  if (repeats.size) why.push(`${plural(repeats.size, "paper")} ${repeats.size === 1 ? "reports" : "report"} a trial we already counted, so ${repeats.size === 1 ? "it wasn't" : "they weren't"} counted again.`);
   if (pooled.size && backing.some((s) => pooled.has(s.pmid))) why.push("Studies already pooled inside a review we counted weren't treated as extra proof.");
 
   const minority = (s: StudyNote) => { const f = findingOf(s); return side === "supports" ? f === "against" : side === "against" ? f === "supports" : false; };

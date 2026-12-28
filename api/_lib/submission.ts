@@ -15,9 +15,9 @@ import { titleFrom } from "./sites.js";
 /** How many claims one person can send in 24 hours. */
 export const PER_DAY = 5;
 
-export type Errors = Partial<Record<"claim" | "rating" | "note" | "links", string>>;
+export type Errors = Partial<Record<"name" | "school" | "claim" | "rating" | "note" | "links", string>>;
 export type AddedSource = { title: string; publisher: string | null; year: number | null; url: string; pmid: string | null; study_type: string | null; opened: boolean };
-export type Submission = { claim: string; rating: Rating; note: string; sources: { url: string; name: string }[] };
+export type Submission = { name: string; school: string; claim: string; rating: Rating; note: string; sources: { url: string; name: string }[] };
 
 /** Everything that can be checked without the network. Pure. */
 export function precheck(raw: unknown): { ok: true; sub: Submission } | { ok: false; errors: Errors } {
@@ -61,5 +61,5 @@ export async function lookUpSources(sub: Submission, deps: LookupDeps): Promise<
  *  claim with an empty one. `submission` is for the team only and is never copied to the published claim. Pure. */
 export const submissionContent = (sub: Submission, sources: AddedSource[]) => ({
   claim: sub.claim, aliases: [], verdict: sub.rating, short: "", explanation: "", limitations: "", would_change: "", caution: null,
-  sources, submission: { rating: sub.rating, note: sub.note },
+  sources, submission: { name: sub.name, school: sub.school, rating: sub.rating, note: sub.note },
 });

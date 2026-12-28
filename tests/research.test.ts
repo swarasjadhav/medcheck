@@ -35,7 +35,7 @@ test("the search plan covers reviews, no-effect studies, Cochrane, trials and sc
 });
 
 test("the limits can be changed in Vercel, within safe bounds", () => {
-  assert.deepEqual(limits(), { records: 400, searches: 16, read: 30 });
+  assert.deepEqual(limits(), { records: 500, searches: 16, read: 40 });
   process.env.RESEARCH_MAX_READ = "9999";
   try { assert.equal(limits().read, 60); } finally { delete process.env.RESEARCH_MAX_READ; }
 });
@@ -101,7 +101,7 @@ test("the record counts everything, reads the best, and keeps places for studies
       : id === "5" ? rec(id, { publicationTypes: ["Retracted Publication"] }) : rec(id))),
     europepmc: async () => ({ count: 1, hits: [hit("PPR1", { source: "PPR", preprint: true, title: "Coffee stains teeth, a preprint" })] }),
   }), { ms: 1000 });
-  assert.equal(e.records.length, 30);
+  assert.equal(e.records.length, 40);
   assert.ok(e.records.some((r) => r.pmid === "80"), "the no-effect study is read");
   assert.ok(!e.records.some((r) => r.pmid === "5"), "the retracted study is not");
   assert.equal(e.coverage.screened, 81);
@@ -122,6 +122,8 @@ test("little found: papers on the outcome alone are read as background, never as
 
 test("the kind of paper comes from PubMed's label first, then plain signs in the abstract", () => {
   assert.equal(kindOf(["Meta-Analysis", "Review"], ""), "Meta-analysis");
+  assert.equal(kindOf(["Randomized Controlled Trial"], "Concentrated sugars and incidence of prostate cancer in a prospective cohort. We followed men."), "Observational study");
+  assert.equal(kindOf(["Randomized Controlled Trial"], "Honey for cough: a randomized trial. The cohort had 90 children."), "Randomized trial");
   assert.equal(kindOf([], "Bovine teeth were immersed in coffee."), "Lab study");
   assert.equal(kindOf([], "Mice drank coffee."), "Animal study");
   assert.equal(kindOf([], "A cross-sectional survey of adults."), "Observational study");

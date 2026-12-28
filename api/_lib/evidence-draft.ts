@@ -14,6 +14,7 @@ export function withAssessment(claim: string, d: Draft, e: Evidence): RatedDraft
   if (d.status !== "ai_draft" || !d.rating || !d.readers) return { ...d, research: publicEvidence(e) };
   const assessment = assess({
     rating: d.rating, first: d.readers.first, second: d.readers.second, claim, gaps: gapsIn(e),
+    registered: new Map(e.records.flatMap((r) => (r.registered ? [[r.pmid, r.registered] as const] : []))),
     references: new Map(e.records.flatMap((r) => (r.references ? [[r.pmid, r.references] as const] : []))),
   });
   return { ...d, assessment, research: publicEvidence(e, assessment) };

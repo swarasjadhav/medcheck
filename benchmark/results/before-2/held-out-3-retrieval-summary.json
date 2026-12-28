@@ -1,0 +1,79 @@
+{
+ "run_at": "2026-12-28T02:39:02.573Z",
+ "labels_reviewed_by": null,
+ "claims": 16,
+ "incomplete": [],
+ "nothing_to_read": [],
+ "references": 16,
+ "references_found": 7,
+ "references_read": 6,
+ "held_out": {
+  "references": 16,
+  "found": 7,
+  "read": 6
+ },
+ "missed": [
+  {
+   "claim": "Yogurt stops the diarrhea you get from antibiotics",
+   "pmid": "22570464",
+   "title": "Probiotics for the prevention and treatment of antibiotic-associated diarrhea: a systematic review and meta-analysis.",
+   "step": "not found"
+  },
+  {
+   "claim": "Surgery fixes a torn meniscus",
+   "pmid": "24369076",
+   "title": "Arthroscopic partial meniscectomy versus sham surgery for a degenerative meniscal tear.",
+   "step": "not found"
+  },
+  {
+   "claim": "Vitamin E supplements help you live longer",
+   "pmid": "15537682",
+   "title": "Meta-analysis: high-dosage vitamin E supplementation may increase all-cause mortality.",
+   "step": "not found"
+  },
+  {
+   "claim": "Whole grains protect against bowel cancer",
+   "pmid": "22074852",
+   "title": "Dietary fibre, whole grains, and risk of colorectal cancer: systematic review and dose-response meta-analysis of prospective studies.",
+   "step": "not found"
+  },
+  {
+   "claim": "Antibiotics clear up an ear infection in kids",
+   "pmid": "37965923",
+   "title": "Antibiotics for acute otitis media in children.",
+   "step": "not found"
+  },
+  {
+   "claim": "Growing up with a dog lowers a child's risk of asthma",
+   "pmid": "26523822",
+   "title": "Early Exposure to Dogs and Farm Animals and the Risk of Childhood Asthma.",
+   "step": "not found"
+  },
+  {
+   "claim": "Kids who sleep less gain more weight",
+   "pmid": "18517032",
+   "title": "Meta-analysis of short sleep duration and obesity in children and adults.",
+   "step": "not found"
+  },
+  {
+   "claim": "Working night shifts causes breast cancer",
+   "pmid": "27758828",
+   "title": "Night Shift Work and Breast Cancer Incidence: Three Prospective Studies and Meta-analysis of Published Studies.",
+   "step": "screened out"
+  },
+  {
+   "claim": "Spicy food helps you live longer",
+   "pmid": "26242395",
+   "title": "Consumption of spicy foods and total and cause specific mortality: population based cohort study.",
+   "step": "not found"
+  },
+  {
+   "claim": "Rinsing your nose with salt water helps a cold",
+   "pmid": "32312677",
+   "title": "Saline nasal irrigation for acute upper respiratory tract infections in infants and children: A systematic review and meta-analysis.",
+   "step": "not found"
+  }
+ ],
+ "retracted_read": [],
+ "median_seconds": 4.1
+}

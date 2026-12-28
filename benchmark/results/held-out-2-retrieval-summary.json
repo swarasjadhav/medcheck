@@ -1,0 +1,37 @@
+{
+ "run_at": "2026-12-28T03:12:47.273Z",
+ "labels_reviewed_by": null,
+ "claims": 22,
+ "incomplete": [],
+ "nothing_to_read": [],
+ "references": 22,
+ "references_found": 21,
+ "references_read": 19,
+ "held_out": {
+  "references": 22,
+  "found": 21,
+  "read": 19
+ },
+ "missed": [
+  {
+   "claim": "Tylenol fixes back pain",
+   "pmid": "25064594",
+   "title": "Efficacy of paracetamol for acute low-back pain: a double-blind, randomised controlled trial.",
+   "step": "ranked too low"
+  },
+  {
+   "claim": "Ginger settles your stomach during pregnancy",
+   "pmid": "24642205",
+   "title": "A systematic review and meta-analysis of the effect and safety of ginger in the treatment of pregnancy-associated nausea and vomiting.",
+   "step": "not found"
+  },
+  {
+   "claim": "Sitting all day shortens your life",
+   "pmid": "27475271",
+   "title": "Does physical activity attenuate, or even eliminate, the detrimental association of sitting time with mortality?",
+   "step": "screened out"
+  }
+ ],
+ "retracted_read": [],
+ "median_seconds": 11.8
+}

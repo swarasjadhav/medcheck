@@ -1,8 +1,8 @@
 -- 0013: the research engine's records and the nightly monitor.
 -- Run after 0008 (and 0010 to 0012 where they are used). Paste into Supabase > SQL Editor > Run.
--- Adds four tables and one trigger. It changes no existing table and no existing row.
+-- Adds five tables and one trigger. It changes no existing table and no existing row.
 -- To undo: drop trigger claims_history on public.claims; drop function public.log_claim_change();
---          drop table public.claim_history, public.research_alerts, public.claim_watch, public.research_records;
+--          drop table public.claim_history, public.research_alerts, public.claim_watch, public.research_records, public.ai_work;
 
 -- 1. The evidence record for a searched claim: which databases answered, what was found, what was left
 --    out and why. No abstracts (they can be copyrighted) and nothing about who searched.
@@ -74,12 +74,20 @@ revoke execute on function public.log_claim_change() from public, anon, authenti
 create trigger claims_history after insert or update on public.claims
   for each row execute function public.log_claim_change();
 
--- 5. Who can do what. Only the server writes records, the watch list and alerts. The team reads them
+-- 5. Answers being worked on right now, so two people asking the same thing at once pay for one answer.
+--    A row lives for a minute or two and is deleted when the work ends.
+create table public.ai_work (
+  key        text primary key check (char_length(key) between 1 and 400),
+  started_at timestamptz not null default now()
+);
+
+-- 6. Who can do what. Only the server writes records, the watch list and alerts. The team reads them
 --    and can close an alert. Everyone can read the history of a claim they can already see.
 alter table public.research_records enable row level security;
 alter table public.claim_watch enable row level security;
 alter table public.research_alerts enable row level security;
 alter table public.claim_history enable row level security;
+alter table public.ai_work enable row level security;  -- no policy: only the server
 
 create policy "Team reads research records" on public.research_records
   for select to authenticated using ((select public.is_team()));
@@ -93,9 +101,9 @@ create policy "Anyone can read the history of published claims" on public.claim_
   for select to anon, authenticated
   using (exists (select 1 from public.claims c where c.id = claim_id and c.status = 'published'));
 
-revoke all on public.research_records, public.claim_watch, public.research_alerts, public.claim_history from anon, authenticated;
+revoke all on public.research_records, public.claim_watch, public.research_alerts, public.claim_history, public.ai_work from anon, authenticated;
 grant select on public.research_records, public.claim_watch, public.research_alerts to authenticated;
 grant update (status) on public.research_alerts to authenticated;
 grant select on public.claim_history to anon, authenticated;
-grant select, insert, update, delete on public.research_records, public.claim_watch, public.research_alerts to service_role;
+grant select, insert, update, delete on public.research_records, public.claim_watch, public.research_alerts, public.ai_work to service_role;
 grant select, insert on public.claim_history to service_role;

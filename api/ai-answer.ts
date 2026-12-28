@@ -18,6 +18,7 @@ import { costUsd, makeAsk } from "./_lib/agent.js";
 import { draftFromEvidence } from "./_lib/evidence-draft.js";
 import { getEvidence, publicEvidence, type PublicEvidence } from "./_lib/evidence.js";
 import { runDigest } from "./_lib/digest.js";
+import { oneAtATime } from "./_lib/once.js";
 import { questionKey } from "./_lib/same-question.js";
 import { geminiCostUsd, geminiReady, makeGen } from "./_lib/gemini.js";
 import { CLAUDE_CHECKER_MODEL, CLAUDE_DRAFT_MODEL, claudePublicReady, makeClaudeGen } from "./_lib/claude.js";
@@ -28,7 +29,8 @@ import { CACHE_DAYS, runAnswer, runQuick, type StoredAnswer } from "./_lib/answe
 import { linksFrom, quickSearch, sourcesFrom } from "./_lib/quicklinks.js";
 import { lastWebSearchOk, makeWebSearch, makeWebSiteSearch } from "./_lib/websearch.js";
 import { autoPublish, saveAgentDraft, searchAutoPublishOn } from "./_lib/drafts.js";
-import { adminClient, dailyBudgetUsd, startPost, userFromRequest } from "./_lib/server.js";
+import { adminClient, startPost, userFromRequest } from "./_lib/server.js";
+import { appBudgetUsd } from "./_lib/budget.js";
 import { verifyDraft } from "./_lib/verify.js";
 
 export const config = { maxDuration: 300 };
@@ -96,7 +98,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // One answer per request: the summary's names step and its AI call share it.
   let budget: Promise<boolean> | null = null;
   const budgetOk = () => (budget ??= (async () => {
-    const { data, error } = await admin.rpc("take_ai_quota", { p_user: null, p_user_limit: 0, p_budget_usd: dailyBudgetUsd() });
+    const { data, error } = await admin.rpc("take_ai_quota", { p_user: null, p_user_limit: 0, p_budget_usd: await appBudgetUsd(admin) });
     return !error && data === true;
   })());
   const addSpend = async (usd: number) => { await admin.rpc("add_ai_spend", { p_cost_usd: usd }); };
@@ -144,7 +146,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   const web = makeWebSearch();
   try {
-    const out = await runAnswer(req.body?.claim, {
+    const answer = () => runAnswer(req.body?.claim, {
       ...checks,
       // On unless set to "false": a checked AI summary is shown at once, labeled as not yet reviewed.
       showNow: process.env.AI_SHOW_ANSWERS_NOW !== "false",
@@ -156,7 +158,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return data ? { id: data.id, result: data.result as StoredAnswer, created_at: data.created_at } : null;
       },
       takeQuota: async () => {
-        const { data, error } = await admin.rpc("take_ai_quota", { p_user: user!.id, p_user_limit: limit, p_budget_usd: dailyBudgetUsd() });
+        const { data, error } = await admin.rpc("take_ai_quota", { p_user: user!.id, p_user_limit: limit, p_budget_usd: await appBudgetUsd(admin) });
         return !error && data === true;
       },
       prepare: async (claim) => publicEvidence(await getEvidence(claim, { admin, ask: (await budgetOk()) ? makeAsk(gen) : null, addSpend })),
@@ -177,6 +179,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       },
       sendToTeam: async (claim) => { await admin.from("claim_requests").insert({ user_id: user!.id, claim_text: claim }); },
     });
+    // Two people asking the same thing at once: the second waits and gets the first one's answer.
+    const out = user && typeof req.body?.claim === "string" ? await oneAtATime(admin, `answer:${questionKey(req.body.claim)}`, answer) : await answer();
     return res.status(out.http).json(out.body);
   } catch {
     return res.status(500).json({ error: "The AI couldn't answer right now. Please try again later." });

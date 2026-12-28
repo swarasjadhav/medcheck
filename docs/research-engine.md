@@ -95,7 +95,7 @@ before. Those claims say "Confidence: not assessed yet". Nothing converts them a
 
 A draft fails if it cites a paper the search didn't find, a retracted paper, or a number that isn't in its
 source; if a sentence isn't backed by what it cites; or if the text doesn't fit the rating. A failed draft goes to
-the team. Search and nightly claims wait for a person unless `AI_SEARCH_AUTO_PUBLISH` or `AI_CRON_AUTO_PUBLISH` is `true`.
+the team. Search and nightly claims always wait for a person.
 
 ## 5. The nightly check (`monitor.ts`)
 

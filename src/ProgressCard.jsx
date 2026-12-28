@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Flame } from "lucide-react";
 import { heatmap, lastWeek, readActivity, streak, totals } from "./lib/activity.js";
+import Learning from "./Learning.jsx";
 import { COLORS, SANS } from "./ui.jsx";
 
 const READ = "var(--c-primary)";
@@ -58,7 +59,7 @@ function Heatmap({ weeks }) {
   );
 }
 
-export default function ProgressCard() {
+export default function ProgressCard({ topics, onOpenTopic }) {
   // Re-read when the screen comes back into view, so it's up to date after reading a claim.
   const [activity, setActivity] = useState(readActivity);
   useEffect(() => {
@@ -73,6 +74,7 @@ export default function ProgressCard() {
   const weekCount = week.reduce((n, d) => n + d.read + d.quiz, 0);
 
   return (
+    <>
     <section
       aria-labelledby="progress-title"
       className="card progress-card"
@@ -91,17 +93,17 @@ export default function ProgressCard() {
 
       <div style={{ display: "flex", gap: 10, marginBottom: 18 }}>
         <Stat label="Claims read" value={t.uniqueClaims} />
-        <Stat label="Quiz answers" value={t.quiz} />
-        <Stat label="Quiz score" value={t.accuracy == null ? "None" : `${t.accuracy}%`} />
+        <Stat label="Myths checked" value={t.quiz} />
+        <Stat label="Score" value={t.accuracy == null ? "None" : `${t.accuracy}%`} />
       </div>
 
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 8 }}>
         <span style={{ fontFamily: SANS, fontSize: 13.5, fontWeight: 700, color: COLORS.dark }}>This week</span>
         <span style={{ fontFamily: SANS, fontSize: 12.5, color: COLORS.muted }}>
-          <span style={{ color: READ }}>●</span> read <span style={{ color: QUIZ, marginLeft: 6 }}>●</span> quiz
+          <span style={{ color: READ }}>●</span> read <span style={{ color: QUIZ, marginLeft: 6 }}>●</span> myth or fact
         </span>
       </div>
-      <div role="img" aria-label={`This week: ${weekCount} claims read or quiz answers.`}>
+      <div role="img" aria-label={`This week: ${weekCount} claims read or Myth or Fact answers.`}>
         <WeekChart week={week} />
       </div>
 
@@ -112,9 +114,11 @@ export default function ProgressCard() {
 
       {t.read + t.quiz === 0 && (
         <p style={{ fontFamily: SANS, fontSize: 12.5, color: COLORS.muted, margin: "12px 0 0", lineHeight: 1.5 }}>
-          Open a claim or play the quiz to start your streak. Progress stays on this device.
+          Open a claim or play Myth or Fact to start your streak. Progress stays on this device.
         </p>
       )}
     </section>
+    <Learning topics={topics} activity={activity} onOpenTopic={onOpenTopic} />
+    </>
   );
 }

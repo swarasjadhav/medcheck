@@ -1,6 +1,6 @@
 // Small pieces of UI shared by several screens.
 import React, { useEffect, useRef, useState } from "react";
-import { BadgeCheck, Bookmark, BookmarkCheck, Bot, ChevronLeft, CircleCheck, CircleHelp, CircleX, Contrast, ExternalLink, Share2 } from "lucide-react";
+import { BadgeCheck, Bookmark, BookmarkCheck, ChevronLeft, CircleCheck, CircleHelp, CircleX, Contrast, ExternalLink, Hourglass, Share2 } from "lucide-react";
 import { EVIDENCE_LEVELS } from "./evidence-levels.js";
 import { provenance } from "./lib/provenance.js";
 import { claimUrl } from "./routes.js";
@@ -108,7 +108,7 @@ export function Verdict({ level }) {
 /** Who stands behind a claim's words: the team, an AI draft the team checked, or an AI alone. */
 export function ReviewedBy({ topic, short = false }) {
   const by = provenance(topic);
-  if (by.kind === "ai") return <span className="ai-tag"><Bot size={14} aria-hidden="true" /> {by.label}</span>;
+  if (by.kind === "ai") return <span className="ai-tag"><Hourglass size={13} aria-hidden="true" /> {short ? by.short : by.label}</span>;
   return <span className="tag team"><BadgeCheck size={15} aria-hidden="true" /> {short ? by.short : by.label}</span>;
 }
 
@@ -215,18 +215,21 @@ export function ClaimRow({ topic, onOpen, trailing, note }) {
 }
 
 /** The studies and pages behind a rating, numbered. Goes inside a list with the class "reference-list". */
-export function Reference({ source, number }) {
+export function Reference({ source, number, authors = null, note = null, id, children }) {
   return (
-    <li>
+    <li id={id}>
       <a href={source.url || "#"} target="_blank" rel="noreferrer" className="reference">
         <span className="number" aria-hidden="true">{number}</span>
         <span style={{ flex: 1, minWidth: 0 }}>
           <span style={{ display: "block", fontSize: 14.5, fontWeight: 600, lineHeight: 1.45 }}>{source.title}</span>
-          <span className="meta">{[source.type, source.publisher, source.year].filter(Boolean).join(" · ")}</span>
+          {authors && <span className="meta" style={{ display: "block" }}>{authors}</span>}
+          <span className="meta">{[source.type, source.publisher, source.published || source.year].filter(Boolean).join(" · ")}</span>
+          {note}
         </span>
         <ExternalLink size={15} color={COLORS.muted} style={{ flexShrink: 0, marginTop: 4 }} aria-hidden="true" />
         <span className="sr-only">(opens in a new window)</span>
       </a>
+      {children}
     </li>
   );
 }

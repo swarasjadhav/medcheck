@@ -1,7 +1,8 @@
-// Today's myth: one true-or-false question a day from approved claims, with a streak.
+// Today's myth: one "Myth or fact?" question a day from approved claims, with a streak.
 // No AI and no network: it's picked on the device from the claims already loaded.
 import React, { useState } from "react";
-import { ArrowRight, Check, Flame, Lightbulb, X } from "lucide-react";
+import { ArrowRight, Check, CircleHelp, Flame, Lightbulb, X } from "lucide-react";
+import { recordActivity } from "./lib/activity.js";
 import { dailyMyth, loadMythState, recordMyth, saveMythState } from "./lib/daily-myth.js";
 
 /** True once today's question has been answered on this device. */
@@ -17,6 +18,7 @@ export default function DailyMyth({ topics, onOpenTopic }) {
     const next = recordMyth(state, today.day, value, value === today.answer);
     saveMythState(next);
     setState(next);
+    recordActivity("quiz", { claimId: today.topic.id, correct: value === today.answer, unsure: value === null });
   };
 
   const choice = (value, label, Icon) => {
@@ -38,16 +40,17 @@ export default function DailyMyth({ topics, onOpenTopic }) {
           </span>
         )}
       </div>
-      <p className="myth-claim">True or false: {today.topic.claim}</p>
-      <div style={{ display: "flex", gap: 10 }}>
-        {choice(true, "True", Check)}
-        {choice(false, "False", X)}
+      <p className="myth-claim">Myth or fact? {today.topic.claim}</p>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+        {choice(false, "Myth", X)}
+        {choice(true, "Fact", Check)}
+        {choice(null, "Not sure", CircleHelp)}
       </div>
       <div aria-live="polite">
         {answered && (
           <div className="appear" style={{ marginTop: 14, fontSize: 14.5, lineHeight: 1.55 }}>
             <p style={{ margin: "0 0 4px" }}>
-              <strong>{state.lastCorrect ? "Right!" : "Not quite."}</strong>{" "}
+              <strong>{state.lastCorrect ? "Right!" : state.lastPick === null ? `It's a ${today.answer ? "fact" : "myth"}.` : "Not quite."}</strong>{" "}
               {today.answer ? "The evidence strongly supports it." : "Good studies show it's false."} {today.topic.short}
             </p>
             <button type="button" onClick={() => onOpenTopic(today.topic)} className="text-button">See the evidence <ArrowRight size={15} aria-hidden="true" /></button>

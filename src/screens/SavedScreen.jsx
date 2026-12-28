@@ -127,7 +127,7 @@ export default function SavedScreen({ topics, onOpenTopic, onSearch, ...saves })
       <div id="saved-panel" key={tab} className="appear" role="tabpanel" aria-labelledby={`saved-tab-${tab}`}>
         {tab === "saved" && <SavedClaims topics={topics} onOpenTopic={onOpenTopic} {...saves} />}
         {tab === "history" && <History topics={topics} onOpenTopic={onOpenTopic} onSearch={onSearch} />}
-        {tab === "progress" && <ProgressCard />}
+        {tab === "progress" && <ProgressCard topics={topics} onOpenTopic={onOpenTopic} />}
       </div>
     </div>
   );

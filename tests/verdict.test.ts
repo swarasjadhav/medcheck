@@ -7,7 +7,6 @@ import { draftClaim, numberProblems, type Draft } from "../api/_lib/agent.js";
 import { _clearEvidence, getEvidence, IncompleteSearch, publicEvidence } from "../api/_lib/evidence.js";
 import { withAssessment } from "../api/_lib/evidence-draft.js";
 import { claimEvidence } from "../api/_lib/claim-evidence.js";
-import { searchAutoPublishOn } from "../api/_lib/drafts.js";
 import { research, type Evidence } from "../api/_lib/research.js";
 import { rate, type StudyNote } from "../api/_lib/rubric.js";
 import { assess } from "../api/_lib/verdict.js";
@@ -153,15 +152,6 @@ test("the checker refuses a retracted study and a number the source doesn't have
   const wrong = await verifyDraft(CLAIM, made, { ask: fakeAsk({}), efetch: async () => RECORDS });
   assert.match(wrong.reasons.join(" "), /number its sources don't give: 47/);
   assert.deepEqual(numberProblems({ short: "ok", sentences: made.sentences!, limitations: [] }, [{ ...RECORDS[0], abstract: "It fell 47%." }], [], CLAIM), []);
-});
-
-test("a person approves new ratings unless the setting says true", () => {
-  const before = process.env.AI_SEARCH_AUTO_PUBLISH;
-  delete process.env.AI_SEARCH_AUTO_PUBLISH;
-  assert.equal(searchAutoPublishOn(), false);
-  process.env.AI_SEARCH_AUTO_PUBLISH = "true";
-  assert.equal(searchAutoPublishOn(), true);
-  if (before === undefined) delete process.env.AI_SEARCH_AUTO_PUBLISH; else process.env.AI_SEARCH_AUTO_PUBLISH = before;
 });
 
 /** A fake database: each table answers with one result. Missing tables answer with an error. */

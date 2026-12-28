@@ -21,7 +21,7 @@
 // AI_CRON_DAILY_BUDGET_USD (default $1). AI_CRON_ENABLED must be "true" (off by default).
 //
 // Neither job counts toward the app's AI_DAILY_BUDGET_USD. Every draft waits in Review > Drafts for
-// a team member, unless the nightly job's AI_CRON_AUTO_PUBLISH switch is on (see api/cron-draft.ts).
+// a team member.
 import { adviceKind, gate } from "./safety.js";
 import { cleanReadClaim } from "./extras.js";
 import { isKnown, remember, type Known } from "./dedupe.js";
@@ -94,8 +94,6 @@ export function envSettings(env: Record<string, string | undefined>) {
     ideaListBudgetUsd: num(env.AI_IDEA_LIST_BUDGET_USD, 6, 50),
     /** New drafts a night for published claims with news that could change their rating. 0 turns it off. */
     recheckDaily: Math.floor(num(env.AI_RECHECK_DAILY, 3, 20)),
-    /** Publish nightly drafts that pass the AI double-check without waiting for the team. Off by default. */
-    autoPublish: (env.AI_CRON_AUTO_PUBLISH ?? "").trim().toLowerCase() === "true",
   };
 }
 

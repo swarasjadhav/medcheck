@@ -10,14 +10,14 @@
 //   For volunteers and the team: looks up up to 8 PubMed IDs and returns each study's title,
 //   journal, year and type, and whether it was withdrawn, so a source is real and correctly described.
 //
+// POST /api/check-sources  { studies: claimId }
+//   For everyone: the facts "Explain this study" uses, for each PubMed study a published claim cites.
+//   Only a claim's own sources can be asked for, and it sends a sentence or two as a quote. No AI.
+//
 // POST /api/check-sources  { evidence: claimId }
 //   For everyone: the search, the reasons and the history behind a published claim.
 //
-// POST /api/check-sources  { studies: claimId }
-//   For everyone: the facts "Explain this study" uses, for each PubMed study a published claim cites.
-//   Only a claim's own sources can be asked for. No AI.
-//
-// Never returns abstracts (they can be copyrighted), only a sentence or two as a quote.
+// Never returns abstracts (they can be copyrighted).
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { runSourceSearch, type Found } from "./_lib/answer.js";
 import { efetch, isRetracted, NLM_CREDIT, pubmedUrl, studyTypeFromPubMed } from "./_lib/pubmed.js";

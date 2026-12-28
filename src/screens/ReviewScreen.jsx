@@ -201,13 +201,15 @@ const loadReports = () => supabase.from("content_reports").select("id, claim_id,
 // The short AI summaries people were shown (api/_lib/summary-store.ts), so the team can read them.
 const loadSummaries = () => supabase.from("ai_drafts").select("id, claim_text, result").like("normalized_claim", "summary:%").order("created_at", { ascending: false }).limit(500);
 function SummaryShown({ row }) {
-  const { sentences = [], sources = [] } = row?.result ?? {};
+  const { sentences = [], sources = [], details: d } = row?.result ?? {};
+  const more = d ? [["For", d.supporting], ["Against", d.contradicting], ["Methods", d.methods], ["Limits", d.limitations]].flatMap(([name, list]) => list.map((s) => ({ ...s, text: `${name}: ${s.text}` }))) : [];
   if (!sentences.length) return null;
   return (
     <details style={{ margin: "0 0 10px" }}>
       <summary style={small}>The AI summary people saw</summary>
       <p style={{ ...small, margin: "6px 0" }}>{row.claim_text}</p>
-      {sentences.map((s, i) => <p key={i} style={{ margin: "6px 0" }}>{s.text} [{s.refs.join(", ")}]</p>)}
+      {[...sentences, ...more].map((s, i) => <p key={i} style={{ margin: "6px 0" }}>{s.text} [{s.refs.join(", ")}]</p>)}
+      {d?.would_change && <p style={{ margin: "6px 0" }}>Could change it: {d.would_change}</p>}
       <ol style={{ ...small, paddingLeft: 20 }}>{sources.map((s) => <li key={s.url}><a href={s.url} target="_blank" rel="noreferrer">{s.title}</a></li>)}</ol>
     </details>
   );

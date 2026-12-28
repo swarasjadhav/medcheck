@@ -1,5 +1,6 @@
 // The short summary by Claude, above the articles, for a claim MedCheck hasn't rated (api/_lib/summary.ts).
-// Two to four sentences with links to their sources, and no rating. It shows only when the server says
+// Two or three sentences with links to their sources, and no rating. "Detailed" and "Research" show more
+// from the same studies. It shows only when the server says
 // CLAUDE_PUBLIC_SUMMARIES is on. Nothing goes to Claude until the person, 13 or older, agrees.
 import React, { useEffect, useRef, useState } from "react";
 import { Bot, Info, Sparkles } from "lucide-react";
@@ -78,8 +79,90 @@ function About({ id, onStop }) {
   );
 }
 
+const DEPTHS = [["quick", "Quick"], ["detailed", "Detailed"], ["research", "Research"]];
+const DEPTH = "medcheck.summary-depth";
+const readDepth = () => { try { const d = localStorage.getItem(DEPTH); return DEPTHS.some(([id]) => id === d) ? d : "quick"; } catch { return "quick"; } };
+const HEADINGS = { incomplete: "Search incomplete", not_enough: "Not enough evidence" };
+
+/** One part of a longer view. `none` is said when the studies had nothing for it. */
+function Part({ title, lines, links, none = null }) {
+  if (!lines.length && !none) return null;
+  return (
+    <>
+      <h4 style={{ fontSize: 14.5, margin: "14px 0 4px", color: COLORS.dark }}>{title}</h4>
+      {lines.length ? <Sentences lines={lines} links={links} /> : <p style={{ margin: 0, color: COLORS.muted }}>{none}</p>}
+    </>
+  );
+}
+
+function Sentences({ lines, links }) {
+  return lines.map((s, i) => (
+    <p key={i} style={{ margin: "0 0 8px" }}>
+      {s.text}
+      {s.refs.map((n) => links[n - 1] && (
+        <React.Fragment key={n}>{" "}
+          <a href={links[n - 1].url} target="_blank" rel="noreferrer" title={links[n - 1].title} aria-label={`Source ${n}: ${links[n - 1].title} (opens in a new window)`} style={{ color: COLORS.teal, fontWeight: 700, fontSize: 13, whiteSpace: "nowrap" }}>[{n}]</a>
+        </React.Fragment>
+      ))}
+    </p>
+  ));
+}
+
+/** Quick, Detailed or Research. The choice is remembered on this device. */
+function Depths({ depth, onChange }) {
+  const move = (e) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const at = (DEPTHS.findIndex(([id]) => id === depth) + step + DEPTHS.length) % DEPTHS.length;
+    onChange(DEPTHS[at][0]);
+    e.currentTarget.children[at].focus();
+  };
+  return (
+    <div role="tablist" aria-label="How much to read" className="segments" onKeyDown={move} style={{ margin: "0 0 12px" }}>
+      {DEPTHS.map(([id, name]) => (
+        <button key={id} id={`depth-${id}`} type="button" role="tab" aria-selected={depth === id} aria-controls="summary-text" tabIndex={depth === id ? 0 : -1} onClick={() => onChange(id)}>{name}</button>
+      ))}
+    </div>
+  );
+}
+
+function Longer({ details: d, sources, links, research }) {
+  return (
+    <>
+      <Part title="Findings that fit the claim" lines={d.supporting} links={links} none={d.contradicting.length ? "None in the studies we read." : null} />
+      <Part title="Findings that go against it, or found no effect" lines={d.contradicting} links={links} none={d.supporting.length ? "None in the studies we read." : null} />
+      {research && <Part title="How the studies were done" lines={d.methods} links={links} />}
+      <Part title="What these studies can't tell us" lines={d.limitations} links={links} />
+      {d.would_change && <Part title="What could change this" lines={[{ text: d.would_change, refs: [] }]} links={links} />}
+      {research && (
+        <>
+          <h4 style={{ fontSize: 14.5, margin: "14px 0 4px", color: COLORS.dark }}>Sources in this summary</h4>
+          <ol style={{ margin: 0, paddingLeft: 22, fontSize: 13.5 }}>
+            {sources.map((s, i) => (
+              <li key={i} style={{ marginBottom: 6 }}>
+                {links[i] ? <a href={s.url} target="_blank" rel="noreferrer" style={{ color: COLORS.teal, fontWeight: 600 }}>{s.title}<span className="sr-only"> (opens in a new window)</span></a> : s.title}
+                <div style={{ color: COLORS.muted }}>{[s.source, s.detail].filter(Boolean).join(" · ")}</div>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+    </>
+  );
+}
+
 function Result({ out, onStop }) {
-  if (out.status !== "summary") return <p role="status" style={box}>{out.message}</p>;
+  const [depth, setDepth] = useState(readDepth);
+  const choose = (d) => { setDepth(d); try { localStorage.setItem(DEPTH, d); } catch { /* storage blocked */ } };
+  if (out.status !== "summary") {
+    return (
+      <div role="status" style={box}>
+        {HEADINGS[out.status] && <h3 style={heading}>{HEADINGS[out.status]}</h3>}
+        <p style={{ margin: 0 }}>{out.message}</p>
+      </div>
+    );
+  }
   // A link that isn't on the trusted list is never shown, but the numbers stay the same.
   const links = out.sources.map((s) => (isTrustedLink(s.url) ? s : null));
   return (
@@ -88,17 +171,11 @@ function Result({ out, onStop }) {
         <h3 id="summary-title" style={{ ...heading, margin: 0 }}>In short</h3>
         <span className="ai-tag"><Bot size={14} aria-hidden="true" /> Written by AI</span>
       </div>
-      <div role="status">
-        {out.sentences.map((s, i) => (
-          <p key={i} style={{ margin: "0 0 8px" }}>
-            {s.text}
-            {s.refs.map((n) => links[n - 1] && (
-              <React.Fragment key={n}>{" "}
-                <a href={links[n - 1].url} target="_blank" rel="noreferrer" title={links[n - 1].title} aria-label={`Source ${n}: ${links[n - 1].title} (opens in a new window)`} style={{ color: COLORS.teal, fontWeight: 700, fontSize: 13, whiteSpace: "nowrap" }}>[{n}]</a>
-              </React.Fragment>
-            ))}
-          </p>
-        ))}
+      {out.details && <Depths depth={depth} onChange={choose} />}
+      <span className="sr-only" role="status">The summary is ready.</span>
+      <div id="summary-text" role={out.details ? "tabpanel" : undefined} aria-labelledby={out.details ? `depth-${depth}` : undefined}>
+        <Sentences lines={out.sentences} links={links} />
+        {out.details && depth !== "quick" && <Longer details={out.details} sources={out.sources} links={links} research={depth === "research"} />}
       </div>
       <p style={{ margin: "12px 0 0", padding: "10px 12px", borderRadius: 12, background: COLORS.warnBg, color: COLORS.warnText, fontSize: 13 }}>{out.label}</p>
       <About id={out.id} onStop={onStop} />

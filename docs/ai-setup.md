@@ -90,15 +90,17 @@ Drafts use Claude Haiku 5.5 ($0.10 in and $0.50 out per million tokens) and the 
 
 ### Turning on Claude summaries for everyone
 
-Someone who checks a claim MedCheck hasn't rated gets 2 to 4 short sentences on what the studies found,
-with links. No rating: those wait for the team. It is off until all of this is done, in this order.
+Someone who checks a claim MedCheck hasn't rated gets 2 or 3 short sentences on what the studies found,
+with links. **Detailed** adds findings for and against, limits, and what could change the answer.
+**Research** adds how the studies were done and the sources. All three are written in one go from the same
+studies. No rating: those wait for the team. It is off until all of this is done, in this order.
 
 1. An adult finishes "Turning on Claude for team drafts" above, including a passed accuracy test.
 2. The same adult reads Anthropic's [rules for apps that serve minors](https://support.claude.com/en/articles/9307344) and the FTC's [child-privacy plan](https://www.ftc.gov/business-guidance/resources/childrens-online-privacy-protection-rule-six-step-compliance-plan-your-business), then checks and corrects the draft child-privacy statement.
 3. Put the approved statement in `website/privacy.html`, replace that page's Gemini wording, and update `website/ai.html`. Deploy the website before the next steps.
 4. Try it where only the team can see it. In Vercel, add these to **Preview** only: `ANTHROPIC_API_KEY` (sensitive), `CLAUDE_PUBLIC_SUMMARIES` = `true` and `AI_ANSWERS_ENABLED` = `true`. Preview also needs the Supabase settings.
 5. Run the line the accuracy test shows in Supabase (SQL Editor). This is the database switch. Production stays off, because its own settings are still off.
-6. Redeploy the preview. Sign in, look up 20 claims MedCheck hasn't rated, and open the sources behind every sentence. Go on only if every sentence matches its sources. The accuracy test covers the team's drafts, not these summaries, so don't skip this.
+6. Redeploy the preview. Sign in, look up 20 claims MedCheck hasn't rated, and open the sources behind every sentence, in all three views. Go on only if every sentence matches its sources. The accuracy test covers the team's drafts, not these summaries, so don't skip this.
 7. Add `CLAUDE_PUBLIC_SUMMARIES` = `true` to **Production**, change `AI_ANSWERS_ENABLED` to `true` there, and redeploy. Leave `GEMINI_ENABLED`, `AI_CRON_ENABLED` and `AI_SEARCH_AUTO_PUBLISH` off.
 8. Each week, a team member reads Review > Requests and Review > Reports. Both show the summary people saw.
 
@@ -117,7 +119,7 @@ summary are kept for 180 days with no account attached, and the claim goes to Re
 the library grows from real searches. The team can then draft it with Claude. A claim with words like
 "my" or "her" still gets a summary, but its words aren't kept or sent to the team.
 
-Cost: about 1 to 3 cents for a new question (an estimate until it has run with a real key), and nothing
+Cost: about 2 to 5 cents for a new question (an estimate until it has run with a real key), and nothing
 for a saved one. `AI_DAILY_BUDGET_USD` stops new summaries and team drafts together once the day's total
 is reached.
 

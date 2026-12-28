@@ -1,9 +1,8 @@
 // Fact Check: look up any health claim, first in the claims MedCheck has rated, then in the research
-// databases. Everything here works with AI off; the screenshot checker, Ask and adding a
-// claim only show when it's on.
+// databases. Everything here works with AI off; the screenshot checker and Ask
+// only show when it's on.
 import React, { useEffect, useMemo, useState } from "react";
-import SubmitClaim from "../SubmitClaim.jsx";
-import { ArrowUpRight, BadgeCheck, BookOpen, Bot, ClipboardPaste, ExternalLink, FileQuestion, Lightbulb, Phone } from "lucide-react";
+import { ArrowUpRight, BadgeCheck, BookOpen, Bot, ClipboardPaste, ExternalLink, FileQuestion, Lightbulb, Phone, Plus } from "lucide-react";
 import { sameClaims, searchTopics } from "../lib/search.js";
 import { COLORS, ClaimCard, ClaimRow, secondaryButton } from "../ui.jsx";
 import SearchBox from "../SearchBox.jsx";
@@ -58,7 +57,21 @@ function AskTheTeam({ query }) {
   );
 }
 
-function NotReviewedCard({ query, searchNow, closeOnly, aiOn, user, onGoToAccount, topics, onOpenTopic, onClaimsAdded }) {
+/** Opens "Add a claim", with what was searched for already filled in. */
+function AddClaimCard({ query = "", onAddClaim }) {
+  return (
+    <button type="button" className="card add-claim-card" onClick={() => onAddClaim(query)}>
+      <span className="status-icon"><Plus size={21} strokeWidth={2.1} aria-hidden="true" /></span>
+      <span>
+        <b>{query ? "Know the evidence? Add this claim" : "Add a claim"}</b>
+        <span>Send it to our team with your rating and sources.</span>
+      </span>
+      <ArrowUpRight size={18} aria-hidden="true" />
+    </button>
+  );
+}
+
+function NotReviewedCard({ onAddClaim, query, searchNow, closeOnly, aiOn, user, onGoToAccount, topics, onOpenTopic, onClaimsAdded }) {
   return (
     <div className="appear" style={{ color: COLORS.muted, fontSize: 14.5, lineHeight: 1.6, marginBottom: 16 }}>
       <div className="card status">
@@ -71,6 +84,7 @@ function NotReviewedCard({ query, searchNow, closeOnly, aiOn, user, onGoToAccoun
       {/* An AI summary, when there is one, goes first in here, above the articles. */}
       <ResearchSummary query={query} searchNow={searchNow} user={user} aiOn={aiOn} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} onClaimsAdded={onClaimsAdded} />
       <AskTheTeam query={query} />
+      <AddClaimCard query={query.trim()} onAddClaim={onAddClaim} />
       <details className="tips">
         <summary><Lightbulb size={15} aria-hidden="true" /> Check it yourself</summary>
         <ul>
@@ -118,7 +132,7 @@ function WhoSaysSo() {
 }
 
 /** Below the search box before anyone has typed. */
-function Start({ onPick }) {
+function Start({ onPick, onAddClaim }) {
   const [searches, setSearches] = useState(readSearches);
   return (
     <>
@@ -135,12 +149,13 @@ function Start({ onPick }) {
         <h2 id="common-title">Common questions</h2>
         <Questions list={COMMON_QUESTIONS} onPick={onPick} />
       </section>
+      <AddClaimCard onAddClaim={onAddClaim} />
       <WhoSaysSo />
     </>
   );
 }
 
-export default function FactCheckScreen({ topics, onOpenTopic, user = null, onGoToAccount, query, onQuery, asked, onSearch, onAsk, onClaimsAdded, isSaved, onToggleSave }) {
+export default function FactCheckScreen({ topics, onOpenTopic, user = null, onGoToAccount, query, onQuery, asked, onSearch, onAsk, onClaimsAdded, isSaved, onToggleSave, onAddClaim }) {
   const aiOn = useAiAnswersOn();
   const [pasteNote, setPasteNote] = useState("");
 
@@ -221,8 +236,8 @@ export default function FactCheckScreen({ topics, onOpenTopic, user = null, onGo
             MedCheck can't open links yet. Type or paste what the post or page claims, and we'll look that up.
           </p>
         )}
-        {!text && <Start onPick={onSearch} />}
-        {!crisis && (nothingFound || closeOnly) && <NotReviewedCard query={query} searchNow={asked === text} closeOnly={closeOnly} aiOn={aiOn} user={user} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} onClaimsAdded={onClaimsAdded} />}
+        {!text && <Start onPick={onSearch} onAddClaim={onAddClaim} />}
+        {!crisis && (nothingFound || closeOnly) && <NotReviewedCard onAddClaim={onAddClaim} query={query} searchNow={asked === text} closeOnly={closeOnly} aiOn={aiOn} user={user} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} onClaimsAdded={onClaimsAdded} />}
         {/* Loosely similar claims answer a different question, so they're left out. */}
         {!crisis && !closeOnly && results.length > 0 && (
           <div className="appear">
@@ -240,12 +255,7 @@ export default function FactCheckScreen({ topics, onOpenTopic, user = null, onGo
             )}
           </div>
         )}
-        {aiOn && (
-          <>
-            <button type="button" className="text-button" onClick={onAsk}>Ask {ASSISTANT_NAME} a question instead</button>
-            <SubmitClaim aiOn user={user} onGoToAccount={onGoToAccount} onOpenTopic={onOpenTopic} onClaimsAdded={onClaimsAdded} />
-          </>
-        )}
+        {aiOn && <button type="button" className="text-button" onClick={onAsk}>Ask {ASSISTANT_NAME} a question instead</button>}
       </div>
     </div>
   );

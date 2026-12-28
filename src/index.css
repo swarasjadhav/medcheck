@@ -2770,3 +2770,236 @@ details[open] > summary::after {
 @keyframes wt-scan {
   to { left: 110%; }
 }
+
+/* Add a claim (src/screens/AddClaimScreen.jsx) and the cards that open it */
+.add-claim-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  margin: 24px 0;
+  padding: 16px;
+  border: none;
+  color: var(--c-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.add-claim-card .status-icon {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--c-selected);
+  color: var(--c-primary);
+}
+.add-claim-card > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.add-claim-card b {
+  display: block;
+  font-size: 16px;
+}
+.add-claim-card b + span {
+  font-size: 14px;
+  color: var(--c-muted);
+}
+.add-claim-card > svg {
+  flex-shrink: 0;
+  color: var(--c-muted);
+}
+.add-form > .card {
+  margin-bottom: 14px;
+  padding: 18px;
+}
+.add-form fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.add-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--c-text);
+}
+.add-title i {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--c-selected);
+  color: var(--c-primary);
+  font-size: 14px;
+  font-style: normal;
+}
+.add-form textarea,
+.add-link {
+  box-sizing: border-box;
+  width: 100%;
+  border: 1px solid var(--c-border);
+  border-radius: 12px;
+  background: var(--c-bg);
+  color: var(--c-text);
+}
+.add-form textarea {
+  display: block;
+  padding: 12px 14px;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.45;
+  resize: vertical;
+}
+.add-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 4px 0 14px;
+}
+.add-link > svg {
+  flex-shrink: 0;
+  color: var(--c-muted);
+}
+.add-link input {
+  flex: 1;
+  min-width: 0;
+  min-height: 46px;
+  border: none;
+  background: transparent;
+  color: var(--c-text);
+  font: inherit;
+  font-size: 16px;
+}
+.add-link:focus-within {
+  outline: 3px solid var(--c-signal);
+  outline-offset: 2px;
+}
+.add-link input:focus-visible {
+  outline: none;
+}
+.add-form ::placeholder {
+  color: var(--c-muted);
+  opacity: 1;
+}
+.add-hint {
+  margin: 0 0 12px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--c-muted);
+}
+.add-label {
+  display: block;
+  margin: 14px 0 6px;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.add-label span {
+  font-weight: 400;
+  color: var(--c-muted);
+}
+.add-problem,
+.add-good {
+  display: flex;
+  gap: 6px;
+  margin: 8px 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--c-rust);
+}
+.add-problem:empty {
+  margin: 0 0 8px;
+}
+.add-good {
+  font-weight: 600;
+  color: var(--c-primary);
+}
+.add-problem svg,
+.add-good svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.add-ratings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 10px;
+}
+.add-ratings label {
+  position: relative;
+  display: block;
+  padding: 12px 14px;
+  border: 1.5px solid var(--c-border);
+  border-radius: 14px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--c-muted);
+  cursor: pointer;
+}
+.add-ratings input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.add-ratings label:has(:checked) {
+  border-color: var(--lv);
+  background: var(--lv-tint);
+  color: var(--c-body);
+}
+.add-ratings label:has(:focus-visible) {
+  outline: 3px solid var(--c-signal);
+  outline-offset: 2px;
+}
+.add-rating-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 2px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--lv-text);
+}
+.add-same {
+  margin-top: 14px;
+}
+.add-same p,
+.add-emergency p {
+  margin: 0 0 10px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.add-emergency {
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid var(--c-warn-line);
+  border-radius: 14px;
+  background: var(--c-warn-bg);
+  color: var(--c-warn-text);
+}
+.add-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.empty-state .add-actions {
+  margin-top: 14px;
+}
+.add-emergency .add-actions {
+  justify-content: flex-start;
+}

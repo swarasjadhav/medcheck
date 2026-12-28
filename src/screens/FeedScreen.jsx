@@ -1,7 +1,7 @@
 // Feed: the home page. One claim fills the screen, and a swipe up brings the next. Search, the topics
 // and the ratings are one tap away, on a page of their own, so they never get in the way of swiping.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Apple, ArrowRight, ArrowUp, Bone, ChevronDown, ChevronRight, ChevronUp, CupSoda, Eye, Leaf, Moon, RotateCcw, Search, Syringe, Thermometer, TrendingUp, X } from "lucide-react";
+import { AlertTriangle, Apple, ArrowRight, ArrowUp, Bone, ChevronDown, ChevronRight, ChevronUp, CirclePlus, CupSoda, Eye, Leaf, Moon, RotateCcw, Search, Syringe, Thermometer, TrendingUp, X } from "lucide-react";
 import { EVIDENCE_LEVELS, LEVEL_ORDER, LEVEL_THEMES } from "../evidence-levels.js";
 import DailyMyth from "../DailyMyth.jsx";
 import SearchBox from "../SearchBox.jsx";
@@ -57,7 +57,7 @@ function ClaimSlide({ topic, place, total, category, first, onOpen, saved, onTog
 }
 
 /** Search, topics and ratings. Picking one goes back to swiping, with only those claims. */
-function Browse({ topics, groups, view, onPick, onClose, onSearch, onOpenNew }) {
+function Browse({ topics, groups, view, onPick, onClose, onSearch, onOpenNew, onAddClaim }) {
   const [text, setText] = useState("");
   useEffect(() => {
     const onKey = (e) => e.key === "Escape" && onClose();
@@ -98,7 +98,12 @@ function Browse({ topics, groups, view, onPick, onClose, onSearch, onOpenNew }) 
           })}
         </div>
       </section>
-      <button type="button" className="card quiet-link" onClick={onOpenNew}>
+      <button type="button" className="card quiet-link" onClick={onAddClaim}>
+        <CirclePlus size={20} color={COLORS.primary} aria-hidden="true" />
+        <span style={{ flex: 1 }}><strong>Add a claim</strong><span>Send one with your rating and sources. Our team checks it first.</span></span>
+        <ChevronRight size={18} color={COLORS.muted} aria-hidden="true" />
+      </button>
+      <button type="button" className="card quiet-link" style={{ marginTop: 12 }} onClick={onOpenNew}>
         <TrendingUp size={20} color={COLORS.primary} aria-hidden="true" />
         <span style={{ flex: 1 }}><strong>What's new in the evidence</strong><span>Newly checked claims, recent studies and ratings that changed.</span></span>
         <ChevronRight size={18} color={COLORS.muted} aria-hidden="true" />
@@ -107,7 +112,7 @@ function Browse({ topics, groups, view, onPick, onClose, onSearch, onOpenNew }) 
   );
 }
 
-export default function FeedScreen({ topics, onOpenTopic, onSearch, isSaved, onToggleSave, onOpenNew }) {
+export default function FeedScreen({ topics, onOpenTopic, onSearch, isSaved, onToggleSave, onOpenNew, onAddClaim }) {
   const [view, setView] = useState(last);
   const [at, setAt] = useState(0); // the card on screen
   const scroller = useRef(null);
@@ -151,7 +156,7 @@ export default function FeedScreen({ topics, onOpenTopic, onSearch, isSaved, onT
   }, [slides, view.browsing]);
 
   if (view.browsing) {
-    return <Browse topics={topics} groups={groups} view={view} onClose={() => change({ browsing: false })} onSearch={onSearch} onOpenNew={onOpenNew} onPick={(p) => change({ category: null, level: null, ...p, browsing: false, card: null })} />;
+    return <Browse topics={topics} groups={groups} view={view} onClose={() => change({ browsing: false })} onSearch={onSearch} onOpenNew={onOpenNew} onAddClaim={onAddClaim} onPick={(p) => change({ category: null, level: null, ...p, browsing: false, card: null })} />;
   }
 
   const step = (by) => scroller.current?.querySelectorAll(".slide")[at + by]?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -172,8 +177,9 @@ export default function FeedScreen({ topics, onOpenTopic, onSearch, isSaved, onT
               <Slide key="end" label="The end">
                 <div className="slide-body">
                   <h2>That's every claim{picked ? ` in ${picked.label.toLowerCase()}` : view.level ? " with this rating" : " we've checked"}.</h2>
-                  <p className="slide-short">Heard something else? Search for it and we'll show you what the research says.</p>
+                  <p className="slide-short">Heard something else? Search for it, or send it to our team to check.</p>
                   <button type="button" className="slide-open" onClick={() => change({ browsing: true })}><Search size={17} aria-hidden="true" /> Search or pick a topic</button>
+                  <button type="button" className="slide-again" onClick={onAddClaim}><CirclePlus size={16} aria-hidden="true" /> Add a claim</button>
                   <button type="button" className="slide-again" onClick={filtered ? showAll : resetFeed}><RotateCcw size={16} aria-hidden="true" /> {filtered ? "Show all claims" : "Back to the start"}</button>
                 </div>
               </Slide>

@@ -12,6 +12,8 @@ import { useAuth } from "./lib/useAuth.js";
 import { useSavedClaims } from "./lib/useSavedClaims.js";
 import { Logo } from "./ui.jsx";
 import FactCheckScreen from "./screens/FactCheckScreen.jsx";
+import AddClaimScreen from "./screens/AddClaimScreen.jsx";
+import { startForm } from "./lib/add-claim.js";
 import FeedScreen, { resetFeed } from "./screens/FeedScreen.jsx";
 import RadarScreen from "./screens/RadarScreen.jsx";
 import SavedScreen from "./screens/SavedScreen.jsx";
@@ -34,11 +36,12 @@ const TABS = [
   { id: "saved", label: "Saved", Icon: Bookmark },
 ];
 // Screens without their own tab light up the one they're reached from.
-const PARENT_TAB = { radar: "feed" };
+const PARENT_TAB = { radar: "feed", add: "check" };
 
 const PAGE_TITLES = {
   feed: "MedCheck: what the evidence says about health claims",
   check: "Fact check a health claim · MedCheck",
+  add: "Add a claim · MedCheck",
   ask: "Ask Sage · MedCheck",
   quiz: "Quiz · MedCheck",
   saved: "Saved · MedCheck",
@@ -127,6 +130,15 @@ export default function App() {
   const searchFor = (text) => { search(text); go("check"); };
 
   const openTopic = (topic) => go("claim", topic.id);
+  // "Add a claim", with the words already typed in Fact Check when there are any.
+  const addClaim = (text = "") => { startForm(text); go("add"); };
+  // Signing in from that form brings the person back to it, with what they wrote still there.
+  const backToAdd = useRef(false);
+  useEffect(() => { if (screen !== "account" && screen !== "add") backToAdd.current = false; }, [screen]);
+  useEffect(() => {
+    if (auth.user && screen === "account" && backToAdd.current) { backToAdd.current = false; go("add"); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auth.user]);
   // After the AI adds a claim, reload the list so it shows up in the Feed, search and the chat.
   const reloadClaims = () => loadClaims().then(({ topics }) => setTopics(topics), () => {});
 
@@ -231,8 +243,9 @@ export default function App() {
 
       <main id="main" tabIndex={-1} className="app-main">
         {screen !== "claim" && screen !== "review" && <ReadyNotes topics={TOPICS} onOpenTopic={openTopic} />}
-        {screen === "check" && <FactCheckScreen isSaved={saves.isSaved} onToggleSave={saves.toggle} query={query} onQuery={setQuery} asked={asked} onSearch={search} onAsk={() => go("ask")} topics={TOPICS} onOpenTopic={openTopic} user={auth.user} onGoToAccount={() => go("account")} onClaimsAdded={reloadClaims} />}
-        {screen === "feed" && <FeedScreen topics={TOPICS} onOpenTopic={openTopic} onSearch={searchFor} isSaved={saves.isSaved} onToggleSave={saves.toggle} onOpenNew={() => go("radar")} />}
+        {screen === "check" && <FactCheckScreen isSaved={saves.isSaved} onToggleSave={saves.toggle} query={query} onQuery={setQuery} asked={asked} onSearch={search} onAsk={() => go("ask")} topics={TOPICS} onOpenTopic={openTopic} user={auth.user} onGoToAccount={() => go("account")} onClaimsAdded={reloadClaims} onAddClaim={addClaim} />}
+        {screen === "add" && <AddClaimScreen topics={TOPICS} user={auth.user} onBack={goBack} onOpenTopic={openTopic} onGoToAccount={() => { backToAdd.current = true; go("account"); }} />}
+        {screen === "feed" && <FeedScreen topics={TOPICS} onOpenTopic={openTopic} onSearch={searchFor} isSaved={saves.isSaved} onToggleSave={saves.toggle} onOpenNew={() => go("radar")} onAddClaim={() => addClaim()} />}
         {screen === "radar" && <RadarScreen topics={TOPICS} onOpenTopic={openTopic} isSaved={saves.isSaved} onBack={goBack} />}
         {screen === "ask" && <ChatScreen topics={TOPICS} onOpenTopic={openTopic} user={auth.user} onGoToAccount={() => go("account")} onClaimsAdded={reloadClaims} />}
         {screen === "quiz" && <QuizScreen topics={TOPICS} onOpenTopic={openTopic} />}

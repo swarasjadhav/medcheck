@@ -20,7 +20,7 @@ The website search is off unless `GEMINI_SITE_SEARCH=on`. Off means the AI uses 
 
 Whenever the server opens a page, it follows redirects itself, one hop at a time (at most 3), and checks each address against the list before opening it. A redirect to a site that isn't on the list is refused.
 
-A page a person gives in "Add a claim you saw online" is used the same way: it must be on the list, Gemini checks the person's summary against the page, and the claim then goes through every step below with that page as one of the sources.
+Pages people link to in "Add a claim" must be on the same list, but no AI reads them: a team member does (docs/ai-setup.md).
 
 ## How one claim is made
 

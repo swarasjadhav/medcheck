@@ -25,6 +25,7 @@ We were inspired by how often we saw health claims online that sounded convincin
 - **Kept up to date:** a nightly job checks published claims for new studies and retracted papers and tells the team. It never changes a rating by itself.
 - **Sage, the AI guide:** the Ask chat's friendly guide (name set in `src/lib/assistant.js`). Sage explains the research in plain words like a friend would, never searches or makes up sources, and nudges people to ask a clear health claim when their question is a single word, a topic or not about health, with an example of how to ask.
 - **Fact Check:** search all 20 reviewed topics, even when people word a claim differently ("does wet hair give you a cold?"). If a claim has not been reviewed, the app says so instead of guessing, shows the closest claims, gives four questions for checking it yourself, and links to a PubMed search.
+- **Add a claim:** signed-in people can send a claim with their own rating and links to credible sources. The team checks the sources and writes the answer before anything is published. No AI is used.
 - **Quiz:** true or false for six random claims. After each answer, right or wrong, you see the evidence rating and links to the articles. Questions don't repeat until you've seen nearly all of them, and claims with no fair true or false answer (such as "Unclear") are left out.
 - **Shareable links:** every claim has its own address (like `/claim/vitamin-c-colds`) and a Share button, and links show a preview in messages and social apps.
 - **Saved claims:** tap Save on any claim. Saves stay on the device, or sync to an optional account.
@@ -55,7 +56,7 @@ We were inspired by how often we saw health claims online that sounded convincin
 - [Supabase](https://supabase.com) for optional accounts and saved claims
 - [Vercel](https://vercel.com) for hosting and one server function (`api/delete-account.js`)
 
-These are open-source tools (React and Vite are MIT licensed, lucide-react is ISC, supabase-js is MIT, and both fonts use the SIL Open Font License). All claim content lives in one file, `src/topics-data.js`. The only personal data MedCheck stores is an account's email address and the list of claims it saved; see the privacy policy in `website/privacy.html`.
+These are open-source tools (React and Vite are MIT licensed, lucide-react is ISC, supabase-js is MIT, and both fonts use the SIL Open Font License). All claim content lives in one file, `src/topics-data.js`. The only personal data MedCheck stores is an account's email address, the claims it saved and the claims it added; see the privacy policy in `website/privacy.html`.
 
 ## Run it on your computer
 
@@ -108,6 +109,7 @@ api/_lib/               PubMed search, safety gate, rating rubric, AI drafter an
 api/ai-answer.ts        AI answer for a search with no reviewed claim (off unless switched on, see docs/ai-setup.md)
 api/ai-consent.ts       Records that someone agreed to send their search to the AI
 api/check-sources.ts    Everyone: direct article search for a claim (no AI). Volunteers and team: checks PubMed IDs
+api/submit-claim.ts     Add a claim: checks someone's claim and sources and sends them to the team (no AI)
 api/team-draft.ts       Team only: draft and double-check a claim with AI
 api/team-search.ts      Team only: search PubMed
 api/cron-draft.ts       The nightly AI job that finds new health claims and drafts them for review (off unless switched on, see docs/ai-setup.md)

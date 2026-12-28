@@ -28,13 +28,14 @@ test("text is readable in light and dark mode (at least 4.5:1)", () => {
   for (const [name, t] of Object.entries({ light, dark })) {
     const pairs: [string, string][] = [
       ...["c-text", "c-body", "c-muted", "c-primary", "c-rust"].flatMap((c): [string, string][] => [[c, "c-bg"], [c, "c-card"]]),
-      ["c-text", "c-chip"], ["c-primary", "c-good-bg"], ["c-card", "c-primary"], ["c-body", "c-tip-bg"], ["c-text", "c-rewrite-bg"],
+      ["c-text", "c-chip"], ["c-primary", "c-good-bg"], ["c-primary", "c-selected"], ["c-muted", "c-chip"], ["c-muted", "c-tip-bg"], ["c-card", "c-primary"], ["c-body", "c-tip-bg"], ["c-text", "c-rewrite-bg"],
       ["c-body", "c-warn-bg"], ["c-warn-text", "c-warn-bg"], ["c-info-text", "c-info-bg"],
       ...Object.keys(EVIDENCE_LEVELS).flatMap((k): [string, string][] => [[`lv-${k}-text`, "c-card"], [`lv-${k}-text`, "c-bg"], [`lv-${k}-text`, `lv-${k}-tint`], ["c-text", `lv-${k}-tint`]]),
     ];
     for (const [fg, bg] of pairs) assert.ok(contrast(t[fg], t[bg]) >= 4.5, `${name}: ${fg} on ${bg} is ${contrast(t[fg], t[bg]).toFixed(2)}`);
     assert.ok(contrast(t["c-signal"], t["c-bg"]) >= 3, `${name}: graphics need 3:1`);
-    assert.ok(contrast("#f5f8ff", t["c-bubble"]) >= 4.5);
+    for (const bg of ["c-bubble", "c-deep", "c-deep-end"]) assert.ok(contrast("#f2faf6", t[bg]) >= 4.5, `${name}: light text on ${bg}`);
+    for (const fg of ["c-mint", "c-deep-muted"]) assert.ok(contrast(t[fg], t["c-deep-end"]) >= 4.5, `${name}: ${fg} on the emerald panel`);
   }
 });
 

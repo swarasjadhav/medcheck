@@ -9,7 +9,7 @@ import { Bot } from "lucide-react";
 import { callApi, getApi } from "./lib/api.js";
 import { supabase } from "./lib/supabase.js";
 import { relatedClaims } from "./lib/related.js";
-import { COLORS, SERIF, ClaimRow, EvidenceMeter, SectionLabel, Verdict, primaryButton, secondaryButton } from "./ui.jsx";
+import { COLORS, SERIF, ClaimRow, SectionLabel, Verdict, primaryButton, secondaryButton } from "./ui.jsx";
 import { EVIDENCE_LEVELS } from "./evidence-levels.js";
 import { NotifyButton } from "./WaitingClaims.jsx";
 import { Refs } from "./ResearchSummary.jsx";
@@ -94,7 +94,7 @@ export default function AiAnswer({ query, user, onGoToAccount, topics = [], onOp
     try {
       const out = await callApi("ai-answer", { claim });
       setState({ step: "done", out, retried });
-      // Added to MedCheck: reload the claims so it shows up in Discover and search right away.
+      // Added to MedCheck: reload the claims so it shows up in the Feed and search right away.
       if (out.status === "added") onClaimsAdded?.();
     } catch (e) {
       if (e.message === "consent_needed") setState({ step: "consent" });
@@ -172,17 +172,17 @@ export function AiSummary({ answer, claim = "" }) {
   const sources = (answer.sources || []).filter((s) => SAFE_REF.test(String(s.url)));
   return (
     <div role="status">
-      <p style={{ margin: "0 0 8px", fontSize: 12, color: COLORS.muted, fontStyle: "italic" }}>{answer.label}</p>
+      <p style={{ margin: "0 0 12px" }}><span className="ai-tag" style={{ borderRadius: 12 }}><Bot size={14} style={{ flexShrink: 0 }} aria-hidden="true" /> {answer.label}</span></p>
       {answer.assessment ? <VerdictCard assessment={answer.assessment} /> : (
-        <><Verdict level={answer.rating} /><div style={{ marginBottom: 8 }}><EvidenceMeter level={answer.rating} /></div></>
+        <Verdict level={answer.rating} />
       )}
       <p style={{ margin: "0 0 8px", fontWeight: 600, color: COLORS.dark }}>{answer.short}</p>
       {answer.sentences.map((l, i) => <p key={i} style={{ margin: "0 0 6px" }}>{l.text}<Refs refs={l.refs} prefix="ai-src" /></p>)}
       {answer.limitations?.length > 0 && (
-        <>
-          <SectionLabel>Limitations</SectionLabel>
+        <div style={{ margin: "14px 0", padding: "12px 14px", borderRadius: 12, background: COLORS.warnBg, color: COLORS.warnText }}>
+          <strong style={{ display: "block", marginBottom: 4 }}>What to keep in mind</strong>
           {answer.limitations.map((l, i) => <p key={i} style={{ margin: "0 0 6px" }}>{l.text}<Refs refs={l.refs} prefix="ai-src" /></p>)}
-        </>
+        </div>
       )}
       <SectionLabel>Sources the AI used</SectionLabel>
       <ol style={{ margin: "0 0 8px", paddingLeft: 20 }}>

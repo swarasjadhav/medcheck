@@ -5,7 +5,7 @@
 // Never touches other sites (Supabase, PubMed) or /api.
 //
 // To force every phone to drop old copies after a big change, bump CACHE_VERSION.
-const CACHE_VERSION = 'medcheck-v2';
+const CACHE_VERSION = 'medcheck-v3';
 const APP_SHELL = ['/', '/manifest.webmanifest', '/icon-192.png', '/icon.svg'];
 
 self.addEventListener('install', (event) => {

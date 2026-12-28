@@ -52,7 +52,7 @@ export default function SubmitClaim({ user, onGoToAccount, onOpenTopic, onClaims
     );
   }
   return (
-    <section aria-labelledby="submit-title" style={{ marginTop: 16, background: COLORS.white, border: `1px solid ${COLORS.border}`, borderRadius: 14, padding: 16, fontFamily: SANS, color: COLORS.dark }}>
+    <section aria-labelledby="submit-title" style={{ marginTop: 16, background: COLORS.white, boxShadow: "var(--shadow)", borderRadius: 16, padding: 18, fontFamily: SANS, color: COLORS.dark }}>
       <h2 id="submit-title" style={{ fontFamily: SERIF, fontSize: 18, margin: "0 0 6px" }}>Add a claim you saw online</h2>
       <p style={{ margin: "0 0 12px", fontSize: 14, color: COLORS.muted }}>
         Give us the claim, what a trusted health site says about it, and the link. MedCheck checks your summary against that page

@@ -1,4 +1,4 @@
-// What Radar shows, worked out from the published claims and their history. No AI and no made-up
+// What the "What's new" page (/radar) shows, worked out from the published claims and their history. No AI and no made-up
 // numbers: if nothing has changed, these return empty lists and the page says so.
 import { EVIDENCE_LEVELS, LEVEL_ORDER } from "../evidence-levels.js";
 

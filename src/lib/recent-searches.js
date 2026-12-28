@@ -1,4 +1,4 @@
-// What this person searched lately, for the Check and Library pages. Kept only on this device and
+// What this person searched lately, for the Fact Check and Saved pages. Kept only on this device and
 // never sent anywhere. Signing out clears it, like saved claims, for people who share a device.
 const KEY = "medcheck.searches.v1";
 const MAX = 30;

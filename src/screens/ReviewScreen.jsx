@@ -12,7 +12,7 @@ import { sortForPublishAll } from "../lib/publish-all.js";
 import { clearProgress, loadLastRun, loadProgress, needsRetest, resultsText, retestAccuracy, runAccuracy, saveLastRun, saveProgress } from "../lib/accuracy-run.js";
 import PausedClaims from "../PausedClaims.jsx";
 import { ResearchFolds, VerdictCard } from "../ResearchDetails.jsx";
-import { COLORS, LEVEL_COLORS, SANS, SERIF, ScreenTitle, primaryButton, secondaryButton } from "../ui.jsx";
+import { BackButton, COLORS, LEVEL_COLORS, SANS, SERIF, ScreenTitle, primaryButton, secondaryButton } from "../ui.jsx";
 
 const TABS = [
   { id: "add", label: "Add claims" },
@@ -26,7 +26,7 @@ const TABS = [
   { id: "accuracy", label: "Accuracy test" },
 ];
 
-const card = { background: COLORS.white, border: `1px solid ${COLORS.border}`, borderRadius: 12, padding: 14, marginBottom: 12, fontFamily: SANS, fontSize: 14, color: COLORS.body };
+const card = { background: COLORS.white, boxShadow: "var(--shadow)", borderRadius: 16, padding: 14, marginBottom: 12, fontFamily: SANS, fontSize: 14, color: COLORS.body };
 const small = { fontSize: 12.5, color: COLORS.muted };
 
 function Message({ children, tone = "info" }) {
@@ -869,7 +869,7 @@ function AccuracyTest() {
   );
 }
 
-export default function ReviewScreen({ user, onPublished }) {
+export default function ReviewScreen({ user, onPublished, onBack }) {
   const [tab, setTab] = useState("drafts");
   const [isTeam, setIsTeam] = useState(null);
 
@@ -916,7 +916,8 @@ export default function ReviewScreen({ user, onPublished }) {
   }
 
   return (
-    <div style={{ flex: 1, overflowY: "auto", background: COLORS.bg, padding: "18px 18px 28px" }}>
+    <div className="page" style={{ "--column": "860px" }}>
+      <BackButton onClick={onBack} />
       <ScreenTitle title="Team review" subtitle="Drafts, requests and reports. Every AI draft is labeled." />
       {body}
     </div>

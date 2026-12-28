@@ -99,6 +99,14 @@ export default function QuizScreen({ topics, onOpenTopic }) {
     if (topic) markSeen(topic.id);
   }, [topic]);
 
+  // The latest claims can arrive after the first round was picked, and change which myth is today's.
+  // If it's now also in this round, and nothing is answered yet, pick again so it isn't asked twice.
+  const mythId = dailyMyth(mythTopics)?.topic.id;
+  useEffect(() => {
+    if (index === 0 && answers.length === 0 && round.some((t) => t.id === mythId)) setRound(newRound(topics));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mythId]);
+
   const readClaim = (t) => {
     if (lastQuiz) lastQuiz.readingClaim = true;
     onOpenTopic(t);

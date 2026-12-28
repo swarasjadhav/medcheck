@@ -1,6 +1,6 @@
 # Launch guide: your own domain, the App Store and Google Play
 
-This is the "build and launch guide" the main README points to. It covers three things in order:
+This is the "build and launch guide" the main README points to. Last checked against the live app on December 28, 2026 (the emerald five-tab design). It covers three things in order:
 
 1. Buy a domain and put MedCheck on it (about 1 hour, plus up to a day for DNS).
 2. Publish on Google Play (start early: new accounts need a 14-day closed test first).
@@ -115,12 +115,12 @@ npm run app:android      # opens Android Studio
 ```
 In Android Studio: **Build → Generate Signed App Bundle or APK → Android App Bundle**, release. The file is `android/app/release/app-release.aab`. For every new upload, raise `versionCode` in `android/app/build.gradle` by 1.
 
-Test it on a real phone first, including: sign-in, the AI search, a screenshot check, sharing, deleting an account, and the home screen widget.
+Test it on a real phone first, including: the Feed, a Fact Check search, Ask Sage, sign-in, Add a claim, sharing, Listen, deleting an account, and the home screen widget.
 
 ### Play Console
 
 1. **Create app**: name `MedCheck: Health Fact Check`, app, free.
-2. **Store listing**: text from `store-listing.md`, icon `store/play-icon-512.png`, feature graphic `store/play-feature-graphic-1024x500.png`, and at least 2 phone screenshots (website/img/screens has phone-size pictures to start from).
+2. **Store listing**: text from `store-listing.md`, icon `store/play-icon-512.png`, feature graphic `store/play-feature-graphic-1024x500.png`, and the phone screenshots in `store/play-phone/` (1080 × 2160, taken from the live app).
 3. **App content**: fill in every section using `store-listing.md` (privacy policy, ads, app access, content rating, target audience, data safety, health apps, government apps = no, financial features = none).
 4. **Testing → Closed testing**: create a track, upload the `.aab`, add at least 12 testers by email (a Google Group is easiest), and send them the opt-in link. Everyone must install it and stay opted in for 14 days.
 5. After 14 days: **Dashboard → Apply for production**. Then **Production → Create release**.
@@ -150,7 +150,7 @@ The app is set to iPhone only and portrait only, so you don't need iPad screensh
 
 1. **Apps → New App**: iOS, name `MedCheck: Health Fact Check` (if taken, try `MedCheck – Evidence Checker`), primary language English (U.S.), bundle ID above, SKU `medcheck-ios`.
 2. Fill in **App Information**, **Pricing (Free)**, **App Privacy**, and **Age Rating** using `store-listing.md`.
-3. Screenshots: 6.9-inch iPhone size (1320 × 2868), 3 to 10 of them. Take them in the iPhone 17 Pro Max simulator with Cmd+S.
+3. Screenshots: upload the six in `store/app-store-6.9/` (1320 × 2868, the 6.9-inch iPhone size, taken from the live app). To retake them after a redesign: `node scripts/store-screenshots.mjs`.
 4. Install the build through **TestFlight** first and test on a real iPhone.
 5. Add the **App Review notes** from `store-listing.md`, then **Submit for Review**. First reviews usually take 1 to 3 days.
 
@@ -159,14 +159,14 @@ The app is set to iPhone only and portrait only, so you don't need iPad screensh
 Apple rejects apps that are "just a website in a wrapper" (guideline 4.2). MedCheck has real app features, and the review notes point them out:
 
 - A **home screen widget** with the claim of the day (finish the Xcode step in `docs/widget.md` before submitting; this is the strongest point).
-- The phone's **share sheet** and **photo picker** (Check a screenshot), and **read aloud** with the phone's voices.
+- The phone's **share sheet**, and **read aloud** with the phone's voices.
 - **Offline** reading of saved claims, and `medcheck://` links that open the right screen.
 
 Other points reviewers check for a health app (guidelines 1.4.1 and 5.1):
 
 - Every evidence page says it's not medical advice and links the sources. Keep it that way.
 - In-app **account deletion** (5.1.1(v)) is done.
-- **AI consent** before anything goes to Gemini (5.1.2): done; mention it in the notes.
+- **AI**: the AI features for users are switched off, so nothing users type goes to an AI. If you switch them on later, the app already asks consent before sending anything to Gemini (5.1.2), but update the App Privacy and Data safety answers in `store-listing.md` before that version is submitted.
 - A reviewer may ask who stands behind health information. Answer that MedCheck is an educational student project that rates published evidence and gives no personal medical advice, and link the "How we rate evidence" page.
 
 If it's rejected, read the message in App Store Connect, reply in Resolution Center, fix, and resubmit. That's normal for a first app.
@@ -177,3 +177,29 @@ If it's rejected, read the message in App Store Connect, reply in Resolution Cen
 
 1. Paste the two store links into `website/site-config.js` (the "Coming soon" buttons become download buttons).
 2. Update the README's "Live app" line.
+
+---
+
+## Checklist, in order
+
+**Swara (any computer):**
+1. Pick a domain from Part 1 and check it's free in Vercel's domain search.
+2. Find 12 or more testers with Android phones (friends, family, HOSA or club members) for the 14-day Google Play test. Collect their Gmail addresses.
+3. Make a demo account in the app for App Review, and keep the email and password somewhere safe.
+
+**The parent or guardian (any computer, their card and ID):**
+4. Buy the domain in Vercel (Part 1). Then Swara sets it up, runs `node scripts/set-domain.mjs`, and updates Supabase's URLs.
+5. Create the Google Play developer account ($25, ID check) and invite Swara.
+6. Enroll in the Apple Developer Program ($99 a year) and add Swara in App Store Connect.
+
+**Swara, Android (any computer with Android Studio):**
+7. Make the upload key and `android/key.properties`, build the signed `.aab`, and test it on a phone.
+8. Fill in the Play listing and App content from `store-listing.md`, upload to Closed testing, and add the testers.
+9. After 14 days in a row with 12+ testers, apply for production.
+
+**Swara, iPhone (needs a Mac with current Xcode):**
+10. Add the widget target (`docs/widget.md`) and test it on an iPhone.
+11. Pick the team in Signing & Capabilities, archive, and upload to App Store Connect.
+12. Test through TestFlight, fill in the listing, App Privacy and Age Rating from `store-listing.md`, add the review notes with the demo account, and submit.
+
+**When both are live:** paste the store links into `website/site-config.js`.

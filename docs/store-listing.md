@@ -35,7 +35,7 @@ Links the stores ask for:
 ```
 Health claims spread fast on social media. MedCheck helps you check them.
 
-Instead of a simple "true" or "false," MedCheck shows how strong the evidence is behind a claim, explains it in plain words, and links to the real studies so you can read them yourself.
+Instead of a simple "true" or "false," MedCheck shows how strong the evidence is behind a claim, explains it in plain words, and links to the real studies so you can read them yourself. Over 200 claims are checked, and every rating is approved by a person on our team.
 
 FOUR EVIDENCE RATINGS
 • Strong evidence: well-designed studies or reviews support the claim.
@@ -44,15 +44,16 @@ FOUR EVIDENCE RATINGS
 • Contradicts claim: the evidence points against it.
 
 WHAT YOU CAN DO
-• Feed: swipe through checked claims, from vitamin C and colds to sugar and hyperactivity.
-• Fact Check: type a claim you heard in your own words and find the closest checked claim.
-• Check a screenshot: add a screenshot of a post and MedCheck finds the claim in it.
-• Ask: a friendly chat that answers health questions with trusted links.
-• Today's myth check: a new myth every day, with a streak.
+• Feed: swipe through checked claims one at a time, from vitamin C and colds to the five-second rule.
+• Fact Check: type or paste a claim you heard, in your own words, or browse topics like food, drinks, vitamins and colds.
+• Ask Sage: ask about a claim. Checked claims come first; for new ones, Sage gives you links to PubMed and trusted health sites.
+• Evidence X-Ray: see the research behind a rating, or scan research databases for newer studies.
+• What's new: newly checked claims, recent studies, and ratings that changed.
+• Today's myth check: a new true-or-false myth every day, with a streak.
 • Quiz: guess how strong the evidence is and learn why.
-• Home screen widget: the claim of the day, right on your home screen.
+• Add a claim: send in a claim with your rating and sources for our team to check.
+• Home screen widget: the claim of the day on your home screen.
 • Save, share and listen: save claims, share a link, or hear a claim read aloud.
-• Simpler words and 8 more languages.
 • Larger text options, and saved claims work offline.
 
 EVERY CLAIM SHOWS
@@ -62,7 +63,7 @@ EVERY CLAIM SHOWS
 • The real sources: title, journal and year
 
 HONEST ABOUT AI
-Some summaries are drafted by AI from the sources and approved by a person before they're published. They're always labeled. MedCheck asks before sending anything you type to an AI.
+Some claims are drafted with AI help from the sources. A person on our team checks and approves every one before it's published, and they're labeled.
 
 PRIVATE BY DESIGN
 No ads. No tracking. No account needed. An optional account syncs your saved claims, and you can delete it anytime in the app.
@@ -71,6 +72,16 @@ Built by high school students for the 2026 Congressional App Challenge.
 
 MedCheck is for education only and is not medical advice. Talk to a doctor, nurse or pharmacist about your own health.
 ```
+
+**Screenshots** (already made from the live app, in `store/`):
+
+| Store | Folder | Size |
+| --- | --- | --- |
+| App Store, 6.9-inch iPhone | `store/app-store-6.9/` | 1320 × 2868 |
+| Google Play, phone | `store/play-phone/` | 1080 × 2160 |
+| Google Play icon and feature graphic | `store/play-icon-512.png`, `store/play-feature-graphic-1024x500.png` | |
+
+Upload them in this order: feed, detail, check, ask, quiz, radar. To retake them after the app changes, run `node scripts/store-screenshots.mjs` (it needs the new version live first).
 
 ---
 
@@ -100,10 +111,11 @@ If the result is lower than 13+, use the override to set **13+**, since accounts
 | Data type | Linked to the user? | Purpose |
 | --- | --- | --- |
 | Contact Info → Email Address | Yes | App Functionality (account sign-in) |
-| Contact Info → Name (volunteers only) | Yes | App Functionality |
-| User Content → Other User Content (saved claims, suggested claims, reports, AI questions) | Yes | App Functionality |
-| User Content → Photos (screenshot check, sent to Gemini, not kept) | No | App Functionality |
+| Contact Info → Name (only people who add a claim or volunteer) | Yes | App Functionality |
+| User Content → Other User Content (saved claims, added claims with school or club, reports) | Yes | App Functionality |
 | Identifiers → User ID (account id) | Yes | App Functionality |
+
+The AI features for users (AI answers, screenshot check, simpler words, translation) are switched off right now, so nothing users type or pick is sent to an AI and photos aren't collected. **If you switch them on later, update this label first:** add User Content → Photos (not linked) and add AI questions to Other User Content.
 
 Not collected: location, health data, contacts, browsing history, purchases, diagnostics, advertising data.
 
@@ -114,7 +126,7 @@ MedCheck is an educational app, built by high school students, that rates how st
 
 Native features in this build:
 - Home screen widget with the claim of the day (long-press the home screen > Edit > Add Widget > MedCheck).
-- Share sheet for claim links, photo picker for "Check a screenshot", read-aloud with system voices.
+- Share sheet for claim links, read-aloud with the system voices.
 - Saved claims work offline; medcheck:// links from the widget open the right screen.
 
 No account is needed to use the app. To test account features, create one on the Account tab with any email, or use:
@@ -122,7 +134,7 @@ No account is needed to use the app. To test account features, create one on the
   Password: [demo password]
 Accounts can be deleted in the app: Account > Delete my account.
 
-AI: optional AI features (Ask, AI search, screenshot check) use Google Gemini. The app asks for permission before sending anything, and AI summaries are labeled. Users can report content with "Report this content".
+AI: no AI runs on what users type in this version. Some published claims were drafted with AI help and every one was checked and approved by our team before publishing; they are labeled. Users can report any claim with "Report this content".
 ```
 
 Make a real demo account in Supabase and fill it in before submitting.
@@ -146,22 +158,23 @@ Make a real demo account in Supabase and fill it in before submitting.
 - Does the app collect or share any of the required user data types? **Yes**
 - Is all collected data encrypted in transit? **Yes**
 - Can users ask for their data to be deleted? **Yes** (in-app, plus the delete-account page)
-- Shared with third parties: **No** for the purposes of this form (Google Gemini, Supabase and Vercel process data on our behalf as service providers, which Play doesn't count as sharing).
+- Shared with third parties: **No** for the purposes of this form (Supabase, Vercel and our email provider process data on our behalf as service providers, which Play doesn't count as sharing).
 
 | Data type | Collected | Optional? | Purpose |
 | --- | --- | --- | --- |
 | Personal info → Email address | Yes | Optional (only with an account) | Account management, App functionality |
-| Personal info → Name (volunteers) | Yes | Optional | App functionality |
+| Personal info → Name (people who add a claim or volunteer) | Yes | Optional | App functionality |
 | Personal info → User IDs | Yes | Optional | Account management |
-| Photos and videos → Photos (screenshot check) | Yes, processed only, not stored | Optional | App functionality |
-| App activity → Other user-generated content (saved claims, suggested claims, reports, AI questions) | Yes | Optional | App functionality |
-| App activity → In-app search history | No (searches of checked claims stay on the device; AI questions are counted above) | | |
+| App activity → Other user-generated content (saved claims, added claims, reports) | Yes | Optional | App functionality |
+| App activity → In-app search history | No (searches of checked claims stay on the device) | | |
+
+As with Apple: if the AI features for users are switched on later, add Photos (processed, not stored) and AI questions before that update ships.
 
 Not collected: location, financial info, health and fitness, messages, contacts, app info and performance, device IDs.
 
 **Health apps declaration:** select **Health & fitness / Medical**: "Health education / medical reference" only. Not a medical device, no health data, no clinical decisions.
 
-**AI-generated content:** the app generates content with AI and lets users report offensive or wrong AI content in the app ("Report this content"), which is what Play's AI policy asks for.
+**AI-generated content:** with the user AI features off, users can't make the app generate anything. Published claims drafted with AI help are reviewed by a person first, and "Report this content" is on every claim. If the AI features are switched on, Play's AI policy applies; the in-app report button already covers what it asks for.
 
 **News app:** No. **Government app:** No. **Financial features:** None.
 

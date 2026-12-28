@@ -292,3 +292,24 @@ select pg_temp.check((select status = 'published' and checked_by = 'team' and ai
 update public.claims set status = 'retired' where id = 'paused-two' and status = 'paused';
 select pg_temp.check((select status from public.claims where id = 'paused-two') = 'retired', 'team rejects a paused claim');
 reset role;
+
+-- "Add a claim" (api/submit-claim.ts): the server saves it as a draft with origin 'request'. Only the
+-- team sees it, and it can't be published until the answer is written and approved.
+insert into public.claim_drafts (id, claim_id, origin, status, created_by, content) values
+  ('8b8b8b8b-8888-4888-8888-888888888888', 'added-by-a-user', 'request', 'in_review', '00000000-0000-0000-0000-00000000000c',
+   '{"claim":"A claim someone added","aliases":[],"verdict":"strong","short":"","explanation":"","limitations":"","would_change":"","caution":null,"sources":[{"title":"T","url":"https://pubmed.ncbi.nlm.nih.gov/8/","pmid":"8","year":2020,"opened":true}],"submission":{"rating":"strong","note":"my note"}}');
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+select pg_temp.check((select count(*) from public.claim_drafts where claim_id = 'added-by-a-user') = 0, 'the sender cannot read or change the draft');
+select pg_temp.expect_error($q$insert into public.claim_drafts (claim_id, origin, status, content) values ('sneaky-claim', 'request', 'in_review', '{}')$q$, 'skip the server and its checks');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+insert into public.draft_reviews (draft_id, decision, note) values ('8b8b8b8b-8888-4888-8888-888888888888', 'approve', null);
+select pg_temp.expect_error($q$select public.publish_draft('8b8b8b8b-8888-4888-8888-888888888888')$q$, 'publish an added claim with no answer written');
+update public.claim_drafts set content = content || '{"verdict":"unclear","short":"s","explanation":"e","limitations":"l","would_change":"w"}' where claim_id = 'added-by-a-user';
+select pg_temp.expect_error($q$select public.publish_draft('8b8b8b8b-8888-4888-8888-888888888888')$q$, 'publish after an edit with no new approval');
+insert into public.draft_reviews (draft_id, decision, note) values ('8b8b8b8b-8888-4888-8888-888888888888', 'approve', null);
+select pg_temp.check(public.publish_draft('8b8b8b8b-8888-4888-8888-888888888888') = 'added-by-a-user', 'the team publishes it');
+reset role;
+set role anon;
+select pg_temp.check((select verdict = 'unclear' and checked_by = 'team' and not ai_assisted and position('my note' in c::text) = 0 from public.claims c where id = 'added-by-a-user'), 'everyone sees the team''s rating and answer, not the sender''s note');
+reset role;

@@ -18,8 +18,9 @@ import type { Assessment } from "./verdict.js";
 /** What the app may show: no abstracts, no page text. */
 export type PublicEvidence = Pick<Evidence, "searched_at" | "evaluated_at" | "complete" | "databases" | "coverage" | "queries"> & {
   /** How the claim was read: each idea with the names searched for. Not in records saved before Dec 28, 2026. */
-  ideas?: string[][];
   papers: Paper[]; trials: number; more_papers: number;
+  /** The claim's ideas, each with the names searched for. Records saved before this was added don't have it. */
+  ideas?: string[][];
 };
 export type StoredEvidence = Omit<Evidence, "records" | "others">;
 

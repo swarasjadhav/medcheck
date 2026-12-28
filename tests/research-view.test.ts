@@ -16,6 +16,38 @@ test("only numbers the record has are shown", () => {
   assert.deepEqual(view.coverageLines(undefined), []);
 });
 
+const best = (kind: string) => ({ kind, read: true });
+const record = { coverage: { discovered: 200, duplicates: 40, screened: 150, relevant: 60, read: 4, full_text: 0, over_limit: 10, left_out: [{ reason: "Retracted: the journal withdrew it", count: 1 }] }, papers: [best("Lab study"), best("Animal study"), best("Randomized trial"), best("Study"), { kind: "Meta-analysis", read: false }] };
+
+test("the X-Ray draws only what the record has, and never a verdict for an unrated claim", () => {
+  assert.deepEqual(view.searchPath(record).map((x: { count: number; share: number }) => [x.count, x.share]), [[200, 1], [150, 0.75], [60, 0.3], [4, 0.02]]);
+  assert.equal(view.searchPath(record, { counts: { counted: 3 } }).at(-1).label, "Counted toward the verdict");
+  for (const none of [undefined, {}, { coverage: {} }, { coverage: { discovered: 0, screened: 0 } }]) assert.deepEqual(view.searchPath(none), []);
+  assert.deepEqual(view.kindsOfPapers(record.papers).map((k: { id: string; count: number }) => [k.id, k.count]), [["trials", 1], ["lab", 2], ["other", 1]]);
+  assert.deepEqual(view.kindsOfPapers(undefined), []);
+  assert.deepEqual(view.findingsOf(null), []);
+  assert.deepEqual(view.findingsOf({ counts: { counted: 4, supports: 3, against: 0, mixed: 1, unclear: 0 } }).map((x: { id: string; share: number }) => [x.id, x.share]), [["supports", 0.75], ["mixed", 0.25]]);
+});
+
+test("the X-Ray says what a search can't tell you", () => {
+  const lines = view.searchLimits(record).join(" ");
+  for (const words of [/no rating and no confidence/, /2 of the 4 best matches are lab or animal/, /None of the best matches is a review/, /abstract/, /10 more records were/, /1 retracted paper was/]) assert.match(lines, words);
+  assert.doesNotMatch(view.searchLimits(record, true).join(" "), /no rating/);
+  assert.deepEqual(view.searchLimits(undefined), []);
+});
+
+test("a search that didn't finish shows no numbers, only that it didn't finish", () => {
+  const cut = { ...record, complete: false };
+  assert.deepEqual(view.searchPath(cut), []);
+  assert.equal(view.searchLimits(cut).length, 1);
+  assert.match(view.searchLimits(cut)[0], /didn't finish/);
+});
+
+test("how the question was read leaves out plurals the search adds by itself", () => {
+  assert.deepEqual(view.readAs([["coffee", "coffees"], ["stain", "stains", "discoloration"]]), [{ name: "coffee", others: [] }, { name: "stain", others: ["discoloration"] }]);
+  assert.deepEqual(view.readAs(undefined), []);
+});
+
 test("papers are grouped as counted, disagreeing, background and left out", () => {
   const p = (key: string, o: object) => ({ key, read: true, role: "direct", ...o });
   const g = view.groupPapers([p("a", {}), p("b", { conflicting: true }), p("c", { role: "context" }), p("d", { read: false, excluded: "x" })], true);

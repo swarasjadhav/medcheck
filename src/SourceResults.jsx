@@ -5,7 +5,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { ExternalLink, Search } from "lucide-react";
 import { callApi } from "./lib/api.js";
 import { COLORS, SANS, SectionLabel, Skeleton, primaryButton, secondaryButton } from "./ui.jsx";
-import { IncompleteNote, ResearchDetailsFold } from "./ResearchDetails.jsx";
+import { IncompleteNote, ResearchFolds } from "./ResearchDetails.jsx";
 import { topLinks } from "./lib/research-view.js";
 import { isTrustedLink } from "./lib/trusted-sites.js";
 
@@ -143,7 +143,7 @@ export default function SourceResults({ query, searchNow = false }) {
           </p>
         </>
       )}
-      {s.step === "done" && <ResearchDetailsFold research={s.research} claim={query} />}
+      {s.step === "done" && <ResearchFolds research={s.research} claim={query} />}
       {s.links.length > 0 && (
         <p style={{ margin: "8px 0 0", fontSize: 12, color: COLORS.muted }}>
           Courtesy of the U.S. National Library of Medicine. Health topic summaries from MedlinePlus.gov. Search results from Europe PMC.

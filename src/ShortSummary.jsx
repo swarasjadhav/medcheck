@@ -2,7 +2,7 @@
 // Two to four sentences with links to their sources, and no rating. It shows only when the server says
 // CLAUDE_PUBLIC_SUMMARIES is on. Nothing goes to Claude until the person, 13 or older, agrees.
 import React, { useEffect, useRef, useState } from "react";
-import { Info, Sparkles } from "lucide-react";
+import { Bot, Info, Sparkles } from "lucide-react";
 import { callApi } from "./lib/api.js";
 import { isTrustedLink } from "./lib/trusted-sites.js";
 import { useSummariesOn } from "./AiAnswer.jsx";
@@ -83,8 +83,11 @@ function Result({ out, onStop }) {
   // A link that isn't on the trusted list is never shown, but the numbers stay the same.
   const links = out.sources.map((s) => (isTrustedLink(s.url) ? s : null));
   return (
-    <section aria-labelledby="summary-title" style={box}>
-      <h3 id="summary-title" style={heading}>In short</h3>
+    <section aria-labelledby="summary-title" className="ai-card" style={{ margin: "0 0 20px", color: COLORS.dark, fontSize: 15, lineHeight: 1.55 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 10 }}>
+        <h3 id="summary-title" style={{ ...heading, margin: 0 }}>In short</h3>
+        <span className="ai-tag"><Bot size={14} aria-hidden="true" /> Written by AI</span>
+      </div>
       <div role="status">
         {out.sentences.map((s, i) => (
           <p key={i} style={{ margin: "0 0 8px" }}>
@@ -97,19 +100,21 @@ function Result({ out, onStop }) {
           </p>
         ))}
       </div>
-      <p style={{ margin: 0, fontSize: 13, color: COLORS.muted }}>{out.label}</p>
+      <p style={{ margin: "12px 0 0", padding: "10px 12px", borderRadius: 12, background: COLORS.warnBg, color: COLORS.warnText, fontSize: 13 }}>{out.label}</p>
       <About id={out.id} onStop={onStop} />
     </section>
   );
 }
 
-/** Shown once the search has found articles. Someone who already agreed gets the summary without another tap. */
-export default function ShortSummary({ claim, user, onGoToAccount }) {
+function Steps({ claim, user, onGoToAccount, onStep }) {
   const on = useSummariesOn();
   const [state, setState] = useState({ step: "idle" });
   const live = useRef(true);
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
+  const byTap = useRef(false);
+  useEffect(() => { if (byTap.current) onStep(); }, [state.step]); // eslint-disable-line react-hooks/exhaustive-deps
   const ask = async (tapped) => {
+    byTap.current = tapped;
     setState({ step: "loading" });
     let next;
     try {
@@ -138,4 +143,12 @@ export default function ShortSummary({ claim, user, onGoToAccount }) {
       {state.step === "error" && <p role="alert" style={{ color: COLORS.rust, margin: "6px 0 0" }}>{state.error}</p>}
     </div>
   );
+}
+
+/** Shown once the search has found articles. Someone who already agreed gets the summary without another tap.
+ *  After a tap, each step is brought into view: the browser holds the articles below in place when this
+ *  part grows, which would leave the new part above the screen. */
+export default function ShortSummary(props) {
+  const top = useRef(null);
+  return <div ref={top} style={{ scrollMarginTop: 80 }}><Steps {...props} onStep={() => top.current?.scrollIntoView({ block: "start" })} /></div>;
 }

@@ -4,6 +4,8 @@ import React, { useCallback, useEffect, useState } from "react";
 import { supabase } from "./lib/supabase.js";
 import { putBack, ratingConcern, sortPaused } from "./lib/paused-claims.js";
 import { orderedSources } from "./lib/source-edit.js";
+import { fixedParts, suggestionFor } from "./lib/bulk-approve.js";
+import BulkApprove from "./BulkApprove.jsx";
 import SourceEditor from "./SourceEditor.jsx";
 import { EVIDENCE_LEVELS } from "./evidence-levels.js";
 import { COLORS, LEVEL_COLORS, SANS, primaryButton, secondaryButton } from "./ui.jsx";
@@ -26,8 +28,32 @@ export const card = { background: COLORS.white, boxShadow: "var(--shadow)", bord
 export const small = { fontSize: 12.5, color: COLORS.muted };
 export const field = { display: "block", width: "100%", boxSizing: "border-box", marginTop: 4, padding: 10, borderRadius: 8, border: `1px solid ${COLORS.border}`, background: COLORS.white, color: COLORS.dark, fontFamily: SANS, fontSize: 16, lineHeight: 1.45 };
 
+const ADVICE = { approve: "approve it as it is", fix: "fix it, then approve", reject: "reject it" };
+
+/** What Claude suggests for this claim and why, with the change it would make. */
+function Suggestion({ row, s, onUse }) {
+  return (
+    <div style={{ margin: "12px 0", padding: 14, borderRadius: 12, background: COLORS.infoBg }}>
+      <p style={{ margin: 0 }}><strong style={{ color: COLORS.dark }}>AI suggestion: {ADVICE[s.do]}.</strong> {s.why}</p>
+      {s.judge && <p style={{ margin: "6px 0 0", fontWeight: 600, color: COLORS.rust }}>This one is a judgment call, so read the sources first.</p>}
+      {s.do === "fix" && (
+        <>
+          <ul style={{ margin: "8px 0 10px", paddingLeft: 20 }}>
+            {s.edits.verdict && <li>Rating: {EVIDENCE_LEVELS[s.edits.verdict].label}</li>}
+            {s.edits.short && <li>Summary: {s.edits.short}</li>}
+            {FIELDS.some((f) => f.id !== "short" && s.edits[f.id]) && <li>New text for: {FIELDS.filter((f) => f.id !== "short" && s.edits[f.id]).map((f) => f.label.replace(" (optional)", "").toLowerCase()).join(", ")}</li>}
+            {s.remove && <li>Takes out {s.remove.length} of {row.sources.length} sources</li>}
+            {(s.add || []).map((x) => <li key={x.url}>Adds <a href={x.url} target="_blank" rel="noreferrer">{x.title}</a></li>)}
+          </ul>
+          <button type="button" onClick={onUse} style={secondaryButton}>Use this fix</button>
+        </>
+      )}
+    </div>
+  );
+}
+
 const load = () => supabase.from("claims")
-  .select("id, claim, aliases, verdict, short, explanation, limitations, would_change, caution, status, sources(position, title, publisher, year, url, pmid, study_type)")
+  .select("id, claim, aliases, verdict, short, explanation, limitations, would_change, caution, status, checked_by, sources(position, title, publisher, year, url, pmid, study_type)")
   .eq("status", "paused").order("claim");
 
 function PausedCard({ row, onDone, onPublished }) {
@@ -36,6 +62,7 @@ function PausedCard({ row, onDone, onPublished }) {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const suggestion = suggestionFor(row);
   const now = { ...row, ...edits };
   const concern = ratingConcern(now);
   const complete = ["short", "explanation", "limitations", "would_change"].every((f) => String(now[f] || "").trim());
@@ -69,6 +96,7 @@ function PausedCard({ row, onDone, onPublished }) {
       <div style={{ fontWeight: 700, color: LEVEL_COLORS[now.verdict]?.text }}>{EVIDENCE_LEVELS[now.verdict]?.label}</div>
       {!edits && <p style={{ margin: "6px 0" }}>{row.short}</p>}
       {concern && <p style={{ margin: "6px 0", fontWeight: 600, color: COLORS.rust }}>{concern}</p>}
+      {suggestion && !edits && <Suggestion row={row} s={suggestion} onUse={() => setEdits(fixedParts(row, suggestion))} />}
       {edits ? (
         <div style={{ display: "grid", gap: 12, margin: "10px 0" }}>
           <label style={small}>Rating
@@ -149,7 +177,7 @@ export default function PausedClaims({ onPublished }) {
   return (
     <section style={{ fontFamily: SANS }}>
       <p style={{ margin: "0 0 12px", fontSize: 14, lineHeight: 1.55, color: COLORS.body }}>
-        {rows.length ? `${rows.length} ${rows.length === 1 ? "claim is" : "claims are"} hidden from the app until someone on the team reads ${rows.length === 1 ? "it" : "them"}. Approving one puts it back, marked as checked by the team. The warnings only compare words, so check the sources too.` : "No claims are paused."}
+        {rows.length ? `${rows.length} ${rows.length === 1 ? "claim is" : "claims are"} hidden from the app until someone on the team reads ${rows.length === 1 ? "it" : "them"}. Approving one below puts it back, marked as checked by the team. The warnings only compare words, so check the sources too.` : "No claims are paused."}
       </p>
       {last && (
         <p role="status" style={{ ...card, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
@@ -158,6 +186,7 @@ export default function PausedClaims({ onPublished }) {
         </p>
       )}
       {error && <p role="alert" style={{ color: COLORS.rust }}>{error}</p>}
+      <BulkApprove rows={rows} onChanged={async () => { await refresh(); onPublished(); }} />
       {rows.length > 0 && (
         <div role="group" aria-label="Which paused claims" style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 14 }}>
           {PILES.map((p) => (

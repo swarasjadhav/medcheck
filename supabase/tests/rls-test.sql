@@ -291,6 +291,22 @@ update public.claims set status = 'retired' where id = 'paused-two' and status =
 select pg_temp.check((select status from public.claims where id = 'paused-two') = 'retired', 'team rejects a paused claim');
 reset role;
 
+-- Review > Paused claims, "Approve all": only the team, and the claims stay marked as not checked by a person
+insert into public.claims (id, claim, verdict, short, explanation, limitations, would_change, status, ai_assisted, checked_by) values
+  ('bulk-one', 'First of many claims', 'unclear', 's', 'e', 'l', 'w', 'paused', true, 'ai_checker'),
+  ('bulk-two', 'Second of many claims', 'unclear', 's', 'e', 'l', 'w', 'paused', true, 'ai_checker');
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+update public.claims set status = 'published' where id in ('bulk-one', 'bulk-two') and status = 'paused' and checked_by = 'ai_checker';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+select pg_temp.check((select count(*) from public.claims where id like 'bulk-%' and status = 'paused') = 2, 'a stranger cannot approve many claims');
+update public.claims set status = 'published' where id in ('bulk-one', 'bulk-two') and status = 'paused' and checked_by = 'ai_checker';
+select pg_temp.check((select count(*) from public.claims where id like 'bulk-%' and status = 'published' and checked_by = 'ai_checker' and ai_assisted) = 2, 'the team approves many claims, still marked Summarized by AI');
+select pg_temp.expect_error($q$update public.claims set checked_by = 'team' where id = 'bulk-one'$q$, 'team changes who checked a claim by hand');
+update public.claims set status = 'paused' where id in ('bulk-one', 'bulk-two') and status = 'published' and checked_by = 'ai_checker';
+select pg_temp.check((select count(*) from public.claims where id like 'bulk-%' and status = 'paused') = 2, 'undo takes them out again');
+reset role;
+
 -- "Add a claim" (api/submit-claim.ts): the server saves it as a draft with origin 'request'. Only the
 -- team sees it, and it can't be published until the answer is written and approved.
 insert into public.claim_drafts (id, claim_id, origin, status, created_by, content) values

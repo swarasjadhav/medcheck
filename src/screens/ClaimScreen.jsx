@@ -158,13 +158,13 @@ export default function ClaimScreen({ topic, onBack, saved, onToggleSave, onOpen
           <h1 className="claim-title">{topic.claim}</h1>
           <div className="claim-tags">
             <ReviewedBy topic={topic} />
-            {topic.reviewedOn && <span className="meta">Last reviewed {formatDate(topic.reviewedOn)}</span>}
+            {topic.reviewedOn && topic.checkedBy !== "ai_checker" && <span className="meta">Last reviewed {formatDate(topic.reviewedOn)}</span>}
           </div>
           {topic.checkedBy === "ai_checker" && (
             <div role="note" className="ai-card" style={{ display: "flex", gap: 10, marginBottom: 16, fontSize: 14, lineHeight: 1.55, color: COLORS.body }}>
               <Bot size={18} color={COLORS.infoText} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
               <span>
-                <strong>Summarized by AI</strong> from the sources listed below. A second AI checked every sentence against those sources. No person reviewed it, so tap Report if anything looks wrong.
+                <strong>Summarized by AI</strong> from the sources listed below. No one on our team has checked it line by line, so tap Report if anything looks wrong.
               </span>
             </div>
           )}

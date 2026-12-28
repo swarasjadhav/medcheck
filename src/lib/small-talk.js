@@ -83,6 +83,10 @@ function fact(topics, seen, rand) {
   if (!topic) {
     return { kind: "chat", text: "I don't have a checked fact to share yet. You can still ask me about any health claim you've heard.", offers: [] };
   }
+  if (topic.checkedBy === "ai_checker") {
+    const text = topic.verdict === "contradicts" ? "Here's a popular one that the research doesn't back up. An AI summarized it:" : "Here's one the research backs up. An AI summarized it:";
+    return { kind: "fact", text, topic, offers: [{ label: "Another fact", action: "fact" }, { label: "Check a claim", action: "check" }] };
+  }
   const intro = topic.verdict === "contradicts"
     ? pick(["Here's a myth our team checked. A lot of people believe this one:", "Here's a popular one that the research doesn't back up:"], rand)
     : pick(["Here's one our team checked, and this one holds up:", "Here's a fact our team checked against the research:"], rand);

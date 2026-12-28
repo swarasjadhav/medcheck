@@ -13,6 +13,11 @@
 //   (AI_IDEA_LIST_BUDGET_USD). It drafts nothing: the screen sends each idea to /api/team-draft
 //   with run: "idea list". No AI call, so it costs nothing.
 //
+// { action: "bulk-fix" | "bulk-undo", ids: string[] }
+//   For "Fix and approve all" in Paused claims: applies the suggested fixes and puts the claims back,
+//   or takes them out and restores the old text. Rules: api/_lib/bulk-fix.ts. No AI, so it works
+//   while the AI features are off.
+//
 // { action: "accuracy", index: number, pmids?: string[] }
 //   Runs one case of the accuracy test (the same test as scripts/eval-agent.ts) with the server's
 //   Gemini key and returns the result. The "Accuracy test" tab calls it once per case and scores
@@ -22,6 +27,7 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { bulkFix } from "./_lib/bulk-fix.js";
 import { PubMedBusy, runEvalCase } from "./_lib/accuracy.js";
 import { envSettings, pickTopics } from "./_lib/autodraft.js";
 import { IDEA_LIST_RUN, makeDraftJob } from "./_lib/draftjob.js";
@@ -42,11 +48,20 @@ const lines = async (file: string) =>
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!startPost(req, res)) return;
   const admin = adminClient();
-  if (!admin || !teamAiReady()) {
+  const bulk = req.body?.action === "bulk-fix" || req.body?.action === "bulk-undo";
+  if (!admin) return res.status(503).json({ error: "Not set up yet." });
+  if (!bulk && !teamAiReady()) {
     return res.status(503).json({ error: GEMINI_PAUSED });
   }
   const user = await userFromRequest(admin, req);
   if (!user || !(await isTeamMember(admin, user.id))) return res.status(403).json({ error: "Team only." });
+  if (bulk) {
+    try {
+      return res.status(200).json(await bulkFix(admin, req.body.ids, req.body.action === "bulk-undo"));
+    } catch (e) {
+      return res.status(400).json({ error: e instanceof Error ? e.message : "That didn't work. Please try again." });
+    }
+  }
   if (req.body?.action === "batch") return batch(admin, req, res);
   if (req.body?.action === "accuracy") return accuracy(admin, req, res);
   if (req.body?.action === "ideas") return ideas(admin, res);

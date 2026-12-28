@@ -1,6 +1,6 @@
 // Browse by topic: the tiles under the search on Fact Check, and the list of claims each one opens.
 import React from "react";
-import { Apple, Bone, CupSoda, Eye, GalleryVerticalEnd, LayoutGrid, Leaf, Moon, Sparkles, Syringe, Thermometer } from "lucide-react";
+import { Apple, Bone, Cigarette, CupSoda, Dumbbell, Eye, GalleryVerticalEnd, LayoutGrid, Leaf, Moon, Smile, Sparkles, Syringe, Thermometer } from "lucide-react";
 import { EVIDENCE_LEVELS, LEVEL_ORDER } from "./evidence-levels.js";
 import { groupByCategory } from "./lib/categories.js";
 import { BackButton, ClaimCard, LevelIcon, secondaryButton } from "./ui.jsx";
@@ -13,7 +13,10 @@ export const TOPIC_LOOKS = {
   colds: { Icon: Thermometer, hue: 214 },
   medicine: { Icon: Syringe, hue: 256 },
   eyes: { Icon: Eye, hue: 178 },
+  fitness: { Icon: Dumbbell, hue: 8 },
+  smoking: { Icon: Cigarette, hue: 44 },
   mind: { Icon: Moon, hue: 282 },
+  teeth: { Icon: Smile, hue: 162 },
   beauty: { Icon: Sparkles, hue: 330 },
   body: { Icon: Bone, hue: 232 },
   all: { Icon: LayoutGrid, hue: 160 },

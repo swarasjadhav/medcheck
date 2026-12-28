@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { slugify } from "../api/_lib/drafts.js";
 import { parsePath, pathFor } from "../src/routes.js";
 import { parseAppLink } from "../src/lib/deep-link.js";
 import { withSearch } from "../src/lib/recent-searches.js";
@@ -26,11 +27,30 @@ test("every built-in claim lands in a topic, and a topic's name fits its claims"
   for (const t of TOPICS) assert.ok(categoriesOf(t).length > 0, t.claim);
   assert.deepEqual(categoriesOf({ claim: "The MMR vaccine causes autism" }), ["medicine"]);
   assert.deepEqual(categoriesOf({ claim: "Eating carrots dramatically improves your night vision" }), ["food", "eyes"]);
-  assert.deepEqual(categoriesOf({ claim: "Coffee stains your teeth" }), ["drinks", "beauty"]);
+  assert.deepEqual(categoriesOf({ claim: "Coffee stains your teeth" }), ["drinks", "teeth"]);
   // Other wordings count only when the claim's own words match nothing.
   assert.deepEqual(categoriesOf({ claim: "Coffee stunts your growth", aliases: ["is coffee bad for your sleep"] }), ["drinks", "body"]);
   assert.deepEqual(categoriesOf({ claim: "A new claim", aliases: ["does it help you sleep"] }), ["mind"]);
   assert.deepEqual(groupByCategory([{ id: "x", claim: "Nothing we know" }]), []);
+});
+
+test("claims are filed by what they're about, not by a stray word", () => {
+  const cases: [string, string[]][] = [
+    ["Vaping helps people quit smoking", ["smoking"]],
+    ["Flossing prevents gum disease", ["teeth"]],
+    ["Handwriting notes helps you remember more than typing", ["mind"]],
+    ["Wearing a bike helmet prevents serious head injuries", ["body"]],
+    ["Washing your hands with soap prevents illness", ["colds"]],
+    ["Drinking cranberry juice prevents urinary tract infections", ["drinks", "body"]],
+    ["The flu shot gives you the flu", ["medicine", "colds"]],
+    ["Exercise helps you sleep better", ["fitness", "mind"]],
+    // These are filed by hand, because their words point somewhere else.
+    ["Tea tree oil helps clear acne", ["beauty"]],
+    ["Fluoride in water prevents cavities", ["teeth"]],
+    ["Sleeping in contact lenses can cause eye infections", ["eyes"]],
+    ["Rinsing your nose with salt water helps a cold", ["colds"]],
+  ];
+  for (const [claim, topics] of cases) assert.deepEqual(categoriesOf({ id: slugify(claim), claim }), topics, claim);
 });
 
 test("every claim says who stands behind it, and AI is always named", () => {

@@ -15,12 +15,15 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Activity, ArrowUp, BadgeCheck, Bot, CupSoda, Lightbulb, MessageCircleQuestion, RotateCcw, Sparkles } from "lucide-react";
 import { callApi } from "../lib/api.js";
+import { answerFor } from "../lib/match.js";
 import { sameClaims } from "../lib/search.js";
+import { ClosestClaim, EvidenceSummary, StudyFindings } from "../SearchAnswer.jsx";
 import { smallTalk, claimProblem } from "../lib/small-talk.js";
 import { ASSISTANT_NAME, ASSISTANT_TAGLINE } from "../lib/assistant.js";
 import { AnswerBody, ConsentBox, agreeToAi, useAiAnswersOn } from "../AiAnswer.jsx";
 import ScreenshotCheck from "../ScreenshotCheck.jsx";
-import { SAFE_SOURCE_LINK, SourceList } from "../SourceResults.jsx";
+import { Articles, SAFE_SOURCE_LINK } from "../SourceResults.jsx";
+import { IncompleteNote } from "../ResearchDetails.jsx";
 import { DigestView } from "../ResearchSummary.jsx";
 import { COLORS, ClaimRow, ScreenTitle, primaryButton, secondaryButton } from "../ui.jsx";
 
@@ -180,7 +183,11 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, o
     try {
       const out = await callApi("check-sources", { claim: question });
       if (out.status === "links") {
-        replace(id, { kind: "links", links: (out.links || []).filter((l) => SAFE_LINK.test(String(l.url))) });
+        const best = answerFor(topics, question);
+        replace(id, {
+          kind: "links", links: (out.links || []).filter((l) => SAFE_LINK.test(String(l.url))), incomplete: out.incomplete,
+          ...(out.incomplete ? {} : { research: out.research, findings: out.findings }), closest: best?.match === "near" ? best.topic : null,
+        });
       } else {
         replace(id, { kind: "text", text: out.message || ABOUT_YOU });
       }
@@ -375,9 +382,13 @@ function QuickLinks({ m, topics, onOpenTopic, onAsk }) {
           ? "MedCheck hasn't reviewed this claim yet, so there's no rating. Here's what trusted health sources have on it:"
           : "MedCheck hasn't reviewed this claim yet, and I didn't find a trusted page on it right away."}
       </p>
+      {m.closest && <ClosestClaim topic={m.closest} onOpen={onOpenTopic} />}
+      <IncompleteNote text={m.incomplete} />
+      <EvidenceSummary research={m.research} />
+      <StudyFindings findings={m.findings} />
       {m.links.length > 0 && (
         <>
-          <SourceList links={m.links} />
+          <Articles links={m.links} quoted={m.findings} />
           <p style={{ ...muted, margin: "0 0 8px" }}>
             Found by searching these databases directly, not by AI. These are the sources' own pages, not MedCheck's answer, and a study's title isn't a rating. Courtesy of the U.S. National Library of Medicine; search results from Europe PMC.
           </p>

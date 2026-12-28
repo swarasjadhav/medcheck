@@ -13,12 +13,14 @@
 // POST /api/check-sources  { evidence: claimId }
 //   For everyone: the search, the reasons and the history behind a published claim.
 //
-// Never returns abstracts (they can be copyrighted).
+// Never returns abstracts (they can be copyrighted). The direct search quotes at most one short sentence
+// from each of up to 4 studies, next to its link (api/_lib/key-findings.ts).
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { runSourceSearch, type Found } from "./_lib/answer.js";
 import { efetch, isRetracted, NLM_CREDIT, pubmedUrl, studyTypeFromPubMed } from "./_lib/pubmed.js";
 import { claimEvidence } from "./_lib/claim-evidence.js";
 import { publicEvidence } from "./_lib/evidence.js";
+import { keyFindings } from "./_lib/key-findings.js";
 import { linksFrom, quickSearch } from "./_lib/quicklinks.js";
 import { shared } from "./_lib/once.js";
 import { questionKey } from "./_lib/same-question.js";
@@ -69,7 +71,7 @@ async function searchSources(req: VercelRequest, res: VercelResponse) {
       return shared(key, async () => {
         const admin = adminClient();
         const saved = admin ? await savedList(admin, key) : null;
-        const found = saved?.found ?? await (async () => { const e = await quickSearch(claim); return { links: linksFrom(e), research: publicEvidence(e) }; })();
+        const found = saved?.found ?? await (async () => { const e = await quickSearch(claim); return { links: linksFrom(e), research: publicEvidence(e), findings: keyFindings(e) }; })();
         // A search that didn't finish is never kept: the next person gets a fresh try.
         if (found.links.length && found.research.complete) {
           if (cache.size > 2000) cache.clear();

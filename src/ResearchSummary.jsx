@@ -125,7 +125,7 @@ function BigButton({ onClick, children, busy = false }) {
   );
 }
 
-export default function ResearchSummary({ query, searchNow = false, user, aiOn, onGoToAccount, topics = [], onOpenTopic, onClaimsAdded }) {
+export default function ResearchSummary({ query, searchNow = false, user, aiOn, onGoToAccount, topics = [], onOpenTopic, onClaimsAdded, extra = null }) {
   const claim = query.trim();
   const [state, setState] = useState({ step: "idle" });
   const [found, setFound] = useState(false);
@@ -191,7 +191,8 @@ export default function ResearchSummary({ query, searchNow = false, user, aiOn, 
         {out.status === "incomplete_search" && <IncompleteNote text={out.message} onRetry={summarize} />}
         {out.status !== "digest" && out.status !== "incomplete_search" && out.message && <p role="status" style={{ margin: "0 0 8px" }}>{out.message}</p>}
         {out.status === "advice" && <p role="status" style={{ margin: 0 }}>This sounds like a question about your own health, so we don't search for it. Please ask a doctor or pharmacist.</p>}
-        {(out.status === "links" || out.status === "not_enough") && <SourceResults query={query} />}
+        {(out.status === "links" || out.status === "not_enough") && <SourceResults query={query} extra={extra} />}
+        {out.status === "digest" && extra}
       </div>
     );
   }
@@ -199,7 +200,7 @@ export default function ResearchSummary({ query, searchNow = false, user, aiOn, 
     <>
       {action}
       {!aiOn && found && <ShortSummary key={claim} claim={claim} user={user} onGoToAccount={onGoToAccount} />}
-      <SourceResults query={query} searchNow={searchNow} onFound={setFound} />
+      <SourceResults query={query} searchNow={searchNow} onFound={setFound} extra={extra} />
     </>
   );
 }

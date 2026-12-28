@@ -269,7 +269,7 @@ export default function App() {
       </main>
 
       <TabBar active={activeTab} onChange={openTab} />
-      {welcome && <Welcome onDone={() => setWelcome(false)} />}
+      {welcome && <Welcome onDone={() => setWelcome(false)} onAsk={() => { setWelcome(false); go("ask"); }} />}
     </div>
   );
 }

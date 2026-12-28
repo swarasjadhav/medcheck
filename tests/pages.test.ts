@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { parsePath, pathFor } from "../src/routes.js";
 import { parseAppLink } from "../src/lib/deep-link.js";
 import { withSearch } from "../src/lib/recent-searches.js";
@@ -97,4 +98,12 @@ test("a search shows a few links first: two health pages, then studies, and tria
   assert.deepEqual(topLinks(links).map((l) => l.url), ["MedlinePlus-1", "MedlinePlus-2", "PubMed-1", "PubMed-2", "PubMed-3"]);
   assert.deepEqual(topLinks([link("ClinicalTrials.gov", 1)]).map((l) => l.source), ["ClinicalTrials.gov"]);
   assert.deepEqual(topLinks([]), []);
+});
+
+test("the welcome tour shows real claims with the ratings we give them", () => {
+  const source = readFileSync("src/Welcome.jsx", "utf8");
+  const shown = [...source.matchAll(/id: "([\w-]+)", (?:text|question): "[^"]+", level: "(\w+)"/g)];
+  assert.equal(shown.length, 4);
+  for (const [, id, level] of shown) assert.equal(TOPICS.find((t) => t.id === id)?.verdict, level, id);
+  assert.ok(source.includes(TOPICS.find((t) => t.id === "knuckle-cracking-arthritis")!.short));
 });

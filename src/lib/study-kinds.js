@@ -16,3 +16,6 @@ export function studyKinds(sources = []) {
     return { type: k.type, count, name: count === 1 ? k.one : k.many, means: k.means };
   }).filter((k) => k.count > 0);
 }
+
+/** What a kind of study is, in plain words, or null when we don't have it. */
+export const kindMeans = (type) => KINDS.find((k) => k.type === type)?.means ?? null;

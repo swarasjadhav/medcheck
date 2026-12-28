@@ -17,6 +17,8 @@ import type { Assessment } from "./verdict.js";
 /** What the app may show: no abstracts, no page text. */
 export type PublicEvidence = Pick<Evidence, "searched_at" | "evaluated_at" | "complete" | "databases" | "coverage" | "queries"> & {
   papers: Paper[]; trials: number; more_papers: number;
+  /** The claim's ideas, each with the names searched for. Records saved before this was added don't have it. */
+  ideas?: string[][];
 };
 export type StoredEvidence = Omit<Evidence, "records" | "others">;
 
@@ -31,7 +33,7 @@ export function publicEvidence(e: StoredEvidence, a?: Assessment | null): Public
   const shown = [...papers.filter((p) => p.read), ...papers.filter((p) => !p.read)].slice(0, MAX_SHOWN);
   return {
     searched_at: e.searched_at, ...(a ? { evaluated_at: a.evaluated_at } : e.evaluated_at ? { evaluated_at: e.evaluated_at } : {}),
-    complete: e.complete, databases: e.databases, coverage: e.coverage, queries: e.queries,
+    complete: e.complete, databases: e.databases, coverage: e.coverage, queries: e.queries, ideas: e.ideas,
     papers: shown, trials: e.trials.length, more_papers: papers.length - shown.length,
   };
 }

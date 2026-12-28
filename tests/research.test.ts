@@ -122,6 +122,8 @@ test("little found: papers on the outcome alone are read as background, never as
 
 test("the kind of paper comes from PubMed's label first, then plain signs in the abstract", () => {
   assert.equal(kindOf(["Meta-Analysis", "Review"], ""), "Meta-analysis");
+  assert.equal(kindOf(["Randomized Controlled Trial"], "Concentrated sugars and incidence of prostate cancer in a prospective cohort. We followed men."), "Observational study");
+  assert.equal(kindOf(["Randomized Controlled Trial"], "Honey for cough: a randomized trial. The cohort had 90 children."), "Randomized trial");
   assert.equal(kindOf([], "Bovine teeth were immersed in coffee."), "Lab study");
   assert.equal(kindOf([], "Mice drank coffee."), "Animal study");
   assert.equal(kindOf([], "A cross-sectional survey of adults."), "Observational study");

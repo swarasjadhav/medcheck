@@ -239,6 +239,9 @@ export function kindOf(types: string[], text: string, preprint = false): StudyKi
   if (preprint) return "Preprint";
   const t = types.map((x) => x.toLowerCase());
   const label = studyTypeFromPubMed(types) as StudyKind | null;
+  // PubMed tags some follow-up studies of a trial's volunteers as trials. A title that calls itself a cohort is one.
+  const title = text.split(/[.?!]\s/)[0];
+  if (label && /trial/i.test(label) && /\b(cohort|case-control|cross-sectional)\b/i.test(title) && !/randomi[sz]|\btrials?\b/i.test(title)) return "Observational study";
   if (label && label !== "Review") return label;
   if (t.some((x) => /systematic.review/.test(x)) || /\bsystematic review\b/i.test(text.slice(0, 300))) return "Systematic review";
   if (label) return label;

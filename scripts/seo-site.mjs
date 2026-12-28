@@ -96,6 +96,7 @@ async function writeRobots() {
     "# Private or team-only screens and the app's server functions.",
     "Disallow: /api/",
     "Disallow: /account",
+    "Disallow: /library",
     "Disallow: /saved",
     "Disallow: /review",
     "Disallow: /volunteer",

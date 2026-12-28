@@ -4,39 +4,34 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { draftClaim, type Draft } from "../api/_lib/agent.js";
 import { CONSENT_VERSION, NOT_ENOUGH_EVIDENCE, UNREVIEWED_LABEL, publicAnswer, runAnswer, runSourceSearch, type AnswerDeps } from "../api/_lib/answer.js";
-import { europePmcQuery, parseEuropePmc, type EuropePmcHit } from "../api/_lib/europepmc.js";
+import { parseWide, wideQuery } from "../api/_lib/europepmc.js";
 import { parseTrials } from "../api/_lib/clinicaltrials.js";
-import { findDirectEvidence, findQuickLinks, MAX_DIRECT_STUDIES, type QuickDeps } from "../api/_lib/quicklinks.js";
 import type { PubMedRecord } from "../api/_lib/pubmed.js";
 import type { CheckResult } from "../api/_lib/verify.js";
 import { fakeAsk, GOOD_SUMMARY, RECORDS, SUPPORTING_NOTES } from "./helpers.js";
 
 const rec = (pmid: string, title = `Study ${pmid}`): PubMedRecord =>
   ({ pmid, title, journal: "Nutrients", year: 2021, publicationTypes: ["Systematic Review"], abstract: "Abstract" });
-const hit = (pmid: string, over: Partial<EuropePmcHit> = {}): EuropePmcHit => ({
-  pmid, title: `EPMC ${pmid}`, journal: "BMJ", year: 2020, pubTypes: ["review"], cochrane: false,
-  url: `https://europepmc.org/article/MED/${pmid}`, ...over,
+test("Europe PMC: the search is written by code from the claim's ideas, and odd words are dropped", () => {
+  const q = wideQuery([["chewing"], ["gum"], ["focus", "attention", 'x") OR (1']]);
+  assert.equal(q, '(TITLE_ABS:"chewing") AND (TITLE_ABS:"gum") AND (TITLE_ABS:"focus" OR TITLE_ABS:"attention") AND (SRC:MED OR SRC:PMC OR SRC:PPR)');
+  assert.match(wideQuery([["gum"]], "2026-12-01"), /FIRST_IDATE:\[2026-12-01 TO 3000-01-01\]$/);
+  assert.throws(() => wideQuery([["!!"]]));
 });
 
-test("Europe PMC: the search is written by code, PubMed records only, and odd words are dropped", () => {
-  const q = europePmcQuery(["chewing", "gum", "focus", 'x") OR (1']);
-  assert.equal(q, '("chewing" AND "gum" AND "focus") AND SRC:MED AND HAS_ABSTRACT:y AND LANG:eng');
-  assert.throws(() => europePmcQuery(["!!"]));
-});
-
-test("Europe PMC: answers are parsed, Cochrane reviews flagged, and records without a PMID dropped", () => {
-  const hits = parseEuropePmc({ resultList: { result: [
-    { id: "123", source: "MED", pmid: "123", title: "Vitamin C for preventing colds.", journalTitle: "Cochrane Database Syst Rev", pubYear: "2013", pubType: "Review; Journal Article" },
-    { id: "PPR1", source: "PPR", title: "A preprint", journalTitle: "", pubYear: "2024" },
-    { id: "123", source: "MED", pmid: "123", title: "Duplicate" },
-    { id: "456", source: "MED", title: "<i>Gum</i> and focus", journalTitle: "Appetite", pubYear: "2019" },
+test("Europe PMC: papers are read with their ids, and preprints and withdrawn papers are marked", () => {
+  const hits = parseWide({ resultList: { result: [
+    { id: "123", source: "MED", pmid: "123", doi: "https://doi.org/10.1002/ABC", title: "Vitamin C for preventing colds.", pubYear: "2013", abstractText: "<h4>Results</h4>Less.", isOpenAccess: "Y" },
+    { id: "PPR1", source: "PPR", title: "<i>Gum</i> and focus", pubYear: "2024" },
+    { id: "9", source: "MED", pmid: "9", title: "Old", pubTypeList: { pubType: ["Retracted Publication"] } },
+    { id: "x y", source: "MED", title: "bad id" },
   ] } });
-  assert.deepEqual(hits.map((h) => h.pmid), ["123", "456"]);
-  assert.equal(hits[0].cochrane, true);
-  assert.equal(hits[0].title, "Vitamin C for preventing colds");
-  assert.equal(hits[1].title, "Gum and focus");
-  assert.equal(hits[1].url, "https://europepmc.org/article/MED/456");
-  assert.deepEqual(parseEuropePmc({}), []);
+  assert.deepEqual(hits.map((h) => h.id), ["123", "PPR1", "9"]);
+  assert.equal(hits[0].doi, "10.1002/abc");
+  assert.equal(hits[0].abstract, "Results. Less.");
+  assert.deepEqual([hits[1].title, hits[1].preprint, hits[1].pmid], ["Gum and focus", true, undefined]);
+  assert.equal(hits[2].withdrawn, true);
+  assert.deepEqual(parseWide({}), []);
 });
 
 test("ClinicalTrials.gov: answers are parsed into plain trial links", () => {
@@ -45,48 +40,6 @@ test("ClinicalTrials.gov: answers are parsed into plain trial links", () => {
     { protocolSection: { identificationModule: { nctId: "bad", briefTitle: "x" } } },
   ] });
   assert.deepEqual(trials, [{ nctId: "NCT01234567", title: "Gum Chewing and Attention", status: "Completed", hasResults: true, url: "https://clinicaltrials.gov/study/NCT01234567" }]);
-});
-
-function fakeDeps(over: Partial<QuickDeps> = {}): QuickDeps {
-  return {
-    esearch: async () => ({ count: 2, pmids: ["111", "222"] }),
-    efetch: async (pmids) => pmids.map((p) => rec(p, "Chewing gum and attention")),
-    medlineplus: async () => [{ url: "https://medlineplus.gov/a.html", title: "Chewing gum and focus", summary: ["Gum chewing and attention."] }],
-    europepmc: async () => [hit("222"), hit("333"), hit("444", { cochrane: true, journal: "Cochrane Database Syst Rev" })],
-    trials: async () => [{ nctId: "NCT01234567", title: "Gum and attention trial", status: "Completed", hasResults: true, url: "https://clinicaltrials.gov/study/NCT01234567" }],
-    ...over,
-  };
-}
-
-test("articles come from every source, and a study PubMed already found isn't listed twice", async () => {
-  const links = await findQuickLinks("Does chewing gum help you focus?", fakeDeps());
-  assert.deepEqual(links.map((l) => l.source), ["MedlinePlus", "PubMed", "PubMed", "Europe PMC", "Europe PMC", "ClinicalTrials.gov"]);
-  // 222 came from PubMed, so Europe PMC adds only 444 (a Cochrane review, listed first) and 333.
-  assert.deepEqual(links.filter((l) => l.source === "Europe PMC").map((l) => l.url.split("/").pop()), ["444", "333"]);
-  assert.match(links[3].detail ?? "", /^Cochrane review/);
-  assert.match(links[5].detail ?? "", /Registered trial, Completed, results posted/);
-});
-
-test("one source failing leaves the others", async () => {
-  const links = await findQuickLinks("Does chewing gum help you focus?", fakeDeps({
-    europepmc: async () => { throw new Error("down"); }, trials: async () => { throw new Error("down"); },
-  }));
-  assert.deepEqual([...new Set(links.map((l) => l.source))], ["MedlinePlus", "PubMed"]);
-});
-
-test("the direct evidence for the AI: PubMed and Europe PMC studies as full records, Cochrane first, capped", async () => {
-  let fetched: string[] = [];
-  const recs = await findDirectEvidence("Does chewing gum help you focus?", fakeDeps({ efetch: async (ids) => { fetched = ids; return ids.map((p) => rec(p)); } }));
-  assert.deepEqual(fetched, ["444", "111", "222", "333"]);
-  assert.equal(recs.length, 4);
-  const many = await findDirectEvidence("Does chewing gum help you focus?", fakeDeps({
-    esearch: async () => ({ count: 30, pmids: Array.from({ length: 20 }, (_, i) => String(100 + i)) }),
-    europepmc: async () => Array.from({ length: 12 }, (_, i) => hit(String(200 + i))),
-    efetch: async (ids) => ids.map((p) => rec(p)),
-  }));
-  assert.equal(many.length, MAX_DIRECT_STUDIES);
-  assert.deepEqual(await findDirectEvidence("is it true", fakeDeps()), []);
-  assert.deepEqual(await findDirectEvidence("chewing gum focus", fakeDeps({ esearch: async () => { throw new Error("x"); }, europepmc: async () => { throw new Error("x"); } })), []);
 });
 
 const base = { sort: { category: "general_health_claim" }, words: { topic: ["walking"], outcome: ["blood sugar"] }, notes: { studies: SUPPORTING_NOTES } };

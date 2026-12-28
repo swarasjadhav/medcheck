@@ -7,7 +7,7 @@ import { isKnown, remember, type Known } from "../api/_lib/dedupe.js";
 const empty = (): Known => ({ texts: new Set(), slugs: new Set() });
 
 test("the jobs are off unless switched on: 25 new claims and $1 a night, $6 for the idea list", () => {
-  assert.deepEqual(envSettings({}), { enabled: false, dailyClaims: 25, dailyBudgetUsd: 1, dailyIdeas: 25, ideaListBudgetUsd: 6, autoPublish: false });
+  assert.deepEqual(envSettings({}), { enabled: false, dailyClaims: 25, dailyBudgetUsd: 1, dailyIdeas: 25, ideaListBudgetUsd: 6, recheckDaily: 3, autoPublish: false });
   assert.equal(envSettings({ AI_CRON_ENABLED: "yes" }).enabled, false);
   assert.equal(envSettings({ AI_CRON_ENABLED: " TRUE " }).enabled, true);
   assert.equal(envSettings({ AI_CRON_DAILY_BUDGET_USD: "500" }).dailyBudgetUsd, 20);
@@ -143,11 +143,16 @@ test("one claim's error doesn't stop the others", async () => {
 test("vercel.json starts the job several times a night, each at most once a day", async () => {
   const { readFile } = await import("node:fs/promises");
   const cfg = JSON.parse(await readFile("vercel.json", "utf8")) as { crons: { path: string; schedule: string }[] };
-  const runs = cfg.crons.filter((c) => c.path.startsWith("/api/cron-draft"));
+  const runs = cfg.crons.filter((c) => c.path.startsWith("/api/cron-draft?run"));
   assert.ok(runs.length >= 8);
   for (const c of runs) assert.match(c.schedule, /^0 \d{1,2} \* \* \*$/);
   assert.equal(new Set(runs.map((c) => c.schedule)).size, runs.length);
   assert.equal(new Set(runs.map((c) => c.path)).size, runs.length);
+  // The monitor for published claims runs at its own times, also at most once a day each.
+  const monitor = cfg.crons.filter((c) => c.path.includes("job=monitor"));
+  assert.equal(monitor.length, 3);
+  for (const c of monitor) assert.match(c.schedule, /^30 \d{1,2} \* \* \*$/);
+  assert.equal(new Set(monitor.map((c) => c.schedule)).size, 3);
 });
 
 // The idea list goes first each night, a set number a night, then new claims.

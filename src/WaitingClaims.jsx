@@ -1,5 +1,5 @@
 // "Tell me when it's ready" for claims waiting on a MedCheck team member, the note that says a
-// waited-for claim is ready, and the list of claims still waiting (on the Saved screen).
+// waited-for claim is ready, and the list of claims still waiting (in Saved).
 // Everything is kept on this device (src/lib/waiting-claims.js). There are no emails or phone
 // notifications: the note shows the next time the person opens MedCheck here.
 import React, { useEffect, useState } from "react";
@@ -31,7 +31,7 @@ export function NotifyButton({ claimId, claim }) {
         <BellRing size={16} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2, color: COLORS.teal }} />
         <span>
           We'll show a note in MedCheck on this device when the team approves it. If the team can't confirm the evidence, it won't
-          be added. You can stop waiting on the Saved tab.
+          be added. You can stop waiting in Saved.
         </span>
       </p>
     );
@@ -53,7 +53,7 @@ export function ReadyNotes({ topics, onOpenTopic }) {
   const ready = readyClaims(waiting, topics);
   if (!ready.length) return null;
   return (
-    <div style={{ padding: "12px 20px 0", display: "grid", gap: 8 }}>
+    <div className="page-note" style={{ display: "grid", gap: 8 }}>
       {ready.map((r) => (
         <div
           key={r.claimId}
@@ -87,7 +87,7 @@ export function ReadyNotes({ topics, onOpenTopic }) {
   );
 }
 
-/** Saved tab: claims still waiting for the team, with a way to stop waiting. */
+/** In Saved: claims still waiting for the team, with a way to stop waiting. */
 export function WaitingList({ topics }) {
   const waiting = useWaiting();
   const ready = new Set(readyClaims(waiting, topics).map((r) => r.claimId));
@@ -100,7 +100,7 @@ export function WaitingList({ topics }) {
         {still.map((w) => (
           <li
             key={w.claimId}
-            style={{ background: COLORS.white, border: `1px solid ${COLORS.border}`, borderRadius: 12, padding: "10px 14px", fontFamily: SANS, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}
+            style={{ background: COLORS.white, boxShadow: "var(--shadow)", borderRadius: 14, padding: "12px 16px", fontFamily: SANS, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}
           >
             <span style={{ fontSize: 14, lineHeight: 1.45, color: COLORS.dark }}>
               {w.claim}

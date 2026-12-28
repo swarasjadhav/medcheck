@@ -1,0 +1,113 @@
+{
+ "run_at": "2026-12-28T01:49:37.228Z",
+ "labels_reviewed_by": null,
+ "claims": 22,
+ "incomplete": [
+  "Treating gum disease lowers blood sugar in people with diabetes"
+ ],
+ "nothing_to_read": [
+  "Ginger settles your stomach during pregnancy"
+ ],
+ "references": 21,
+ "references_found": 10,
+ "references_read": 6,
+ "held_out": {
+  "references": 21,
+  "found": 10,
+  "read": 6
+ },
+ "missed": [
+  {
+   "claim": "Low-fat diets work better than low-carb diets for weight loss",
+   "pmid": "29466592",
+   "title": "Effect of Low-Fat vs Low-Carbohydrate Diet on 12-Month Weight Loss in Overweight Adults and the Association With Genotype Pattern or Insulin Secretion: The DIETFITS Randomized Clinical Trial.",
+   "step": "not found"
+  },
+  {
+   "claim": "Peppermint oil eases irritable bowel syndrome",
+   "pmid": "30654773",
+   "title": "The impact of peppermint oil on the irritable bowel syndrome: a meta-analysis of the pooled clinical data.",
+   "step": "not found"
+  },
+  {
+   "claim": "Drinking coffee helps you live longer",
+   "pmid": "29330262",
+   "title": "Coffee consumption and health: umbrella review of meta-analyses of multiple health outcomes.",
+   "step": "not found"
+  },
+  {
+   "claim": "Eating nuts lowers the risk of heart disease",
+   "pmid": "27916000",
+   "title": "Nut consumption and risk of cardiovascular disease, total cancer, all-cause and cause-specific mortality: a systematic review and dose-response meta-analysis of prospective studies.",
+   "step": "screened out"
+  },
+  {
+   "claim": "Tylenol fixes back pain",
+   "pmid": "25064594",
+   "title": "Efficacy of paracetamol for acute low-back pain: a double-blind, randomised controlled trial.",
+   "step": "not found"
+  },
+  {
+   "claim": "Glucosamine relieves knee arthritis pain",
+   "pmid": "16495392",
+   "title": "Glucosamine, chondroitin sulfate, and the two in combination for painful knee osteoarthritis.",
+   "step": "not found"
+  },
+  {
+   "claim": "Ginkgo prevents memory loss",
+   "pmid": "19017911",
+   "title": "Ginkgo biloba for prevention of dementia: a randomized controlled trial.",
+   "step": "screened out"
+  },
+  {
+   "claim": "Ginger settles your stomach during pregnancy",
+   "pmid": "24642205",
+   "title": "A systematic review and meta-analysis of the effect and safety of ginger in the treatment of pregnancy-associated nausea and vomiting.",
+   "step": "not found"
+  },
+  {
+   "claim": "Birth control pills make you gain weight",
+   "pmid": "24477630",
+   "title": "Combination contraceptives: effects on weight.",
+   "step": "screened out"
+  },
+  {
+   "claim": "Garlic wards off colds",
+   "pmid": "25386977",
+   "title": "Garlic for the common cold.",
+   "step": "not found"
+  },
+  {
+   "claim": "Vaping helps people quit smoking",
+   "pmid": "42642048",
+   "title": "Electronic cigarettes for smoking cessation.",
+   "step": "ranked too low"
+  },
+  {
+   "claim": "Music eases pain after surgery",
+   "pmid": "26277246",
+   "title": "Music as an aid for postoperative recovery in adults: a systematic review and meta-analysis.",
+   "step": "not found"
+  },
+  {
+   "claim": "Sitting all day shortens your life",
+   "pmid": "27475271",
+   "title": "Does physical activity attenuate, or even eliminate, the detrimental association of sitting time with mortality?",
+   "step": "not found"
+  },
+  {
+   "claim": "Running wears out your knees",
+   "pmid": "28504066",
+   "title": "The Association of Recreational and Competitive Running With Hip and Knee Osteoarthritis",
+   "step": "not found"
+  },
+  {
+   "claim": "Standing desks burn a lot more calories",
+   "pmid": "29385357",
+   "title": "Differences of energy expenditure while sitting versus standing",
+   "step": "not found"
+  }
+ ],
+ "retracted_read": [],
+ "median_seconds": 3.8
+}

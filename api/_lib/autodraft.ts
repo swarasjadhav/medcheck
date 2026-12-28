@@ -92,6 +92,8 @@ export function envSettings(env: Record<string, string | undefined>) {
     dailyBudgetUsd: num(env.AI_CRON_DAILY_BUDGET_USD, 1, 20),
     dailyIdeas: Math.floor(num(env.AI_CRON_DAILY_IDEAS, 25, 50)),
     ideaListBudgetUsd: num(env.AI_IDEA_LIST_BUDGET_USD, 6, 50),
+    /** New drafts a night for published claims with news that could change their rating. 0 turns it off. */
+    recheckDaily: Math.floor(num(env.AI_RECHECK_DAILY, 3, 20)),
     /** Publish nightly drafts that pass the AI double-check without waiting for the team. Off by default. */
     autoPublish: (env.AI_CRON_AUTO_PUBLISH ?? "").trim().toLowerCase() === "true",
   };

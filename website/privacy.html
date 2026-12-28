@@ -62,10 +62,12 @@
         <ul>
           <li>We don't ask for your name, email or any other personal information.</li>
           <li>
-            Searches happen on your device. The claims are built into the app, so what you type in the search box
-            isn't sent to us.
+            When you search, MedCheck first looks through its own claims on your device. If none match and you choose to
+            search the research, the words you typed are sent to our server, which searches public research databases such as PubMed for you. Please
+            don't type personal health details into the search box.
           </li>
           <li>Claims you save are stored only on your device. Clearing your browser data or deleting the app removes them.</li>
+          <li>Your recent searches and the claims you've opened are also kept only on your device. You can clear your searches in the Library.</li>
         </ul>
 
         <h2>If you create an account</h2>
@@ -90,20 +92,15 @@
         <p>
           When these features are turned on, you can ask an AI to check trusted sources for a claim (on the search
           screen or in the Ask chat), or to read a screenshot. We ask for your permission first. If you agree, the words
-          you typed, or the screenshot you picked, are sent to <strong>Google</strong>, which runs the Gemini AI. Short
-          search words based on your question are sent to PubMed and MedlinePlus (both run by the U.S. National Library
-          of Medicine), and our server reads pages from a short list of trusted health websites (such as the CDC, WHO,
+          you typed, or the screenshot you picked, are sent to <strong>Google</strong>, which runs the Gemini AI. Your
+          search words, and scientific names for them that the AI suggests, are sent to research databases: PubMed,
+          MedlinePlus and ClinicalTrials.gov (run by the U.S. National Library of Medicine), Europe PMC, and sometimes
+          OpenAlex. A web search service, Tavily, may also get your question, and our server reads pages from a short list of trusted health websites (such as the CDC, WHO,
           NHS and Mayo Clinic). Your name and email are not sent. Please crop names and faces out of screenshots first.
           We don't keep screenshots. We keep the question and the AI's answer so we don't ask the AI the same question
-          twice. If the answer passes our checks, your question (without your name or email) may be published in
-          MedCheck as a claim labeled "Summarized by AI".
-        </p>
-        <p>
-          If you add a claim you saw online, the claim, your summary and the link are sent to Google's Gemini AI to
-          check them, and our server opens the link (only links on our list of trusted health websites). Your name and
-          email are not sent. We keep what you sent with your account so our team can review it. If it passes every
-          check, the claim is published in MedCheck labeled "Summarized by AI", with your link as one of its sources and
-          a summary written from the sources, not your words.
+          twice. Our team may
+          publish your question (without your name or email) in MedCheck as a claim. We also keep a record of which studies
+          were found for a claim. It doesn't say who searched.
         </p>
         <p>
           While MedCheck uses Google's free Gemini service, Google may keep what is sent and use it to improve its
@@ -113,6 +110,26 @@
         <p>
           "Simpler words" and "Read in another language" send only text that MedCheck already shows to Google, not
           anything about you.
+        </p>
+
+        <h2>If you add a claim</h2>
+        <p>
+          You need an account to add a claim. We ask for your name, and you can add your school or club if you want to. We store those
+          with your account, along with the claim, the rating you picked, your links and anything you write about them. We use your name and school
+          to know who did the work and to give volunteer hours. We use the rest to check the claim and stop spam.
+        </p>
+        <p>
+          Only our team can see what you send, including your name and school, with one exception. If you do this for a school program, such as a HOSA chapter, we may share your
+          name, your approved claims and your hours with that program, and nobody else. Your name and school are never shown in MedCheck.
+          If our team approves a claim, we publish it with your links as sources and an answer our team wrote.
+        </p>
+        <p>
+          Our server looks up your links on PubMed or opens the page to get its title. We don't tell those sites who you are, and we don't send what
+          you wrote to an AI. Please don't write anything personal in the claim or your notes, like your health.
+        </p>
+        <p>
+          If you delete your account, we remove your name and school from the claims you added right away. The claims themselves stay, with nothing
+          that says who sent them. To have your name or a claim removed without deleting your account, email us. A parent or guardian can ask too.
         </p>
 
         <h2>If you volunteer</h2>
@@ -131,6 +148,7 @@
           <li><strong>Our email delivery provider</strong> sends account emails.</li>
           <li><strong>Google Fonts</strong> provides the app's fonts.</li>
           <li><strong>Google</strong> runs the Gemini AI, only when you use an AI feature (see above).</li>
+          <li><strong>The research databases and Tavily</strong> get the words you search for, never who you are.</li>
         </ul>
         <p>
           When your device connects to these services, they receive standard technical information such as your

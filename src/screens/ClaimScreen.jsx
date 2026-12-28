@@ -1,39 +1,38 @@
-// The evidence page for one claim.
+// The evidence page for one claim: the claim, its rating, a simple explanation, what the research says,
+// the evidence behind it, the references, then the limits.
 import React from "react";
-import { ChevronLeft, ChevronRight, AlertTriangle, Bot, Volume2, Square } from "lucide-react";
+import { AlertTriangle, Bot, ChevronRight, CircleAlert, RefreshCw, SearchX, Square, Volume2 } from "lucide-react";
 import ReportButton from "../ReportSheet.jsx";
+import { ClaimResearch } from "../ResearchDetails.jsx";
 import RewriteTools from "../RewriteTools.jsx";
 import { useAiAnswersOn } from "../AiAnswer.jsx";
 import { relatedClaims } from "../lib/related.js";
-import { EVIDENCE_LEVELS } from "../evidence-levels.js";
+import { studyKinds } from "../lib/study-kinds.js";
+import { EVIDENCE_LEVELS, LEVEL_DEFINITIONS } from "../evidence-levels.js";
 import { canSpeak, speak, stopSpeaking, warmUpVoices } from "../lib/speech.js";
 import {
+  BackButton,
   COLORS,
-  LEVEL_COLORS,
-  SANS,
-  SERIF,
-  Disclaimer,
-  EvidenceMeter,
-  SaveButton,
-  SectionLabel,
-  ShareButton,
   ClaimRow,
-  SourceLink,
+  Disclaimer,
+  EmptyState,
+  LevelIcon,
+  LevelSteps,
+  Reference,
+  ReviewedBy,
+  SaveButton,
+  ShareButton,
+  primaryButton,
   secondaryButton,
 } from "../ui.jsx";
+
+const REFERENCES_SHOWN = 5;
 
 function formatDate(isoDate) {
   const [y, m, d] = String(isoDate).split("-").map(Number);
   if (!y || !m || !d) return isoDate;
   const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   return `${months[m - 1]} ${d}, ${y}`;
-}
-
-// Who checked this claim, said plainly. AI-written claims are always labeled.
-export function reviewLabel(topic) {
-  if (topic.checkedBy === "ai_checker") return "Summarized by AI";
-  if (topic.aiAssisted) return "Drafted with AI help, checked by the MedCheck team";
-  return "Reviewed by the MedCheck student team";
 }
 
 // Reads the claim page aloud with the phone's or browser's own voice (no data leaves the device).
@@ -62,249 +61,179 @@ function ListenButton({ topic }) {
     });
   };
   return (
-    <div style={{ marginBottom: 16 }}>
+    <div>
       <button
         onClick={toggle}
         aria-pressed={speaking}
-        style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "none", border: `1px solid ${COLORS.border}`, borderRadius: 999, padding: "6px 14px", minHeight: 44, cursor: "pointer", fontFamily: SANS, fontSize: 13, color: COLORS.dark }}
+        style={{ ...secondaryButton, padding: "0 14px" }}
       >
-        {speaking ? <Square size={14} aria-hidden="true" /> : <Volume2 size={14} aria-hidden="true" />}
+        {speaking ? <Square size={16} aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}
         {speaking ? "Stop reading" : "Listen"}
       </button>
-      {error && <p role="alert" style={{ fontFamily: SANS, fontSize: 13, color: COLORS.rust, margin: "6px 0 0" }}>{error}</p>}
+      {error && <p role="alert" style={{ fontSize: 13, color: COLORS.rust, margin: "6px 0 0" }}>{error}</p>}
     </div>
   );
 }
 
-function NotFound({ onBack }) {
+/** The rating, big and always in the same place: its name, where it sits on the scale, and what it means. */
+function RatingPanel({ level, onOpenHowWeRate }) {
   return (
-    <div
-      style={{
-        flex: 1,
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 14,
-        fontFamily: SANS,
-        color: COLORS.muted,
-        fontSize: 14,
-        lineHeight: 1.6,
-        padding: 24,
-        textAlign: "center",
-        background: COLORS.bg,
-      }}
-    >
-      <h1 style={{ fontFamily: SERIF, fontSize: 18, fontWeight: 600, color: COLORS.dark, margin: 0 }}>
-        We couldn't find that claim
-      </h1>
-      The link may be mistyped, or the claim may have moved.
-      <button onClick={onBack} style={{ ...secondaryButton, borderColor: COLORS.teal, color: COLORS.teal }}>
-        Go to the feed
-      </button>
-    </div>
+    <section aria-label="Evidence rating" className={`card verdict-panel level-${level}`}>
+      <div className="verdict-main">
+        <p className="verdict-name"><LevelIcon level={level} size={26} /> {EVIDENCE_LEVELS[level].label}</p>
+        <LevelSteps level={level} />
+        <div className="ends" aria-hidden="true"><span>Contradicts the claim</span><span>Supports it strongly</span></div>
+      </div>
+      <div className="verdict-note">
+        {LEVEL_DEFINITIONS[level]}
+        <div><button type="button" className="text-button" onClick={onOpenHowWeRate}>How we rate evidence <ChevronRight size={15} aria-hidden="true" /></button></div>
+      </div>
+    </section>
+  );
+}
+
+function References({ sources }) {
+  const [all, setAll] = React.useState(false);
+  return (
+    <>
+      <ol className="card reference-list">
+        {(all ? sources : sources.slice(0, REFERENCES_SHOWN)).map((s, i) => <Reference key={i} source={s} number={i + 1} />)}
+      </ol>
+      {!all && sources.length > REFERENCES_SHOWN && <button type="button" className="text-button" onClick={() => setAll(true)}>Show all {sources.length} references</button>}
+      {sources.some((s) => s.pmid) && <p className="meta" style={{ margin: "10px 0 0" }}>Study details from PubMed, courtesy of the U.S. National Library of Medicine.</p>}
+    </>
+  );
+}
+
+const jumpTo = (id) => {
+  const el = document.getElementById(id);
+  el?.scrollIntoView({ behavior: "smooth", block: "start" });
+  el?.querySelector("h2")?.focus({ preventScroll: true });
+};
+
+function Part({ id, title, children }) {
+  return (
+    <section id={id} aria-labelledby={`${id}-title`} className="claim-part">
+      <h2 id={`${id}-title`} tabIndex={-1} className="section-heading" style={{ outline: "none" }}>{title}</h2>
+      {children}
+    </section>
   );
 }
 
 export default function ClaimScreen({ topic, onBack, saved, onToggleSave, onOpenHowWeRate, topics = [], onOpenTopic }) {
   const aiOn = useAiAnswersOn();
-  if (!topic) return <NotFound onBack={onBack} />;
+  if (!topic) {
+    return (
+      <div className="page">
+        <EmptyState as="h1" icon={SearchX} title="We couldn't find that claim" action={<button type="button" onClick={onBack} style={primaryButton}>See all claims</button>}>
+          The link may be mistyped, or the claim may have moved.
+        </EmptyState>
+      </div>
+    );
+  }
 
-  const colors = LEVEL_COLORS[topic.verdict];
+  const kinds = studyKinds(topic.sources);
+  const related = onOpenTopic ? relatedClaims(topics, `${topic.claim} ${(topic.aliases || []).join(" ")}`, topic.id, 3) : [];
+  const parts = [
+    ["answer", "Simple explanation"],
+    ["research", "What the research says"],
+    ["evidence", "Supporting evidence"],
+    ["references", "Scientific references"],
+    (topic.limitations || topic.wouldChange) && ["limits", "Limits and uncertainties"],
+  ].filter(Boolean);
 
   return (
-    <div style={{ flex: 1, overflowY: "auto", background: COLORS.bg }}>
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 6,
-          padding: "16px 16px 0",
-        }}
-      >
-        <button
-          onClick={onBack}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 2,
-            background: "none",
-            border: "none",
-            cursor: "pointer",
-            color: COLORS.muted,
-            fontFamily: SANS,
-            fontSize: 14,
-            padding: 6,
-            minHeight: 44,
-            minWidth: 44,
-          }}
-        >
-          <ChevronLeft size={18} aria-hidden="true" />
-          Back
-        </button>
+    <div className="page claim-page" key={topic.id}>
+      <div className="claim-bar">
+        <BackButton onClick={onBack} />
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <ShareButton topic={topic} />
           <SaveButton topic={topic} saved={saved} onToggle={onToggleSave} />
         </div>
       </div>
 
-      <div style={{ padding: "12px 20px 28px" }}>
-        <SectionLabel style={{ marginBottom: 10 }}>The claim</SectionLabel>
-        <h1
-          style={{
-            fontFamily: SERIF,
-            fontSize: 22,
-            fontWeight: 600,
-            color: COLORS.dark,
-            lineHeight: 1.35,
-            margin: "0 0 16px",
-          }}
-        >
-          "{topic.claim}"
-        </h1>
-        <ListenButton topic={topic} />
-        {aiOn && <RewriteTools key={topic.id} target={{ claim: topic.id }} />}
-        {topic.checkedBy === "ai_checker" && (
-          <div
-            role="note"
-            style={{ display: "flex", alignItems: "flex-start", gap: 8, background: COLORS.infoBg, border: `1px solid ${COLORS.infoLine}`, borderRadius: 10, padding: "10px 14px", marginBottom: 16 }}
-          >
-            <Bot size={16} color={COLORS.infoText} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
-            <span style={{ fontFamily: SANS, fontSize: 13, color: COLORS.infoText, lineHeight: 1.5 }}>
-              <strong>Summarized by AI</strong> from the sources listed below. A second AI checked every sentence against those sources. No person reviewed it, so tap Report if anything looks wrong.
-            </span>
+      <div className="claim-layout">
+        <article style={{ minWidth: 0 }}>
+          <span className="meta">Medical claim</span>
+          <h1 className="claim-title">{topic.claim}</h1>
+          <div className="claim-tags">
+            <ReviewedBy topic={topic} />
+            {topic.reviewedOn && <span className="meta">Last reviewed {formatDate(topic.reviewedOn)}</span>}
           </div>
-        )}
+          {topic.checkedBy === "ai_checker" && (
+            <div role="note" className="ai-card" style={{ display: "flex", gap: 10, marginBottom: 16, fontSize: 14, lineHeight: 1.55, color: COLORS.body }}>
+              <Bot size={18} color={COLORS.infoText} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+              <span>
+                <strong>Summarized by AI</strong> from the sources listed below. A second AI checked every sentence against those sources. No person reviewed it, so tap Report if anything looks wrong.
+              </span>
+            </div>
+          )}
 
-        <div
-          style={{
-            background: COLORS.white,
-            border: `1.5px solid ${colors.line}`,
-            borderRadius: 12,
-            padding: "14px 16px",
-            marginBottom: 16,
-          }}
-        >
-          <EvidenceMeter level={topic.verdict} />
-          <button
-            onClick={onOpenHowWeRate}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 2,
-              marginTop: 4,
-              padding: 0,
-              minHeight: 44,
-              background: "none",
-              border: "none",
-              cursor: "pointer",
-              fontFamily: SANS,
-              fontSize: 12.5,
-              fontWeight: 600,
-              color: COLORS.teal,
-            }}
-          >
-            What does this rating mean? <ChevronRight size={14} aria-hidden="true" />
-          </button>
-        </div>
+          <RatingPanel level={topic.verdict} onOpenHowWeRate={onOpenHowWeRate} />
 
-        {topic.caution && (
-          <div
-            role="note"
-            style={{
-              display: "flex",
-              alignItems: "flex-start",
-              gap: 8,
-              background: COLORS.warnBg,
-              border: `1px solid ${COLORS.warnLine}`,
-              borderRadius: 10,
-              padding: "12px 14px",
-              marginBottom: 22,
-            }}
-          >
-            <AlertTriangle size={16} color={COLORS.rust} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
-            <span style={{ fontFamily: SANS, fontSize: 13, color: COLORS.warnText, lineHeight: 1.5 }}>
-              <span className="sr-only">Safety warning: </span>
-              {topic.caution}
-            </span>
-          </div>
-        )}
-
-        <h2 className="section-heading">What the evidence says</h2>
-        <p style={{ fontFamily: SANS, fontSize: 15, lineHeight: 1.65, color: COLORS.body, margin: "0 0 26px" }}>
-          {topic.explanation}
-        </p>
-
-        {(topic.limitations || topic.wouldChange) && (
-          <div
-            style={{
-              background: COLORS.white,
-              border: `1px solid ${COLORS.border}`,
-              borderRadius: 12,
-              padding: "14px 16px",
-              margin: "0 0 26px",
-              display: "flex",
-              flexDirection: "column",
-              gap: 14,
-            }}
-          >
-            {topic.limitations && (
-              <div>
-                <h2 className="section-heading" style={{ color: colors.text, marginBottom: 5 }}>
-                  Limitations
-                </h2>
-                <div style={{ fontFamily: SANS, fontSize: 14, lineHeight: 1.55, color: COLORS.body }}>
-                  {topic.limitations}
-                </div>
+          <Part id="answer" title="Simple explanation">
+            <p className="lead">{topic.short}</p>
+            {topic.caution && (
+              <div role="note" style={{ display: "flex", gap: 10, background: COLORS.warnBg, border: `1px solid ${COLORS.warnLine}`, borderRadius: 14, padding: "14px 16px", marginBottom: 14 }}>
+                <AlertTriangle size={18} color={COLORS.rust} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+                <span style={{ fontSize: 14.5, color: COLORS.warnText, lineHeight: 1.55 }}>
+                  <span className="sr-only">Safety warning: </span>
+                  {topic.caution}
+                </span>
               </div>
             )}
-            {topic.wouldChange && (
-              <div>
-                <h2 className="section-heading" style={{ color: colors.text, marginBottom: 5 }}>
-                  What would change this conclusion
-                </h2>
-                <div style={{ fontFamily: SANS, fontSize: 14, lineHeight: 1.55, color: COLORS.body }}>
-                  {topic.wouldChange}
-                </div>
-              </div>
+            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: 8 }}>
+              <ListenButton topic={topic} />
+              {aiOn && <RewriteTools key={topic.id} target={{ claim: topic.id }} />}
+            </div>
+          </Part>
+
+          <Part id="research" title="What the research says">
+            <p>{topic.explanation}</p>
+          </Part>
+
+          <Part id="evidence" title="Supporting evidence">
+            {kinds.length > 0 ? (
+              <ul className="card study-kinds" aria-label="Studies behind this rating">
+                {kinds.map((k) => <li key={k.type}><b>{k.count}</b><span style={{ fontWeight: 600, color: COLORS.dark }}>{k.name}</span><br />{k.means}</li>)}
+              </ul>
+            ) : (
+              <p>This rating rests on {topic.sources.length === 1 ? "the source" : `the ${topic.sources.length} sources`} listed below.</p>
             )}
-          </div>
-        )}
+            <ClaimResearch topic={topic} saved={saved} onToggleSave={onToggleSave} />
+          </Part>
 
-        <h2 className="section-heading" style={{ marginBottom: 10 }}>
-          Sources
-        </h2>
-        {topic.sources.map((s, i) => (
-          <SourceLink key={i} source={s} />
-        ))}
+          <Part id="references" title="Scientific references">
+            <References sources={topic.sources} key={topic.id} />
+          </Part>
 
-        <p style={{ fontFamily: SANS, fontSize: 12.5, lineHeight: 1.5, color: COLORS.muted, margin: "14px 0 0" }}>
-          {reviewLabel(topic)}
-          {topic.reviewedOn ? ` · Last reviewed ${formatDate(topic.reviewedOn)}` : ""}
-        </p>
-        {topic.sources.some((s) => s.pmid) && (
-          <p style={{ fontFamily: SANS, fontSize: 12, color: COLORS.muted, margin: "6px 0 0" }}>
-            Study details from PubMed, courtesy of the U.S. National Library of Medicine.
-          </p>
-        )}
-        <ReportButton claimId={topic.id} />
-        <RelatedClaims topic={topic} topics={topics} onOpenTopic={onOpenTopic} />
-        <Disclaimer />
+          {(topic.limitations || topic.wouldChange) && (
+            <Part id="limits" title="Limits and uncertainties">
+              <div className="card limits">
+                {topic.limitations && <div><CircleAlert size={19} aria-hidden="true" /><h3>What to keep in mind</h3><p>{topic.limitations}</p></div>}
+                {topic.wouldChange && <div><RefreshCw size={18} aria-hidden="true" /><h3>What would change this rating</h3><p>{topic.wouldChange}</p></div>}
+              </div>
+            </Part>
+          )}
+
+          <ReportButton claimId={topic.id} />
+          {/* Other checked claims that share words with this one. Worked out on the device, no AI, free. */}
+          {related.length > 0 && (
+            <section aria-labelledby="related-title" className="page-section" style={{ marginTop: 32 }}>
+              <h2 id="related-title">Related claims</h2>
+              {related.map((t) => <ClaimRow key={t.id} topic={t} onOpen={onOpenTopic} />)}
+            </section>
+          )}
+          <Disclaimer />
+        </article>
+
+        <aside className="claim-side">
+          <nav aria-label="On this page">
+            <p className="meta" style={{ margin: "0 0 10px" }}>On this page</p>
+            {parts.map(([id, title]) => <button key={id} type="button" onClick={() => jumpTo(id)}>{title}</button>)}
+          </nav>
+        </aside>
       </div>
     </div>
-  );
-}
-
-// Other reviewed claims that share words with this one. Worked out on the device, no AI, free.
-function RelatedClaims({ topic, topics, onOpenTopic }) {
-  if (!onOpenTopic) return null;
-  const related = relatedClaims(topics, `${topic.claim} ${(topic.aliases || []).join(" ")}`, topic.id, 3);
-  if (!related.length) return null;
-  return (
-    <section aria-labelledby="related-title" style={{ marginTop: 22 }}>
-      <h2 id="related-title" className="section-heading" style={{ marginBottom: 10 }}>Related claims</h2>
-      {related.map((t) => <ClaimRow key={t.id} topic={t} onOpen={onOpenTopic} />)}
-    </section>
   );
 }

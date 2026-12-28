@@ -28,10 +28,7 @@
         </activity>
 
         <!-- Home screen widget: claim of the day and a search button -->
-        <receiver
-            android:name=".ClaimWidget"
-            android:label="@string/widget_name"
-            android:exported="false">
+        <receiver android:name=".ClaimWidget" android:label="@string/widget_name" android:exported="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

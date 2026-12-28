@@ -13,12 +13,10 @@
 // Every draft waits in Review > Drafts for a team member, unless the nightly job's auto-publish
 // switch is on (AI_CRON_AUTO_PUBLISH, off by default, see api/cron-draft.ts).
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { draftClaim, readers } from "./agent.js";
-import { findDirectEvidence } from "./quicklinks.js";
+import { draftFromEvidence } from "./evidence-draft.js";
 import { knownClaims, remember, type Known } from "./dedupe.js";
 import { saveAgentDraft } from "./drafts.js";
 import { friendlyGeminiError, isDailyLimit, isRateLimit, type GenFn } from "./gemini.js";
-import { makeFindSites } from "./sites.js";
 import { checkAndFix } from "./repair.js";
 
 export const IDEA_LIST_RUN = "idea list";
@@ -150,11 +148,13 @@ export function makeDraftJob(admin: SupabaseClient, gen: GenFn, startedBy: strin
         await log(claim, STARTED, 0);
       }
       try {
-        const d = await draftClaim(claim, { ...readers(gen), findSites: makeFindSites(null), findDirect: (c) => findDirectEvidence(c), codeSearchOnly: true, skipThin: true });
+        const d = await draftFromEvidence(claim, { gen, admin, skipThin: true });
         cost = d.cost_usd;
         if (d.status !== "ai_draft") {
           // Questions that need a qualified person go to the team's Requests, like a person's search would.
           if (d.status === "team_only") await admin.from("claim_requests").insert({ user_id: userId, claim_text: claim });
+          // The search didn't finish. That's a busy database, not an answer, so another run tries again.
+          if (d.status === "incomplete_search") throw new Error(d.problems?.join(" ") || "The search didn't finish.");
           const outcome = d.status === "team_only" ? "sent to the team's Requests" : `no draft: ${String(d.status).replaceAll("_", " ")}`;
           await log(claim, outcome, cost, d.problems?.join(" "));
           return { cost_usd: cost, outcome };

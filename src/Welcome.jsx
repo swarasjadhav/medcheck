@@ -2,9 +2,10 @@
 // and never again after it's finished or skipped. It doesn't block links people share to a claim.
 // Five short steps, each with an animated illustration (drawn in code, see .wt-* in index.css).
 import React, { useEffect, useRef, useState } from "react";
-import { ChevronLeft, Apple, Pill, Moon, Dumbbell, Search, Smartphone, BadgeCheck, ImageUp, Flame, Sparkles } from "lucide-react";
+import { ChevronLeft, Apple, Pill, Moon, Dumbbell, Search, Smartphone, BadgeCheck, Flame, ScanSearch, Sparkles } from "lucide-react";
 import { EVIDENCE_LEVELS, LEVEL_THEMES } from "./evidence-levels.js";
-import { SANS, SERIF } from "./ui.jsx";
+import { useAiAnswersOn } from "./AiAnswer.jsx";
+import { SANS } from "./ui.jsx";
 
 const KEY = "medcheck.welcomed.v1";
 
@@ -16,8 +17,6 @@ export function shouldShowWelcome(screen, storage = globalThis.localStorage) {
     return false;
   }
 }
-
-const GOLD = "#E9C46A";
 
 /* ---------- Illustrations ---------- */
 
@@ -34,13 +33,13 @@ function RisingBars() {
       {bars.map(({ Icon, level, h }, i) => (
         <div key={level} className="wt-bar-col" style={{ animationDelay: `${0.15 + i * 0.12}s` }}>
           <span className="wt-bar-icon" style={{ background: LEVEL_THEMES[level].barOnDark, animationDelay: `${0.5 + i * 0.12}s` }}>
-            <Icon size={15} color="#142228" strokeWidth={2.4} />
+            <Icon size={15} color="var(--w-on-accent)" strokeWidth={2.4} />
           </span>
           <span
             className="wt-bar"
             style={{
               height: h,
-              background: `linear-gradient(180deg, ${LEVEL_THEMES[level].barOnDark} 0%, ${LEVEL_THEMES[level].dark[1]} 100%)`,
+              background: `linear-gradient(180deg, ${LEVEL_THEMES[level].barOnDark} 0%, ${EVIDENCE_LEVELS[level].color} 100%)`,
               animationDelay: `${0.15 + i * 0.12}s`,
             }}
           />
@@ -75,21 +74,24 @@ function Loop() {
   );
 }
 
+// Real claims with the ratings MedCheck gives them (tests/pages.test.ts checks they still match).
+export const DEMO_POSTS = [
+  { id: "vitamin-c-colds", text: "Vitamin C prevents colds", level: "contradicts" },
+  { id: "mouth-taping-sleep", text: "Mouth taping helps you sleep", level: "unclear" },
+  { id: "exercise-depression", text: "Exercise helps treat depression", level: "strong" },
+];
+export const DEMO_ANSWER = { id: "knuckle-cracking-arthritis", question: "Does cracking your knuckles cause arthritis?", level: "contradicts", short: "Studies comparing crackers to non-crackers find no difference." };
+
 // The same posts before and after MedCheck.
 function BeforeAfter() {
-  const posts = [
-    { text: "Cold showers boost immunity", level: "limited" },
-    { text: "Wet hair gives you a cold", level: "contradicts" },
-    { text: "Exercise lifts your mood", level: "strong" },
-  ];
   const phone = (after) => (
     <div className={`wt-phone ${after ? "wt-after" : "wt-before"}`}>
-      {posts.map((p, i) => (
+      {DEMO_POSTS.map((p, i) => (
         <div key={p.text} className="wt-post" style={{ animationDelay: `${0.2 + i * 0.12 + (after ? 0.5 : 0)}s` }}>
           <span className="wt-post-text">{p.text}</span>
           {after ? (
             <span className="wt-chip" style={{ background: LEVEL_THEMES[p.level].barOnDark }}>
-              {EVIDENCE_LEVELS[p.level].verdict}
+              {EVIDENCE_LEVELS[p.level].label}
             </span>
           ) : (
             <span className="wt-chip wt-chip-q">???</span>
@@ -107,23 +109,23 @@ function BeforeAfter() {
       <span className="wt-ba-arrow">→</span>
       <div>
         {phone(true)}
-        <div className="wt-ba-label" style={{ color: GOLD }}>with MedCheck</div>
+        <div className="wt-ba-label" style={{ color: "var(--w-accent)" }}>with MedCheck</div>
       </div>
     </div>
   );
 }
 
-// A question, then an answer that types itself in, plus a screenshot chip.
-function AskDemo() {
+// A question, then its rating and answer typing in, then a look inside at the studies.
+function SearchDemo() {
   return (
     <div className="wt-ask" aria-hidden="true">
-      <div className="wt-bubble wt-q">Does coffee stunt your growth?</div>
+      <div className="wt-bubble wt-q">{DEMO_ANSWER.question}</div>
       <div className="wt-bubble wt-a">
-        <span className="wt-a-chip" style={{ background: LEVEL_THEMES.contradicts.barOnDark }}>False</span>
-        <span className="wt-typing">No good study shows it. 3 sources from PubMed and the NIH.</span>
+        <span className="wt-a-chip" style={{ background: LEVEL_THEMES[DEMO_ANSWER.level].barOnDark }}>{EVIDENCE_LEVELS[DEMO_ANSWER.level].label}</span>
+        <span className="wt-typing">{DEMO_ANSWER.short}</span>
       </div>
       <div className="wt-bubble wt-shot">
-        <ImageUp size={16} /> Checking a screenshot…
+        <ScanSearch size={16} /> Evidence X-Ray: see the studies
         <span className="wt-scan" />
       </div>
     </div>
@@ -140,7 +142,7 @@ function StreakDemo() {
   return (
     <div className="wt-streak" aria-hidden="true">
       <div className="wt-streak-top">
-        <span style={{ fontFamily: SERIF, fontSize: 17 }}>Your progress</span>
+        <span style={{ fontFamily: SANS, fontWeight: 600, fontSize: 16 }}>Your progress</span>
         <span className="wt-flame"><Flame size={13} /> 7 days</span>
       </div>
       <div className="wt-streak-stats">
@@ -149,7 +151,7 @@ function StreakDemo() {
       </div>
       <div className="wt-grid">
         {cells.map((v, i) => (
-          <span key={i} style={{ background: v ? `rgba(233,196,106,${0.25 + v * 0.75})` : "rgba(244,239,230,0.07)", animationDelay: `${(i % 10) * 0.05 + Math.floor(i / 10) * 0.03}s` }} />
+          <span key={i} style={{ background: v ? `rgba(var(--w-accent-rgb), ${0.25 + v * 0.75})` : "rgba(var(--w-ink-rgb), 0.07)", animationDelay: `${(i % 10) * 0.05 + Math.floor(i / 10) * 0.03}s` }} />
         ))}
       </div>
     </div>
@@ -178,20 +180,21 @@ const STEPS = [
     next: "Next",
   },
   {
-    title: <>Ask <em>anything</em>. Upload a screenshot.</>,
-    sub: "Answers come only from PubMed and trusted health sites like the CDC, NHS and Mayo Clinic. AI help is always labeled.",
-    art: AskDemo,
+    title: <>Look up <em>anything</em> you've heard.</>,
+    sub: "Get the rating and a short answer. If we haven't rated it yet, MedCheck searches PubMed and other research databases and shows you the studies.",
+    art: SearchDemo,
     next: "Next",
   },
   {
     title: <>Learn it, and <em>keep</em> it.</>,
-    sub: "Build a streak with the daily quiz and watch your progress add up on the Saved tab.",
+    sub: "Build a streak with the daily quiz and watch your progress add up in Saved.",
     art: StreakDemo,
     next: "Let's start",
   },
 ];
 
 export default function Welcome({ onDone, onAsk }) {
+  const aiOn = useAiAnswersOn();
   const [step, setStep] = useState(0);
   const heading = useRef(null);
   const last = step === STEPS.length - 1;
@@ -249,12 +252,9 @@ export default function Welcome({ onDone, onAsk }) {
             {last && <Sparkles size={16} aria-hidden="true" style={{ marginRight: 6, verticalAlign: -2 }} />}
             {next}
           </button>
-          {last && (
-            <button className="welcome-secondary" onClick={() => finish(onAsk)}>
-              Ask a question first
-            </button>
-          )}
-          <p style={{ fontFamily: SANS, fontSize: 12, color: "rgba(244,239,230,0.55)", textAlign: "center", margin: "12px 0 0" }}>
+          {/* Ask only gives full answers while AI is on, so it's only offered here then. */}
+          {last && aiOn && <button className="welcome-secondary" onClick={() => finish(onAsk)}>Ask a question first</button>}
+          <p style={{ fontFamily: SANS, fontSize: 12, color: "rgba(var(--w-ink-rgb), 0.55)", textAlign: "center", margin: "12px 0 0" }}>
             MedCheck is for learning, not medical advice.
           </p>
         </div>

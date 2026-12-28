@@ -3,18 +3,16 @@
 import React, { useEffect, useState } from "react";
 import { Flame } from "lucide-react";
 import { heatmap, lastWeek, readActivity, streak, totals } from "./lib/activity.js";
-import { SANS, SERIF } from "./ui.jsx";
+import { COLORS, SANS } from "./ui.jsx";
 
-const INK = "#F4EFE6";
-const DIM = "rgba(244,239,230,0.6)";
-const GOLD = "#E9C46A";
-const MINT = "#6FC2AF";
+const READ = "var(--c-primary)";
+const QUIZ = "var(--c-signal)";
 
 function Stat({ label, value }) {
   return (
     <div style={{ flex: 1, minWidth: 0 }}>
-      <div style={{ fontFamily: SANS, fontSize: 10, fontWeight: 700, letterSpacing: 0.8, color: DIM, textTransform: "uppercase" }}>{label}</div>
-      <div style={{ fontFamily: SERIF, fontSize: 26, fontWeight: 600, color: INK, lineHeight: 1.2 }}>{value}</div>
+      <div style={{ fontFamily: SANS, fontSize: 13, color: COLORS.muted }}>{label}</div>
+      <div style={{ fontFamily: SANS, fontSize: 28, fontWeight: 700, letterSpacing: -0.8, fontVariantNumeric: "tabular-nums", color: COLORS.dark, lineHeight: 1.2 }}>{value}</div>
     </div>
   );
 }
@@ -29,11 +27,11 @@ function WeekChart({ week }) {
         const isToday = i === week.length - 1;
         return (
           <div key={d.day} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
-            <div style={{ height: 76, width: "100%", display: "flex", flexDirection: "column", justifyContent: "flex-end", borderRadius: 6, background: "rgba(244,239,230,0.06)", overflow: "hidden" }}>
-              <div className="grow-bar" style={{ height: quizH, background: GOLD, animationDelay: `${i * 60}ms` }} />
-              <div className="grow-bar" style={{ height: readH, background: MINT, animationDelay: `${i * 60}ms` }} />
+            <div style={{ height: 76, width: "100%", display: "flex", flexDirection: "column", justifyContent: "flex-end", gap: 2, borderRadius: 8, background: COLORS.chip, overflow: "hidden" }}>
+              <div className="grow-bar" style={{ height: quizH, background: QUIZ, animationDelay: `${i * 60}ms` }} />
+              <div className="grow-bar" style={{ height: readH, background: READ, animationDelay: `${i * 60}ms` }} />
             </div>
-            <span style={{ fontFamily: SANS, fontSize: 10.5, fontWeight: isToday ? 800 : 500, color: isToday ? INK : DIM }}>{d.label}</span>
+            <span style={{ fontFamily: SANS, fontSize: 11.5, fontWeight: isToday ? 800 : 500, color: isToday ? COLORS.dark : COLORS.muted }}>{d.label}</span>
           </div>
         );
       })}
@@ -42,7 +40,7 @@ function WeekChart({ week }) {
 }
 
 function Heatmap({ weeks }) {
-  const shade = (n) => (n === 0 ? "rgba(244,239,230,0.07)" : n < 2 ? "rgba(233,196,106,0.35)" : n < 5 ? "rgba(233,196,106,0.65)" : GOLD);
+  const shade = (n) => (n === 0 ? COLORS.chip : `color-mix(in srgb, ${READ} ${n < 2 ? 35 : n < 5 ? 65 : 100}%, ${COLORS.white})`);
   return (
     <div style={{ display: "flex", gap: 3 }}>
       {weeks.map((col, w) => (
@@ -77,22 +75,14 @@ export default function ProgressCard() {
   return (
     <section
       aria-labelledby="progress-title"
-      className="progress-card"
-      style={{
-        borderRadius: 20,
-        padding: "18px 18px 16px",
-        marginBottom: 20,
-        color: INK,
-        background: "radial-gradient(120% 90% at 100% 0%, rgba(233,196,106,0.16) 0%, rgba(233,196,106,0) 55%), linear-gradient(160deg, #1F3A40 0%, #142228 100%)",
-        boxShadow: "0 12px 30px rgba(20,34,40,0.28)",
-      }}
+      className="card progress-card"
     >
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
-        <h2 id="progress-title" style={{ fontFamily: SERIF, fontSize: 20, fontWeight: 600, margin: 0 }}>
-          Your <em style={{ color: GOLD }}>progress</em>
+        <h2 id="progress-title" style={{ fontFamily: SANS, fontSize: 18, fontWeight: 700, letterSpacing: -0.4, margin: 0 }}>
+          Your progress
         </h2>
         <span
-          style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "5px 10px", borderRadius: 999, background: days ? "rgba(233,196,106,0.18)" : "rgba(244,239,230,0.08)", fontFamily: SANS, fontSize: 12.5, fontWeight: 700, color: days ? GOLD : DIM }}
+          style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "5px 10px", borderRadius: 999, background: days ? COLORS.selected : COLORS.chip, fontFamily: SANS, fontSize: 12.5, fontWeight: 700, color: days ? COLORS.primary : COLORS.muted }}
         >
           <Flame size={14} aria-hidden="true" />
           {days} day{days === 1 ? "" : "s"} in a row
@@ -106,22 +96,22 @@ export default function ProgressCard() {
       </div>
 
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 8 }}>
-        <span style={{ fontFamily: SANS, fontSize: 12, fontWeight: 700, color: INK }}>This week</span>
-        <span style={{ fontFamily: SANS, fontSize: 11.5, color: DIM }}>
-          <span style={{ color: MINT }}>●</span> read <span style={{ color: GOLD, marginLeft: 6 }}>●</span> quiz
+        <span style={{ fontFamily: SANS, fontSize: 13.5, fontWeight: 700, color: COLORS.dark }}>This week</span>
+        <span style={{ fontFamily: SANS, fontSize: 12.5, color: COLORS.muted }}>
+          <span style={{ color: READ }}>●</span> read <span style={{ color: QUIZ, marginLeft: 6 }}>●</span> quiz
         </span>
       </div>
       <div role="img" aria-label={`This week: ${weekCount} claims read or quiz answers.`}>
         <WeekChart week={week} />
       </div>
 
-      <div style={{ fontFamily: SANS, fontSize: 12, fontWeight: 700, color: INK, margin: "16px 0 8px" }}>Last 12 weeks</div>
+      <div style={{ fontFamily: SANS, fontSize: 13.5, fontWeight: 700, color: COLORS.dark, margin: "16px 0 8px" }}>Last 12 weeks</div>
       <div role="img" aria-label="Grid of the days you checked claims in the last 12 weeks.">
         <Heatmap weeks={heatmap(activity)} />
       </div>
 
       {t.read + t.quiz === 0 && (
-        <p style={{ fontFamily: SANS, fontSize: 12.5, color: DIM, margin: "12px 0 0", lineHeight: 1.5 }}>
+        <p style={{ fontFamily: SANS, fontSize: 12.5, color: COLORS.muted, margin: "12px 0 0", lineHeight: 1.5 }}>
           Open a claim or play the quiz to start your streak. Progress stays on this device.
         </p>
       )}

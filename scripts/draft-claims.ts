@@ -15,9 +15,7 @@
 // At most 50 claims a run.
 // Claims MedCheck already has (published, or a draft that wasn't rejected) are skipped for free.
 import { readFile } from "node:fs/promises";
-import { draftClaim, readers } from "../api/_lib/agent.js";
-import { findDirectEvidence } from "../api/_lib/quicklinks.js";
-import { makeFindSites } from "../api/_lib/sites.js";
+import { draftFromEvidence } from "../api/_lib/evidence-draft.js";
 import { saveAgentDraft } from "../api/_lib/drafts.js";
 import { gate } from "../api/_lib/safety.js";
 import { isKnown, knownClaims, remember } from "../api/_lib/dedupe.js";
@@ -48,7 +46,7 @@ async function main() {
     if (isKnown(known, g.text)) { console.log(`ALREADY HAVE IT: ${g.text}`); continue; }
     remember(known, g.text);
     try {
-      const drafted = await draftClaim(g.text, { ...readers(client), findSites: makeFindSites(null), findDirect: (c) => findDirectEvidence(c), codeSearchOnly: true });
+      const drafted = await draftFromEvidence(g.text, { gen: client, admin });
       spent += drafted.cost_usd;
       if (drafted.status !== "ai_draft") {
         console.log(`NO DRAFT (${drafted.status}${drafted.category ? `, ${drafted.category}` : ""}): ${g.text}`);

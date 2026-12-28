@@ -13,7 +13,7 @@
 // never gives a rating or advice. A fact is always a claim the team already approved.
 // The chat has no memory between questions on purpose: each question is checked on its own.
 import React, { useEffect, useRef, useState } from "react";
-import { Bot, Send } from "lucide-react";
+import { Activity, ArrowUp, BadgeCheck, Bot, CupSoda, Lightbulb, MessageCircleQuestion, RotateCcw, Sparkles } from "lucide-react";
 import { callApi } from "../lib/api.js";
 import { sameClaims } from "../lib/search.js";
 import { smallTalk, claimProblem } from "../lib/small-talk.js";
@@ -22,9 +22,14 @@ import { AnswerBody, ConsentBox, agreeToAi, useAiAnswersOn } from "../AiAnswer.j
 import ScreenshotCheck from "../ScreenshotCheck.jsx";
 import { SAFE_SOURCE_LINK, SourceList } from "../SourceResults.jsx";
 import { DigestView } from "../ResearchSummary.jsx";
-import { COLORS, CREAM, SANS, ClaimRow, ScreenTitle, Verdict, secondaryButton } from "../ui.jsx";
+import { COLORS, ClaimRow, ScreenTitle, primaryButton, secondaryButton } from "../ui.jsx";
 
-const STARTERS = ["Hi!", "Tell me a health fact", "Does cracking your knuckles cause arthritis?", "Is sugar bad for kids' behavior?", "Do energy drinks dehydrate you?"];
+const STARTERS = [
+  { text: "Tell me a health fact", Icon: Lightbulb },
+  { text: "Does cracking your knuckles cause arthritis?", Icon: Activity },
+  { text: "Is sugar bad for kids' behavior?", Icon: MessageCircleQuestion },
+  { text: "Do energy drinks dehydrate you?", Icon: CupSoda },
+];
 const NOT_COVERED = "The trusted sources didn't give me a checked answer for this one, and I'd rather be honest than guess.";
 // The instant links only ever point at MedlinePlus and PubMed.
 const SAFE_LINK = SAFE_SOURCE_LINK;
@@ -60,7 +65,7 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, o
       if (digest.status === "digest" || digest.status === "not_enough") {
         links = [];
         // No study tests the claim itself: there's nothing to rate, so the slow rating isn't started.
-        const rate = digest.status === "digest" && digest.direct_count > 0;
+        const rate = digest.status === "digest" && digest.direct_count > 0 && !digest.incomplete;
         replace(id, { kind: "links", links, digest, pending: rate });
         ready();
         if (!rate) return;
@@ -72,6 +77,7 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, o
         replace(id, { kind: "text", text: digest.message });
         return;
       } else if (digest.status !== "advice") {
+        // A dose or emergency message, or a search that didn't finish.
         replace(id, { kind: "ai", out: digest });
         return;
       }
@@ -208,25 +214,38 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, o
   }, [user, aiOn, busy, messages]);
 
   return (
-    <div style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0, background: COLORS.bg }}>
-      <div style={{ flex: 1, overflowY: "auto", padding: "20px 20px 8px" }}>
-        <ScreenTitle title={`Ask ${ASSISTANT_NAME}`} subtitle={`${ASSISTANT_NAME} is ${ASSISTANT_TAGLINE}. Say hi, or ask about a health claim you've heard. Answers come only from reviewed claims, research databases and trusted health sites, always with links.`} />
-        {messages.length === 0 && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 12 }}>
-            {STARTERS.map((s) => (
-              <button key={s} onClick={() => send(s)} style={{ ...secondaryButton, textAlign: "left", minHeight: 44 }}>{s}</button>
-            ))}
+    <div className="chat">
+      <div className="page">
+        {messages.length === 0 ? (
+          <>
+            <ScreenTitle title={`Ask ${ASSISTANT_NAME}`} subtitle={`${ASSISTANT_NAME} is ${ASSISTANT_TAGLINE}. Ask about a health claim you've heard.`} />
+            <div className="starter-grid">
+              {STARTERS.map(({ text: t, Icon }) => (
+                <button key={t} type="button" className="card" onClick={() => send(t)}><Icon size={20} strokeWidth={1.9} aria-hidden="true" />{t}</button>
+              ))}
+            </div>
+            <div className="card who" style={{ gridTemplateColumns: "1fr" }}>
+              <div><span className="tag team"><BadgeCheck size={16} aria-hidden="true" /> Checked claims first</span><p>If our team has rated it, you get that rating and its sources.</p></div>
+              {aiOn
+                ? <div><span className="ai-tag"><Bot size={14} aria-hidden="true" /> Then an AI summary</span><p>It's written only from the studies found, with numbered sources, and always labeled.</p></div>
+                : <div><span className="tag"><Sparkles size={15} aria-hidden="true" /> Then the research</span><p>If we haven't, {ASSISTANT_NAME} searches PubMed and trusted health sites and gives you the links.</p></div>}
+            </div>
+          </>
+        ) : (
+          <div className="section-row" style={{ marginBottom: 14 }}>
+            <h1 style={{ margin: 0, fontSize: 18, letterSpacing: -0.35 }}>Ask {ASSISTANT_NAME}</h1>
+            <button type="button" className="text-button" disabled={busy} onClick={() => setMessages([])}><RotateCcw size={15} aria-hidden="true" /> New chat</button>
           </div>
         )}
-        <ol aria-label="Conversation" aria-live="polite" style={{ listStyle: "none", padding: 0, margin: 0 }}>
+        <ol aria-label="Conversation" aria-live="polite" className="chat-list">
           {messages.map((m) => (
-            <li key={m.id} style={{ display: "flex", justifyContent: m.from === "you" ? "flex-end" : "flex-start", marginBottom: 12 }}>
+            <li key={m.id} className={m.from === "you" ? "you" : undefined}>
               {m.from === "you" ? (
-                <div style={{ maxWidth: "85%", background: COLORS.bubble, color: CREAM, borderRadius: "16px 16px 4px 16px", padding: "10px 14px", fontFamily: SANS, fontSize: 15 }}>
-                  <span className="sr-only">You asked: </span>{m.text}
-                </div>
+                <div><span className="sr-only">You asked: </span>{m.text}</div>
               ) : (
-                <div style={{ width: "100%", background: COLORS.white, border: `1px solid ${COLORS.border}`, borderRadius: "16px 16px 16px 4px", padding: "12px 14px", fontFamily: SANS, fontSize: 14.5, color: COLORS.dark }}>
+                <>
+                <span className="sage" aria-hidden="true"><Sparkles size={17} /></span>
+                <div className="card reply">
                   <span className="sr-only">{ASSISTANT_NAME}: </span>
                   <BotReply m={m} {...{ topics, user, onOpenTopic, onGoToAccount, busy }} onOffer={onOffer} onAsk={send} onAgree={async () => {
                     try {
@@ -238,32 +257,23 @@ export default function ChatScreen({ topics, onOpenTopic, user, onGoToAccount, o
                     }
                   }} onCancel={() => replace(m.id, { kind: "text", text: "OK, nothing was sent to the AI." })} />
                 </div>
+                </>
               )}
             </li>
           ))}
         </ol>
         <div ref={end} />
       </div>
-      <form
-        onSubmit={(e) => { e.preventDefault(); send(text); }}
-        style={{ borderTop: `1px solid ${COLORS.border}`, background: COLORS.white, padding: "10px 12px", display: "flex", gap: 8, alignItems: "flex-end" }}
-      >
-        <ScreenshotCheck compact aiOn={aiOn} user={user} onGoToAccount={onGoToAccount} onPick={send} />
-        <label htmlFor="chat-input" className="sr-only">Your question</label>
-        <input
-          id="chat-input"
-          ref={input}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder={`Say hi to ${ASSISTANT_NAME} or ask about a health claim`}
-          maxLength={200}
-          autoComplete="off"
-          enterKeyHint="send"
-          style={{ flex: 1, minWidth: 0, minHeight: 44, border: `1px solid ${COLORS.border}`, borderRadius: 999, padding: "0 16px", fontFamily: SANS, fontSize: 16, color: COLORS.dark, background: COLORS.bg }}
-        />
-        <button type="submit" aria-label="Send" disabled={busy || !text.trim()} style={{ width: 44, height: 44, flexShrink: 0, borderRadius: 999, border: "none", background: COLORS.teal, color: COLORS.white, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", opacity: busy || !text.trim() ? 0.6 : 1 }}>
-          <Send size={18} aria-hidden="true" />
-        </button>
+      <form onSubmit={(e) => { e.preventDefault(); send(text); }} className="composer">
+        <div className="search-box">
+          {aiOn && <ScreenshotCheck compact aiOn user={user} onGoToAccount={onGoToAccount} onPick={send} />}
+          <label htmlFor="chat-input" className="sr-only">Your question</label>
+          <input id="chat-input" ref={input} value={text} onChange={(e) => setText(e.target.value)} placeholder="Ask about a health claim" maxLength={200} autoComplete="off" enterKeyHint="send" style={{ paddingLeft: 8 }} />
+          <button type="submit" aria-label="Send" disabled={busy || !text.trim()} style={{ ...primaryButton, width: 46, height: 46, padding: 0, flexShrink: 0, opacity: busy || !text.trim() ? 0.45 : 1 }}>
+            <ArrowUp size={20} strokeWidth={2.4} aria-hidden="true" />
+          </button>
+        </div>
+        <p className="fine-print">For learning, not medical advice. {aiOn ? "AI can be wrong, so check the sources." : "Always read the sources."}</p>
       </form>
     </div>
   );
@@ -274,7 +284,7 @@ function BotReply({ m, topics, user, onOpenTopic, onGoToAccount, onAgree, onCanc
   const offers = m.offers?.length ? (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
       {m.offers.map((o) => (
-        <button key={o.action} disabled={busy} onClick={() => onOffer(o.action)} style={{ ...secondaryButton, minHeight: 40 }}>{o.label}</button>
+        <button key={o.action} disabled={busy} onClick={() => onOffer(o.action)} style={{ ...secondaryButton, minHeight: 44 }}>{o.label}</button>
       ))}
     </div>
   ) : null;
@@ -282,10 +292,8 @@ function BotReply({ m, topics, user, onOpenTopic, onGoToAccount, onAgree, onCanc
     return (
       <>
         <p style={{ margin: "0 0 10px" }}>{m.text}</p>
-        <p style={{ margin: "0 0 8px", fontWeight: 600 }}>{m.topic.claim}</p>
-        <Verdict level={m.topic.verdict} />
-        <p style={{ margin: "0 0 10px" }}>{m.topic.short}</p>
         {rows([m.topic])}
+        <p style={{ margin: "0 0 4px" }}>{m.topic.short}</p>
         {offers}
       </>
     );
@@ -301,8 +309,7 @@ function BotReply({ m, topics, user, onOpenTopic, onGoToAccount, onAgree, onCanc
   if (m.kind === "reviewed") {
     return (
       <>
-        <p style={{ margin: "0 0 10px" }}>Good news, our team has already checked this one!</p>
-        <Verdict level={m.results[0].verdict} />
+        <p style={{ margin: "0 0 12px", color: COLORS.dark, fontWeight: 600 }}>Good news, our team has already checked this one!</p>
         <p style={{ margin: "0 0 10px" }}>{m.results[0].short}</p>
         {rows(m.results)}
         <p style={{ margin: "6px 0 0", fontSize: 13, color: COLORS.muted }}>Tap the claim to see the evidence and sources.</p>
@@ -327,9 +334,11 @@ function BotReply({ m, topics, user, onOpenTopic, onGoToAccount, onAgree, onCanc
   }
   if (m.kind === "waiting") {
     return (
-      <p style={{ margin: 0, display: "flex", alignItems: "center", gap: 8 }}>
-        <Bot size={16} aria-hidden="true" /> Good question! Searching PubMed, Europe PMC, MedlinePlus and ClinicalTrials.gov…
-      </p>
+      <>
+        <p style={{ margin: "0 0 14px" }}>Good question! Searching PubMed, Europe PMC, MedlinePlus and ClinicalTrials.gov…</p>
+        <span className="skeleton" style={{ height: 13, width: "85%" }} />
+        <span className="skeleton" style={{ height: 13, width: "64%", marginTop: 10 }} />
+      </>
     );
   }
   if (m.kind === "links") return <QuickLinks m={m} topics={topics} onOpenTopic={onOpenTopic} onAsk={busy ? null : onAsk} />;
@@ -348,20 +357,20 @@ function QuickLinks({ m, topics, onOpenTopic, onAsk }) {
   if (m.digest) {
     return (
       <div>
-        {m.digest.status === "digest" ? <DigestView out={m.digest} onAsk={onAsk} /> : <p style={{ margin: "0 0 8px" }}>{m.digest.message}</p>}
+        {m.digest.status === "digest" ? <DigestView out={m.digest} onAsk={onAsk} claim={m.question} folds={!m.out?.answer} /> : <p style={{ margin: "0 0 8px" }}>{m.digest.message}</p>}
         {m.pending && (
           <p style={{ margin: "8px 0 0", display: "flex", alignItems: "center", gap: 8, ...muted }}>
             <Bot size={16} aria-hidden="true" /> I'm also working out a checked rating. That takes a few minutes, and you can keep chatting.
           </p>
         )}
-        {m.out && <AnswerBody out={m.out} query={m.question} topics={topics} onOpenTopic={onOpenTopic} />}
+        {m.out && <div style={{ marginTop: 24 }}><AnswerBody out={m.out} query={m.question} topics={topics} onOpenTopic={onOpenTopic} /></div>}
         {m.error && <p style={{ margin: 0 }}>{m.error}</p>}
       </div>
     );
   }
   return (
     <div>
-      <p style={{ margin: "0 0 8px" }}>
+      <p style={{ margin: "0 0 14px" }}>
         {m.links.length
           ? "MedCheck hasn't reviewed this claim yet, so there's no rating. Here's what trusted health sources have on it:"
           : "MedCheck hasn't reviewed this claim yet, and I didn't find a trusted page on it right away."}

@@ -29,7 +29,8 @@ import { knownClaims } from "./_lib/dedupe.js";
 import { GEMINI_PAUSED, teamAiReady, friendlyGeminiError, isDailyLimit, isGoogleServerError, isRateLimit, isTimeout, makeGen } from "./_lib/gemini.js";
 import { claudeReady } from "./_lib/claude.js";
 import { findPopularClaims, pagesForToday, parsePageList } from "./_lib/popular.js";
-import { adminClient, dailyBudgetUsd, isTeamMember, startPost, userFromRequest } from "./_lib/server.js";
+import { adminClient, isTeamMember, startPost, userFromRequest } from "./_lib/server.js";
+import { appBudgetUsd } from "./_lib/budget.js";
 import { EVAL_CASES } from "../src/lib/accuracy-score.js";
 
 export const config = { maxDuration: 300 };
@@ -66,7 +67,7 @@ async function batch(admin: SupabaseClient, req: VercelRequest, res: VercelRespo
   let popular: string[] = [];
   if (pickTopics(requests, [], known, count).length < count) {
     // Reading the pages is free; listing the beliefs is one small Gemini call per page.
-    const { data: allowed } = await admin.rpc("take_ai_quota", { p_user: null, p_user_limit: 0, p_budget_usd: dailyBudgetUsd() });
+    const { data: allowed } = await admin.rpc("take_ai_quota", { p_user: null, p_user_limit: 0, p_budget_usd: await appBudgetUsd(admin) });
     if (allowed === true) {
       const pages = pagesForToday(parsePageList((await lines("myth-pages.txt")).join("\n")), 2);
       const found = await findPopularClaims(makeGen(), pages).catch(() => ({ claims: [] as string[], cost_usd: 0 }));
@@ -96,7 +97,7 @@ async function accuracy(admin: SupabaseClient, req: VercelRequest, res: VercelRe
   try {
     // A practice retest sends back the PMIDs the earlier run found, so the claim is rated from the same studies.
     const raw = req.body?.pmids;
-    const pmids = Array.isArray(raw) ? raw.map(String).filter((p) => /^\d{1,9}$/.test(p)).slice(0, 25) : undefined;
+    const pmids = Array.isArray(raw) ? raw.map(String).filter((p) => /^\d{1,9}$/.test(p)).slice(0, 60) : undefined;
     const row = await runEvalCase(EVAL_CASES[index], makeGen(undefined, { retryBudgetMs: 150_000 }), { pmids });
     // The test's cost is recorded with the rest of the day's AI spending.
     await admin.rpc("add_ai_spend", { p_cost_usd: row.cost_usd });

@@ -10,19 +10,25 @@ import { EVAL_CASES, MIN_PASSED, TEAM_CASES, scoreEval } from "../lib/accuracy-s
 import { summaryContradictsRating } from "../lib/rating-check.js";
 import { sortForPublishAll } from "../lib/publish-all.js";
 import { clearProgress, loadLastRun, loadProgress, needsRetest, resultsText, retestAccuracy, runAccuracy, saveLastRun, saveProgress } from "../lib/accuracy-run.js";
-import { COLORS, LEVEL_COLORS, SANS, SERIF, ScreenTitle, primaryButton, secondaryButton } from "../ui.jsx";
+import PausedClaims from "../PausedClaims.jsx";
+import SubmittedClaims from "../SubmittedClaims.jsx";
+import { ResearchFolds, VerdictCard } from "../ResearchDetails.jsx";
+import { BackButton, COLORS, LEVEL_COLORS, SANS, SERIF, ScreenTitle, primaryButton, secondaryButton } from "../ui.jsx";
 
 const TABS = [
   { id: "add", label: "Add claims" },
   { id: "drafts", label: "Drafts" },
+  { id: "users", label: "From users" },
+  { id: "paused", label: "Paused claims" },
   { id: "requests", label: "Requests" },
   { id: "reports", label: "Reports" },
+  { id: "updates", label: "New research" },
   { id: "research", label: "Research" },
   { id: "volunteers", label: "Volunteers" },
   { id: "accuracy", label: "Accuracy test" },
 ];
 
-const card = { background: COLORS.white, border: `1px solid ${COLORS.border}`, borderRadius: 12, padding: 14, marginBottom: 12, fontFamily: SANS, fontSize: 14, color: COLORS.body };
+const card = { background: COLORS.white, boxShadow: "var(--shadow)", borderRadius: 16, padding: 14, marginBottom: 12, fontFamily: SANS, fontSize: 14, color: COLORS.body };
 const small = { fontSize: 12.5, color: COLORS.muted };
 
 function Message({ children, tone = "info" }) {
@@ -100,6 +106,8 @@ function DraftCard({ draft, me, onChanged }) {
       <h3 style={{ fontFamily: SERIF, fontSize: 17, margin: "6px 0" }}>"{c.claim}"</h3>
       <div style={{ fontWeight: 700, color: LEVEL_COLORS[c.verdict]?.text || COLORS.dark }}>{level?.label || c.verdict}</div>
       <p style={{ margin: "6px 0" }}>{c.short}</p>
+      {c.ai?.assessment && c.ai.assessment.rating === c.verdict && <VerdictCard assessment={c.ai.assessment} />}
+      <ResearchFolds research={c.ai?.research} assessment={c.ai?.assessment} claim={c.claim} claimId={null} report={false} />
       <details>
         <summary style={{ cursor: "pointer", color: COLORS.teal, fontWeight: 600 }}>Read the whole draft and its sources</summary>
         <p>{c.explanation}</p>
@@ -184,6 +192,7 @@ const loadDrafts = () =>
     .from("claim_drafts")
     .select("id, claim_id, content, origin, status, created_at, draft_reviews(reviewer_id, decision, note), ai_checks(passed, reasons, checker, created_at)")
     .in("status", ["editing", "in_review"])
+    .neq("origin", "request") // claims people added have their own tab, From users
     .order("created_at", { ascending: true })
     .limit(50);
 const loadRequests = () => supabase.from("claim_requests").select("id, claim_text, status, created_at").eq("status", "new").order("created_at").limit(100);
@@ -492,6 +501,36 @@ function Reports() {
       <div style={{ display: "flex", gap: 8 }}>
         <button onClick={() => setStatus(r.id, "fixed")} style={secondaryButton}>Fixed</button>
         <button onClick={() => setStatus(r.id, "no_change")} style={secondaryButton}>No change needed</button>
+      </div>
+    </article>
+  ));
+}
+
+const loadUpdates = () => supabase.from("research_alerts").select("id, claim_id, kind, pmid, title, detail, material, status, created_at")
+  .in("status", ["new", "redrafted"]).order("material", { ascending: false }).order("created_at", { ascending: false }).limit(200);
+const UPDATE_NAMES = { new_study: "New study", retracted: "Retracted study", concern: "Journal warning", corrected: "Correction", updated: "Newer version" };
+
+/** What the nightly check found about published claims (api/_lib/monitor.ts). */
+function Updates() {
+  const { rows, error, refresh } = useTable(loadUpdates);
+  const setStatus = async (id, status) => {
+    await supabase.from("research_alerts").update({ status }).eq("id", id);
+    refresh();
+  };
+  if (error) return <Message tone="error">{/research_alerts/.test(error) ? "The nightly research check isn't set up yet. An admin needs to run migration 0013 in Supabase (docs/research-engine.md)." : error}</Message>;
+  if (!rows) return <Message>Loading…</Message>;
+  if (!rows.length) return <Message>Nothing new on the published claims.</Message>;
+  return rows.map((r) => (
+    <article key={r.id} style={card}>
+      <div style={{ ...small, ...(r.material ? { color: COLORS.rust, fontWeight: 700 } : {}) }}>{UPDATE_NAMES[r.kind]}{r.material ? " · could change the rating" : ""} · {new Date(r.created_at).toLocaleDateString()}</div>
+      <p style={{ margin: "6px 0" }}>
+        <a href={`https://pubmed.ncbi.nlm.nih.gov/${r.pmid}/`} target="_blank" rel="noreferrer">{r.title}</a>
+        <br /><span style={small}>For <a href={`/claim/${r.claim_id}`}>{r.claim_id}</a>. {r.detail}</span>
+      </p>
+      {r.status === "redrafted" && <p style={small}>A new draft that includes this is waiting under Drafts.</p>}
+      <div style={{ display: "flex", gap: 8 }}>
+        <button onClick={() => setStatus(r.id, "done")} style={secondaryButton}>Handled</button>
+        <button onClick={() => setStatus(r.id, "dismissed")} style={secondaryButton}>Doesn't matter</button>
       </div>
     </article>
   ));
@@ -814,7 +853,7 @@ function AccuracyTest() {
   );
 }
 
-export default function ReviewScreen({ user, onPublished }) {
+export default function ReviewScreen({ user, onPublished, onBack }) {
   const [tab, setTab] = useState("drafts");
   const [isTeam, setIsTeam] = useState(null);
 
@@ -848,8 +887,11 @@ export default function ReviewScreen({ user, onPublished }) {
         <div role="tabpanel">
           {tab === "add" && <><DraftAllIdeas onPublished={onPublished} /><AddClaims onPublished={onPublished} /></>}
           {tab === "drafts" && <Drafts me={user.id} onPublished={onPublished} />}
+          {tab === "users" && <SubmittedClaims onPublished={onPublished} />}
+          {tab === "paused" && <PausedClaims onPublished={onPublished} />}
           {tab === "requests" && <Requests />}
           {tab === "reports" && <Reports />}
+          {tab === "updates" && <Updates />}
           {tab === "research" && <Research />}
           {tab === "volunteers" && <Volunteers />}
           {tab === "accuracy" && <AccuracyTest />}
@@ -859,8 +901,9 @@ export default function ReviewScreen({ user, onPublished }) {
   }
 
   return (
-    <div style={{ flex: 1, overflowY: "auto", background: COLORS.bg, padding: "18px 18px 28px" }}>
-      <ScreenTitle title="Team review" subtitle="Drafts, requests and reports. Every AI draft is labeled." />
+    <div className="page" style={{ "--column": "860px" }}>
+      <BackButton onClick={onBack} />
+      <ScreenTitle title="Team review" subtitle="Drafts, claims from users, requests and reports. Every AI draft is labeled." />
       {body}
     </div>
   );

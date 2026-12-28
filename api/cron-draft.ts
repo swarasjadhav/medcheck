@@ -9,10 +9,7 @@
 // Off unless AI_CRON_ENABLED=true AND the database AI switch is on with a passed safety test
 // recorded (the same switch as AI answers). Needs CRON_SECRET, which Vercel sends with every cron
 // call, so nobody else can start it. Vercel runs cron jobs on Production only, never on previews.
-// Every draft goes to the team's review queue; none is published until a team member approves it,
-// unless AI_CRON_AUTO_PUBLISH=true AND the database allows auto_publish_ai_draft (both off by
-// default): then a general health claim that passes the AI double-check the first time is published at once,
-// labeled "Summarized by AI", and paused automatically after 2 reports (migration 0006).
+// Every draft goes to the team's review queue; none is published until a team member approves it.
 // Two runs never work at the same time, and a claim cut off by the time limit twice is skipped
 // (the "started" rows in api/_lib/draftjob.ts).
 // Its spending has its own daily cap (AI_CRON_DAILY_BUDGET_USD, default $1) and doesn't count toward
@@ -98,7 +95,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // Vercel Hobby starts each cron at any minute in its hour, so two runs can meet. Let the first finish.
   if ((await job.busy()) || (await ideaRun.busy())) return res.status(200).json({ ran: false, reason: "Another run is still working. This one stops." });
   const timeLeftMs = () => 280_000 - (Date.now() - started);
-  const opts = { nightly: true, autoPublish: settings.autoPublish, timeLeftMs };
+  const opts = { nightly: true, timeLeftMs };
   // The month's cap covers these jobs too, so tonight's caps shrink to what is left of it.
   const left = await monthLeftUsd(admin);
   const [ideasSpent, claimsToday] = await Promise.all([ideaRun.totals(), job.totals(utcMidnight())]);

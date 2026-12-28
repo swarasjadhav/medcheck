@@ -11,6 +11,7 @@ import { summaryContradictsRating } from "../lib/rating-check.js";
 import { sortForPublishAll } from "../lib/publish-all.js";
 import { onlyOneTab, orGiveUp, PAUSE_AFTER_USD, clearProgress, loadLastRun, loadProgress, needsRetest, resultsText, retestAccuracy, runAccuracy, saveLastRun, saveProgress } from "../lib/accuracy-run.js";
 import PausedClaims from "../PausedClaims.jsx";
+import TeamTotals from "../TeamTotals.jsx";
 import SubmittedClaims from "../SubmittedClaims.jsx";
 import { ResearchFolds, VerdictCard } from "../ResearchDetails.jsx";
 import { BackButton, COLORS, LEVEL_COLORS, SANS, SERIF, ScreenTitle, primaryButton, secondaryButton } from "../ui.jsx";
@@ -30,6 +31,7 @@ const TABS = [
   { id: "research", label: "Research" },
   { id: "volunteers", label: "Volunteers" },
   { id: "accuracy", label: "Accuracy test" },
+  { id: "totals", label: "Totals" },
 ];
 
 const card = { background: COLORS.white, boxShadow: "var(--shadow)", borderRadius: 16, padding: 14, marginBottom: 12, fontFamily: SANS, fontSize: 14, color: COLORS.body };
@@ -932,6 +934,7 @@ export default function ReviewScreen({ user, onPublished, onBack }) {
           {tab === "research" && <Research />}
           {tab === "volunteers" && <Volunteers />}
           {tab === "accuracy" && <AccuracyTest />}
+          {tab === "totals" && <TeamTotals />}
         </div>
       </>
     );

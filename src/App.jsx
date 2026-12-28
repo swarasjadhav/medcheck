@@ -32,7 +32,7 @@ const TABS = [
   { id: "feed", label: "Feed", Icon: Home },
   { id: "check", label: "Fact Check", Icon: FileSearch },
   { id: "ask", label: "Ask", Icon: MessageCircle },
-  { id: "quiz", label: "Quiz", Icon: HelpCircle },
+  { id: "quiz", label: "Myth or Fact", Icon: HelpCircle },
   { id: "saved", label: "Saved", Icon: Bookmark },
 ];
 // Screens without their own tab light up the one they're reached from.
@@ -43,7 +43,7 @@ const PAGE_TITLES = {
   check: "Fact check a health claim · MedCheck",
   add: "Add a claim · MedCheck",
   ask: "Ask Sage · MedCheck",
-  quiz: "Quiz · MedCheck",
+  quiz: "Myth or Fact · MedCheck",
   saved: "Saved · MedCheck",
   radar: "What's new in the evidence · MedCheck",
   account: "Account · MedCheck",
@@ -286,7 +286,7 @@ export default function App() {
       </main>
 
       <TabBar active={activeTab} onChange={openTab} />
-      {welcome && <Welcome onDone={() => setWelcome(false)} onAsk={() => { setWelcome(false); go("ask"); }} />}
+      {welcome && <Welcome onDone={() => { setWelcome(false); resetFeed(); }} onAsk={() => { setWelcome(false); go("ask"); }} />}
     </div>
   );
 }

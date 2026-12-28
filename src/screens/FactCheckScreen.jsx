@@ -126,7 +126,7 @@ function WhoSaysSo() {
       <h2 id="who-title">Know who you're hearing from</h2>
       <div className="card who">
         <div><span className="tag team"><BadgeCheck size={16} aria-hidden="true" /> Team reviewed</span><p>Our team checked the sources and gave it a rating.</p></div>
-        <div><span className="ai-tag"><Bot size={14} aria-hidden="true" /> {aiOn ? "Written by AI" : "Summarized by AI"}</span><p>{aiOn ? "An AI wrote it from the sources. No person has checked it yet." : "An AI wrote it from the sources, and our team chose to add it. No one has checked it line by line."}</p></div>
+        <div><span className="ai-tag"><Bot size={14} aria-hidden="true" /> {aiOn ? "Written by AI" : "Under review"}</span><p>{aiOn ? "An AI wrote it from the sources. No person has checked it yet." : "An AI summarized the sources, and no one on our team has checked it line by line yet."}</p></div>
         <div><span className="tag"><BookOpen size={15} aria-hidden="true" /> Articles</span><p>Links straight to the studies and health sites. No rating.</p></div>
       </div>
     </section>

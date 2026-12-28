@@ -30,7 +30,7 @@ test("every built-in claim lands in a topic, and a topic's name fits its claims"
   assert.deepEqual(categoriesOf({ claim: "Coffee stains your teeth" }), ["drinks", "teeth"]);
   // Other wordings count only when the claim's own words match nothing.
   assert.deepEqual(categoriesOf({ claim: "Coffee stunts your growth", aliases: ["is coffee bad for your sleep"] }), ["drinks", "body"]);
-  assert.deepEqual(categoriesOf({ claim: "A new claim", aliases: ["does it help you sleep"] }), ["mind"]);
+  assert.deepEqual(categoriesOf({ claim: "A new claim", aliases: ["does it help you sleep"] }), ["sleep"]);
   assert.deepEqual(groupByCategory([{ id: "x", claim: "Nothing we know" }]), []);
 });
 
@@ -43,7 +43,7 @@ test("claims are filed by what they're about, not by a stray word", () => {
     ["Washing your hands with soap prevents illness", ["colds"]],
     ["Drinking cranberry juice prevents urinary tract infections", ["drinks", "body"]],
     ["The flu shot gives you the flu", ["medicine", "colds"]],
-    ["Exercise helps you sleep better", ["fitness", "mind"]],
+    ["Exercise helps you sleep better", ["fitness", "sleep"]],
     // These are filed by hand, because their words point somewhere else.
     ["Tea tree oil helps clear acne", ["beauty"]],
     ["Fluoride in water prevents cavities", ["teeth"]],

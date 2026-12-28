@@ -42,21 +42,30 @@ function write(activity, storage) {
   }
 }
 
-/** Pure: returns a new activity with one event added. kind is "read" or "quiz". */
-export function addEvent(activity, kind, { claimId = "", correct = false, now = new Date() } = {}) {
+const with1 = (list = [], id) => (id && !list.includes(id) ? [...list, id] : list);
+
+/** Pure: returns a new activity with one event added. kind is "read" or "quiz". "Not sure" is counted
+ *  apart, so being honest never lowers a score. A day also keeps which claims were read or missed. */
+export function addEvent(activity, kind, { claimId = "", correct = false, unsure = false, now = new Date() } = {}) {
   const day = dayKey(now);
   const days = { ...activity.days };
   const today = { read: 0, quiz: 0, correct: 0, ...(days[day] || {}) };
-  if (kind === "read") today.read += 1;
+  if (kind === "read") {
+    today.read += 1;
+    today.ids = with1(today.ids, claimId);
+  }
   if (kind === "quiz") {
-    today.quiz += 1;
+    if (unsure) today.unsure = (today.unsure || 0) + 1;
+    else today.quiz += 1;
     if (correct) today.correct += 1;
+    else today.missed = with1(today.missed, claimId);
   }
   days[day] = today;
   // Drop the oldest days so storage stays small.
   const keys = Object.keys(days).sort();
   for (const old of keys.slice(0, Math.max(0, keys.length - MAX_DAYS))) delete days[old];
-  const claims = claimId && !activity.claims.includes(claimId) ? [...activity.claims, claimId] : activity.claims;
+  // Every claim ever opened, the latest last.
+  const claims = kind === "read" && claimId ? [...activity.claims.filter((id) => id !== claimId), claimId] : activity.claims;
   return { days, claims };
 }
 
@@ -68,7 +77,7 @@ export function recordActivity(kind, details, storage = globalThis.localStorage)
 
 const activeOn = (activity, day) => {
   const d = activity.days[day];
-  return Boolean(d && (d.read || d.quiz));
+  return Boolean(d && (d.read || d.quiz || d.unsure));
 };
 
 /** Days in a row with something read or answered, counting back from today (or yesterday, so the streak isn't lost before you've opened the app today). */
@@ -102,7 +111,7 @@ export function heatmap(activity, now = new Date(), weeks = 12) {
       const key = dayKey(date);
       if (key > today) return null;
       const v = activity.days[key] || {};
-      return { day: key, count: (v.read || 0) + (v.quiz || 0) };
+      return { day: key, count: (v.read || 0) + (v.quiz || 0) + (v.unsure || 0) };
     }),
   );
 }

@@ -1,6 +1,6 @@
 // Browse by topic: the tiles under the search on Fact Check, and the list of claims each one opens.
 import React from "react";
-import { Apple, Bone, Cigarette, CupSoda, Dumbbell, Eye, GalleryVerticalEnd, LayoutGrid, Leaf, Moon, Smile, Sparkles, Syringe, Thermometer } from "lucide-react";
+import { Apple, Bone, Brain, Cigarette, CupSoda, Dumbbell, Eye, GalleryVerticalEnd, LayoutGrid, Leaf, Moon, Smile, Sparkles, Syringe, Thermometer } from "lucide-react";
 import { EVIDENCE_LEVELS, LEVEL_ORDER } from "./evidence-levels.js";
 import { groupByCategory } from "./lib/categories.js";
 import { BackButton, ClaimCard, LevelIcon, secondaryButton } from "./ui.jsx";
@@ -11,16 +11,22 @@ export const TOPIC_LOOKS = {
   drinks: { Icon: CupSoda, hue: 196 },
   vitamins: { Icon: Leaf, hue: 140 },
   colds: { Icon: Thermometer, hue: 214 },
-  medicine: { Icon: Syringe, hue: 256 },
+  medicine: { Icon: Syringe, hue: 268 },
   eyes: { Icon: Eye, hue: 178 },
   fitness: { Icon: Dumbbell, hue: 8 },
   smoking: { Icon: Cigarette, hue: 44 },
-  mind: { Icon: Moon, hue: 282 },
+  sleep: { Icon: Moon, hue: 246 },
+  mind: { Icon: Brain, hue: 282 },
   teeth: { Icon: Smile, hue: 162 },
   beauty: { Icon: Sparkles, hue: 330 },
   body: { Icon: Bone, hue: 232 },
   all: { Icon: LayoutGrid, hue: 160 },
 };
+
+export function TopicIcon({ id }) {
+  const { Icon } = TOPIC_LOOKS[id];
+  return <span className="topic-icon"><Icon size={20} strokeWidth={1.9} aria-hidden="true" /></span>;
+}
 
 const claimCount = (n) => `${n} ${n === 1 ? "claim" : "claims"}`;
 const everything = (topics) => ({ id: "all", label: "All claims", claims: topics });

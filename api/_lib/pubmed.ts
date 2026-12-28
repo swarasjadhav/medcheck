@@ -222,6 +222,12 @@ export type PubMedRecord = {
   doi?: string;
   pmcid?: string;
   firstAuthor?: string;
+  /** "Burgard B", or a group's name. */
+  authors?: string[];
+  /** "2018 Feb", as PubMed gives it. */
+  published?: string;
+  /** The authors' own summary for readers who aren't scientists, when PubMed has one. */
+  plainSummary?: string;
   language?: string;
   /** What PubMed says happened to the paper after it was published. */
   notice?: Notice;
@@ -306,10 +312,15 @@ export function parsePubMedXml(xml: string): PubMedRecord[] {
     const headings = ([cit.MeshHeadingList?.MeshHeading ?? []].flat() as any[]).map((h) => plain(h?.DescriptorName).toLowerCase()).filter(Boolean);
     const banks = ([art.DataBankList?.DataBank ?? []].flat() as any[]).flatMap((b) => [b?.AccessionNumberList?.AccessionNumber ?? []].flat()).map(plain);
     const registered = [...new Set([...banks, abstract].flatMap((t) => t.match(/\b(NCT\d{8}|ISRCTN\d{8}|ACTRN\d{14})\b/g) ?? []))];
-    const author = art.AuthorList?.Author?.[0];
+    const people: any[] = art.AuthorList?.Author ?? [];
+    const author = people[0];
+    const authors = people.map((p) => (plain(p?.LastName) ? `${plain(p.LastName)} ${plain(p.Initials)}`.trim() : plain(p?.CollectiveName))).filter(Boolean);
+    const other = ([cit.OtherAbstract ?? []].flat() as any[]).find((o) => /plain-language-summary/i.test(String(o?.["@_Type"] ?? "")) && /^(eng?)?$/i.test(String(o?.["@_Language"] ?? "")));
+    const plainSummary = other ? ([other.AbstractText ?? []].flat() as any[]).map(plain).join(" ").trim() : "";
     const notice = noticeOf(types, cit.CommentsCorrectionsList?.CommentsCorrections ?? []);
     const language = plain((art.Language ?? [])[0]);
     const date = art.Journal?.JournalIssue?.PubDate ?? {};
+    const published = plain(date.MedlineDate) || [date.Year, date.Month, date.Day].map(plain).filter(Boolean).join(" ");
     const yearText = date.Year ?? date.MedlineDate;
     const year = yearText ? Number(String(yearText).slice(0, 4)) : NaN;
     out.push({
@@ -322,6 +333,7 @@ export function parsePubMedXml(xml: string): PubMedRecord[] {
       ...(sections.length > 1 ? { sections } : {}),
       ...(doi ? { doi } : {}), ...(pmcid ? { pmcid } : {}),
       ...(plain(author?.LastName) ? { firstAuthor: plain(author.LastName) } : {}),
+      ...(authors.length ? { authors } : {}), ...(published ? { published } : {}), ...(plainSummary ? { plainSummary } : {}),
       ...(language ? { language } : {}),
       ...(notice ? { notice } : {}),
       ...(references.length ? { references } : {}),

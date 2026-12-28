@@ -186,7 +186,7 @@ export function ResearchFolds({ research, assessment = null, claim = "", claimId
   );
 }
 
-function HistoryList({ history }) {
+export function HistoryList({ history }) {
   const name = (v) => EVIDENCE_LEVELS[v]?.label;
   return (
     <ul style={{ ...body, paddingLeft: 20 }}>
@@ -197,15 +197,11 @@ function HistoryList({ history }) {
   );
 }
 
-/** On a published claim's page. `saved` and `onToggleSave` make "Follow" the same thing as Save. */
-export function ClaimResearch({ topic, saved, onToggleSave }) {
-  const [e, setE] = useState(null);
+/** On a published claim's page. `evidence` is its record from the server: null while loading, {} when there isn't one. `saved` and `onToggleSave` make "Follow" the same thing as Save. */
+export function ClaimResearch({ topic, evidence: e, saved, onToggleSave }) {
   const [fresh, setFresh] = useState({ step: "idle" });
   useEffect(() => {
-    let live = true;
-    setE(null); setFresh({ step: "idle" });
-    callApi("check-sources", { evidence: topic.id }).then((out) => live && setE(out), () => live && setE({}));
-    return () => { live = false; };
+    setFresh({ step: "idle" });
   }, [topic.id]);
   const search = async () => {
     setFresh({ step: "searching" });
@@ -225,7 +221,7 @@ export function ClaimResearch({ topic, saved, onToggleSave }) {
       )}
       {e?.assessment && <VerdictCard assessment={e.assessment} rating={false} />}
       <EvidenceXray research={e?.research} assessment={e?.assessment}>
-        {!e?.assessment && e && <p className="xray-note"><strong>Confidence: not assessed yet.</strong> This claim has our four-level rating above. It was rated before MedCheck kept a full record of each search.{!out && " You can still scan the research databases for it now."}</p>}
+        {!e?.assessment && e && <p className="xray-note"><strong>Confidence: not assessed yet.</strong> This claim was rated before MedCheck kept a full record of each search.{!out && " You can still scan the research databases for it now."}</p>}
         <XrayPictures research={e?.research} assessment={e?.assessment} />
         <section aria-label="Scan the research">
           {fresh.step !== "done" && (
@@ -256,12 +252,6 @@ export function ClaimResearch({ topic, saved, onToggleSave }) {
         <WhyVerdict assessment={e?.assessment} />
         <AllSources research={e?.research ?? out?.research} rated={Boolean(e?.assessment)} />
         <SearchTransparency research={e?.research ?? out?.research} />
-        {(e?.history?.length > 0 || e?.watch) && (
-          <Fold title="View evidence history">
-            {e.watch?.last_checked_at && <p style={body}>Last checked for new studies {when(e.watch.last_checked_at)}{e.watch.last_complete === false ? ", but the search didn't finish. It will run again" : ""}.{e.new_studies > 0 ? ` ${e.new_studies} new ${e.new_studies === 1 ? "study is" : "studies are"} waiting for the team to read.` : ""}</p>}
-            {e.history?.length > 0 && <HistoryList history={e.history} />}
-          </Fold>
-        )}
         <ReportMissing claimId={topic.id} claim={topic.claim} />
         <ScholarLink claim={topic.claim} />
         <button type="button" aria-pressed={saved} onClick={() => onToggleSave(topic.id)} style={{ ...secondaryButton, width: "100%", marginTop: 8 }}>

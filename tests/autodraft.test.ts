@@ -7,7 +7,7 @@ import { isKnown, remember, type Known } from "../api/_lib/dedupe.js";
 const empty = (): Known => ({ texts: new Set(), slugs: new Set() });
 
 test("the jobs are off unless switched on: 25 new claims and $1 a night, $6 for the idea list", () => {
-  assert.deepEqual(envSettings({}), { enabled: false, dailyClaims: 25, dailyBudgetUsd: 1, dailyIdeas: 25, ideaListBudgetUsd: 6, recheckDaily: 3, autoPublish: false });
+  assert.deepEqual(envSettings({}), { enabled: false, dailyClaims: 25, dailyBudgetUsd: 1, dailyIdeas: 25, ideaListBudgetUsd: 6, recheckDaily: 3 });
   assert.equal(envSettings({ AI_CRON_ENABLED: "yes" }).enabled, false);
   assert.equal(envSettings({ AI_CRON_ENABLED: " TRUE " }).enabled, true);
   assert.equal(envSettings({ AI_CRON_DAILY_BUDGET_USD: "500" }).dailyBudgetUsd, 20);
@@ -246,10 +246,13 @@ test("nightly runs: a claim cut off by the time limit leaves a started row, bloc
   assert.equal(t.spent_usd, 0.02);
 });
 
-test("auto-publish is off unless AI_CRON_AUTO_PUBLISH is true", () => {
-  assert.equal(envSettings({}).autoPublish, false);
-  assert.equal(envSettings({ AI_CRON_AUTO_PUBLISH: "yes" }).autoPublish, false);
-  assert.equal(envSettings({ AI_CRON_AUTO_PUBLISH: "true" }).autoPublish, true);
+test("no server code can publish an AI draft without a person, whatever the settings say", async () => {
+  const { readdir, readFile } = await import("node:fs/promises");
+  for (const dir of ["api", "api/_lib"]) {
+    for (const f of (await readdir(dir)).filter((n) => /\.(ts|js)$/.test(n))) {
+      assert.doesNotMatch(await readFile(`${dir}/${f}`, "utf8"), /rpc\(\s*["'](auto_publish_ai_draft|publish_draft)/, f);
+    }
+  }
 });
 
 test("Vercel runs the nightly job once an hour, enough runs for 25 claims, at most one per hour", async () => {

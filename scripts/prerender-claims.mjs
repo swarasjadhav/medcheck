@@ -139,7 +139,7 @@ export const APP_PAGES = [
   },
   {
     path: "/quiz",
-    title: "Health myth quiz · MedCheck",
+    title: "Myth or Fact: a health myth quiz · MedCheck",
     description: "Test yourself on common health myths and see the evidence behind each answer.",
   },
   {

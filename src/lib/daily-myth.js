@@ -40,10 +40,12 @@ export function loadMythState(storage = globalThis.localStorage) {
   }
 }
 
-/** Records today's answer once. The streak counts days in a row answered correctly. */
+/** Records today's answer once. The streak counts days in a row answered correctly. "Not sure" (null)
+ *  doesn't add to it, and doesn't end it. */
 export function recordMyth(state, day, pick, correct) {
   if (state.lastDay === day) return state;
-  const streak = correct ? (state.lastDay === previousDay(day) && state.streak > 0 ? state.streak + 1 : 1) : 0;
+  const kept = state.lastDay === previousDay(day) ? state.streak : 0;
+  const streak = pick === null ? kept : correct ? (state.lastDay === previousDay(day) && state.streak > 0 ? state.streak + 1 : 1) : 0;
   return { lastDay: day, lastPick: pick, lastCorrect: correct, streak };
 }
 

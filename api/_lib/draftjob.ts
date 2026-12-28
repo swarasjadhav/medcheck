@@ -10,8 +10,7 @@
 // minutes without warning, so a claim that takes longer than that leaves a "started" row and
 // nothing else. Those rows let the next run (1) see that another run is still going and wait, and
 // (2) skip a claim that was cut off twice, instead of every later run getting stuck on it.
-// Every draft waits in Review > Drafts for a team member, unless the nightly job's auto-publish
-// switch is on (AI_CRON_AUTO_PUBLISH, off by default, see api/cron-draft.ts).
+// Every draft waits in Review > Drafts for a team member.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { draftFromEvidence } from "./evidence-draft.js";
 import { knownClaims, remember, type Known } from "./dedupe.js";
@@ -134,11 +133,9 @@ export function makeDraftJob(admin: SupabaseClient, gen: GenFn, startedBy: strin
     /**
      * Drafts, checks and saves one claim for team review, and records it. Errors are recorded, then thrown.
      * nightly: writes a "started" row first and skips a claim that was cut off twice.
-     * autoPublish: publishes a draft that passed the AI double-check (auto_publish_ai_draft); if
-     * the database refuses, the draft stays in Review for the team. A draft the AI had to fix after
-     * a first failed check always waits for the team.
+     * Every draft waits for the team, however well it did in the AI check.
      */
-    draftOne: async (claim: string, userId: string | null = null, opts: { nightly?: boolean; autoPublish?: boolean; timeLeftMs?: () => number } = {}): Promise<{ cost_usd: number; outcome: string; claim_id?: string }> => {
+    draftOne: async (claim: string, userId: string | null = null, opts: { nightly?: boolean; timeLeftMs?: () => number } = {}): Promise<{ cost_usd: number; outcome: string; claim_id?: string }> => {
       let cost = 0;
       if (opts.nightly) {
         if (wasCutOffTwice(await rows(), claim)) {
@@ -161,12 +158,8 @@ export function makeDraftJob(admin: SupabaseClient, gen: GenFn, startedBy: strin
         }
         const { draft, check } = await checkAndFix(claim, d, { gen, timeLeftMs: opts.timeLeftMs });
         cost += check.cost_usd;
-        let outcome = check.fixed ? "waiting for the team: the AI fixed it, then it passed the AI check" : check.pass ? "waiting for the team: passed the AI check" : "waiting for the team: failed the AI check";
+        const outcome = check.fixed ? "waiting for the team: the AI fixed it, then it passed the AI check" : check.pass ? "waiting for the team: passed the AI check" : "waiting for the team: failed the AI check";
         const saved = await saveAgentDraft(admin, claim, draft, check, { createdBy: userId, startedBy, extra: { outcome }, costUsd: cost });
-        if (opts.autoPublish && check.pass && !check.fixed) {
-          const { error } = await admin.rpc("auto_publish_ai_draft", { p_draft: saved.draftId });
-          outcome = error ? `waiting for the team: passed the AI check (not auto-published: ${error.message})` : "published: passed the AI check";
-        }
         return { cost_usd: cost, outcome, claim_id: saved.claimId };
       } catch (e) {
         await log(claim, "error", cost, errorReason(e)).catch(() => {});

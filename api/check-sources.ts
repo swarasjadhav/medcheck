@@ -1,4 +1,4 @@
-// Three jobs in one file, because Vercel's free Hobby plan allows at most 12 functions:
+// Four jobs in one file, because Vercel's free Hobby plan allows at most 12 functions:
 //
 // POST /api/check-sources  { claim: string }
 //   For everyone: the direct search. Real articles on a claim from MedlinePlus, PubMed, Europe PMC
@@ -13,7 +13,11 @@
 // POST /api/check-sources  { evidence: claimId }
 //   For everyone: the search, the reasons and the history behind a published claim.
 //
-// Never returns abstracts (they can be copyrighted).
+// POST /api/check-sources  { studies: claimId }
+//   For everyone: the facts "Explain this study" uses, for each PubMed study a published claim cites.
+//   Only a claim's own sources can be asked for. No AI.
+//
+// Never returns abstracts (they can be copyrighted), only a sentence or two as a quote.
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { runSourceSearch, type Found } from "./_lib/answer.js";
 import { efetch, isRetracted, NLM_CREDIT, pubmedUrl, studyTypeFromPubMed } from "./_lib/pubmed.js";
@@ -21,6 +25,7 @@ import { claimEvidence } from "./_lib/claim-evidence.js";
 import { publicEvidence } from "./_lib/evidence.js";
 import { linksFrom, quickSearch } from "./_lib/quicklinks.js";
 import { shared } from "./_lib/once.js";
+import { studyCard, type StudyCard } from "./_lib/study.js";
 import { questionKey } from "./_lib/same-question.js";
 import { adminClient, isTeamMember, startPost, userFromRequest } from "./_lib/server.js";
 
@@ -85,6 +90,22 @@ async function searchSources(req: VercelRequest, res: VercelResponse) {
   }
 }
 
+const cards = new Map<string, { at: number; list: StudyCard[] }>();
+async function claimStudies(admin: Admin, id: string): Promise<StudyCard[] | null> {
+  const hit = cards.get(id);
+  if (hit && Date.now() - hit.at < CACHE_MS) return hit.list;
+  const { data: claim } = await admin.from("claims").select("status, sources(pmid, position)").eq("id", id).maybeSingle();
+  if (claim?.status !== "published") return null;
+  const pmids = [...new Set((claim.sources as { pmid: string | null; position: number }[]).sort((a, b) => a.position - b.position).map((s) => s.pmid).filter((p): p is string => Boolean(p)))].slice(0, 30);
+  return shared(`studies:${id}`, async () => {
+    const records = pmids.length ? await efetch(pmids) : [];
+    const list = records.map(studyCard);
+    if (cards.size > 1000) cards.clear();
+    cards.set(id, { at: Date.now(), list });
+    return list;
+  });
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!startPost(req, res)) return;
   if (typeof req.body?.claim === "string") return searchSources(req, res);
@@ -94,6 +115,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (!/^[a-z0-9-]{1,80}$/.test(id)) return res.status(400).json({ error: "Which claim?" });
     const out = admin ? await claimEvidence(admin, id).catch(() => null) : null;
     return out ? res.status(200).json(out) : res.status(404).json({ error: "No research record for this claim yet." });
+  }
+  if (typeof req.body?.studies === "string") {
+    const id = req.body.studies;
+    if (!/^[a-z0-9-]{1,80}$/.test(id)) return res.status(400).json({ error: "Which claim?" });
+    if (!admin) return res.status(503).json({ error: "Not set up yet." });
+    const ip = String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim() || "unknown";
+    if (!cards.has(id) && tooMany(ip)) return res.status(429).json({ error: "Too many requests in a minute. Try again shortly." });
+    try {
+      const list = await claimStudies(admin, id);
+      return list ? res.status(200).json({ credit: NLM_CREDIT, studies: list }) : res.status(404).json({ error: "We couldn't find that claim." });
+    } catch {
+      return res.status(502).json({ error: "PubMed didn't answer. The links to each study still work." });
+    }
   }
   if (!admin) return res.status(503).json({ error: "Not set up yet." });
   const user = await userFromRequest(admin, req);

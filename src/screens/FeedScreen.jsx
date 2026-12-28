@@ -1,13 +1,16 @@
 // Feed: the home page. One claim fills the screen, and a swipe up brings the next. Search and the
 // topics are one tap away, on Fact Check, so they never get in the way of swiping.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, ArrowRight, ArrowUp, ChevronDown, ChevronUp, CirclePlus, RotateCcw, Search, X } from "lucide-react";
+import { AlertTriangle, ArrowRight, ArrowUp, ChevronDown, ChevronUp, CirclePlus, RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
 import { EVIDENCE_LEVELS } from "../evidence-levels.js";
 import DailyMyth, { mythAnsweredToday } from "../DailyMyth.jsx";
 import { TOPIC_LOOKS } from "../Topics.jsx";
 import { categoriesOf, groupByCategory } from "../lib/categories.js";
-import { dailyMyth } from "../lib/daily-myth.js";
+import { dailyMyth, localDay } from "../lib/daily-myth.js";
+import { readActivity } from "../lib/activity.js";
 import { feedSlides, MYTH_AFTER } from "../lib/feed.js";
+import { orderFeed, readInterests } from "../lib/interests.js";
+import { InterestSheet } from "../InterestPicker.jsx";
 import { isFairQuestion } from "../lib/quiz.js";
 import { LevelIcon, LevelSteps, ReviewedBy, SaveButton, ShareButton } from "../ui.jsx";
 
@@ -15,10 +18,14 @@ import { LevelIcon, LevelSteps, ReviewedBy, SaveButton, ShareButton } from "../u
 // card on screen, or null at the start.
 const START = { category: null, level: null, card: null };
 let last = { ...START };
+// What had been read when the Feed was started. Kept still while swiping, so opening a claim and coming
+// back doesn't move the cards around. Tapping Feed again starts over with the latest.
+let readBefore = null;
 const listeners = new Set();
 /** Tapping Feed while on it starts it over. */
 export function resetFeed() {
   last = { ...START };
+  readBefore = null;
   listeners.forEach((f) => f());
 }
 
@@ -70,15 +77,18 @@ export default function FeedScreen({ topics, onOpenTopic, onBrowse, isSaved, onT
   const groups = useMemo(() => groupByCategory(topics), [topics]);
   const mythTopics = useMemo(() => topics.filter(isFairQuestion), [topics]);
   const picked = groups.find((g) => g.id === view.category);
+  const [interests, setInterests] = useState(readInterests);
+  const [picking, setPicking] = useState(false);
   const filtered = Boolean(picked || view.level);
   const slides = useMemo(() => {
     const claims = (picked ? picked.claims : topics).filter((t) => !view.level || t.verdict === view.level);
-    return feedSlides(claims, filtered ? null : dailyMyth(mythTopics)?.topic, mythDone);
-  }, [topics, picked, view.level, filtered, mythDone, mythTopics]);
+    readBefore ??= readActivity().claims;
+    return feedSlides(orderFeed(claims, { interests, read: readBefore, day: localDay() }), filtered ? null : dailyMyth(mythTopics)?.topic, mythDone);
+  }, [topics, picked, view, filtered, mythDone, mythTopics, interests]);
   const total = slides.filter((s) => s.kind === "claim").length;
 
   useEffect(() => {
-    const reset = () => { setView(last); setMythDone(mythAnsweredToday(topics)); scroller.current?.scrollTo({ top: 0, behavior: "smooth" }); };
+    const reset = () => { setView(last); setInterests(readInterests()); setMythDone(mythAnsweredToday(topics)); scroller.current?.scrollTo({ top: 0, behavior: "smooth" }); };
     listeners.add(reset);
     return () => listeners.delete(reset);
   }, [topics]);
@@ -115,6 +125,7 @@ export default function FeedScreen({ topics, onOpenTopic, onBrowse, isSaved, onT
       <div className="feed-bar">
         <button type="button" className="feed-find" onClick={onBrowse}><Search size={17} aria-hidden="true" /> {filtered ? "Search" : "Search or pick a topic"}</button>
         {filtered && <button type="button" className="feed-filter" onClick={showAll} aria-label={`Showing ${showing}. Show all claims`}><span>{showing}</span> <X size={15} aria-hidden="true" /></button>}
+        {!filtered && <button type="button" className="feed-interests" onClick={() => setPicking(true)} aria-label={interests.length ? `Your interests: ${interests.length} picked. Change them` : "Pick your interests"}><SlidersHorizontal size={18} aria-hidden="true" /></button>}
       </div>
       <div className="feed-scroller" ref={scroller} tabIndex={0} role="region" aria-label="Claims, one at a time">
         {slides.map((s, i) => {
@@ -136,6 +147,7 @@ export default function FeedScreen({ topics, onOpenTopic, onBrowse, isSaved, onT
           return <ClaimSlide key={s.topic.id} topic={s.topic} place={place} total={total} first={i === 0} category={picked ?? groups.find((g) => g.id === categoriesOf(s.topic)[0])} onOpen={onOpenTopic} saved={isSaved(s.topic.id)} onToggleSave={onToggleSave} />;
         })}
       </div>
+      {picking && <InterestSheet onClose={() => setPicking(false)} onSaved={resetFeed} />}
       <div className="feed-arrows">
         <button type="button" className="icon-button" aria-label="Previous claim" disabled={at <= 0} onClick={() => step(-1)}><ChevronUp size={22} aria-hidden="true" /></button>
         <button type="button" className="icon-button" aria-label="Next claim" disabled={at >= slides.length - 1} onClick={() => step(1)}><ChevronDown size={22} aria-hidden="true" /></button>

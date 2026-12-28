@@ -5,12 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <!-- seo:start (search and share tags; the build swaps in the site's address, see scripts/seo-site.mjs) -->
     <title>How MedCheck checks health facts with research and AI</title>
-    <meta name="description" content="Every fact in MedCheck comes from published research and trusted health sites like PubMed, NIH, the CDC and the NHS. AI summaries are labeled, and a person approves every rating." />
+    <meta name="description" content="Every fact in MedCheck comes from published research and trusted health sites like PubMed, NIH, the CDC and the NHS. Claims written with AI are labeled, and the label says if our team has checked them." />
     <link rel="canonical" href="https://medcheck-steel.vercel.app/site/ai.html" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="MedCheck" />
     <meta property="og:title" content="How MedCheck checks health facts with research and AI" />
-    <meta property="og:description" content="Every fact in MedCheck comes from published research and trusted health sites like PubMed, NIH, the CDC and the NHS. AI summaries are labeled, and a person approves every rating." />
+    <meta property="og:description" content="Every fact in MedCheck comes from published research and trusted health sites like PubMed, NIH, the CDC and the NHS. Claims written with AI are labeled, and the label says if our team has checked them." />
     <meta property="og:url" content="https://medcheck-steel.vercel.app/site/ai.html" />
     <meta property="og:image" content="https://medcheck-steel.vercel.app/site/img/share.png" />
     <meta property="og:image:width" content="1200" />
@@ -18,7 +18,7 @@
     <meta property="og:image:alt" content="MedCheck: check the evidence behind health claims" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="How MedCheck checks health facts with research and AI" />
-    <meta name="twitter:description" content="Every fact in MedCheck comes from published research and trusted health sites like PubMed, NIH, the CDC and the NHS. AI summaries are labeled, and a person approves every rating." />
+    <meta name="twitter:description" content="Every fact in MedCheck comes from published research and trusted health sites like PubMed, NIH, the CDC and the NHS. Claims written with AI are labeled, and the label says if our team has checked them." />
     <meta name="twitter:image" content="https://medcheck-steel.vercel.app/site/img/share.png" />
     <!-- seo:end -->
     <meta name="theme-color" content="#0b3a2e" />
@@ -99,7 +99,7 @@
               <li><b>Only real sources.</b> The AI can only use studies on PubMed and pages from the trusted health sites listed below. Our code throws out any link from anywhere else.</li>
               <li><b>The sources' own words.</b> Our code copies exact sentences from each study or page, so the AI reads what the source really says.</li>
               <li><b>Every sentence cited.</b> Each sentence in a summary has to point to the source it came from.</li>
-              <li><b>Checked twice, then by a person.</b> A second AI re-opens every source and checks each sentence against it. Then our team decides if it goes in the app.</li>
+              <li><b>Checked twice, then by a person.</b> A second AI re-opens every source and checks each sentence against it. Then our team decides if it goes in the app. If no one on our team has checked it line by line, its label says "Summarized by AI".</li>
             </ul>
           </div>
           <figure class="illus" aria-hidden="true">
@@ -126,8 +126,8 @@
               <circle cx="140" cy="275" r="22" fill="#148a5b" />
               <circle cx="140" cy="268" r="8" fill="#f6f9f7" />
               <path d="M126 290c3-8 8-11 14-11s11 3 14 11" fill="#f6f9f7" />
-              <text x="176" y="268" font-size="15" font-weight="700" fill="#f6f9f7" font-family="Inter, sans-serif">Team approves</text>
-              <text x="176" y="290" font-size="13" fill="#8fe7c4" font-family="Inter, sans-serif">before it's published</text>
+              <text x="176" y="268" font-size="15" font-weight="700" fill="#f6f9f7" font-family="Inter, sans-serif">Team decides</text>
+              <text x="176" y="290" font-size="13" fill="#8fe7c4" font-family="Inter, sans-serif">and labels who checked</text>
             </svg>
           </figure>
         </div>
@@ -261,15 +261,15 @@
             <li class="step">
               <span class="step-ic"><svg class="ic"><use href="#i-person" /></svg></span>
               <span class="step-n">5</span>
-              <h3>A person approves</h3>
-              <p>Someone on our team reviews the rating, the summary and the sources before anyone sees it.</p>
+              <h3>A person decides</h3>
+              <p>Our team decides what goes in the app. If no one has checked a claim line by line, its label says "Summarized by AI".</p>
             </li>
           </ol>
 
           <div class="callout reveal">
             <span class="badge-ic teal"><svg class="ic"><use href="#i-shield" /></svg></span>
             <p>
-              <b>Honest about AI.</b> Claims written with AI are labeled "Drafted with AI help, checked by the MedCheck team", and nothing is published until a person on our team approves it. AI can still make
+              <b>Honest about AI.</b> Claims written with AI are labeled "Drafted with AI help, checked by the MedCheck team", or "Summarized by AI" if no one on our team has checked them line by line. AI can still make
               mistakes, which is why anyone can tap "Report this content". MedCheck doesn't
               answer questions about diagnoses, treatments, medicines, doses, your own symptoms or test results, or emergencies.
             </p>

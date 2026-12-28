@@ -12,7 +12,8 @@
 //
 // Rules we follow: say results come from Europe PMC (EUROPE_PMC_CREDIT), keep requests few (one per
 // search), and never suggest Europe PMC endorses MedCheck.
-import { cleanDoi, SearchError } from "./pubmed.js";
+import { cleanDoi, pmcXml, SearchError } from "./pubmed.js";
+import { askAgain } from "./retry.js";
 
 export const EUROPE_PMC_CREDIT = "Search results from Europe PMC";
 const BASE = "https://www.ebi.ac.uk/europepmc/webservices/rest/search";
@@ -21,7 +22,6 @@ type FetchLike = (url: string | URL, init?: RequestInit) => Promise<Response>;
 let fetcher: FetchLike = (url, init) => fetch(url, init);
 /** Tests swap in a fake fetch so nothing reaches Europe PMC. */
 export function _setEuropePmcFetch(f: FetchLike) { fetcher = f; }
-const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /** One paper from the deep search, with its abstract. */
 export type WideHit = {
@@ -30,6 +30,8 @@ export type WideHit = {
   pmid?: string; pmcid?: string; doi?: string;
   title: string; journal: string; year: number | null; firstAuthor?: string;
   pubTypes: string[]; abstract: string;
+  /** How many later papers cite it. */
+  cited?: number;
   preprint: boolean; openAccess: boolean; withdrawn: boolean;
   url: string;
 };
@@ -63,6 +65,7 @@ export function parseWide(body: unknown): WideHit[] {
       year: Number.isFinite(year) && year > 0 ? year : null,
       ...(r.authorList?.author?.[0]?.lastName ? { firstAuthor: String(r.authorList.author[0].lastName) } : {}),
       pubTypes, abstract: plain(String(r.abstractText ?? "").replace(/<\/(h\d|p|title)>/gi, ". ")),
+      ...(Number(r.citedByCount) > 0 ? { cited: Number(r.citedByCount) } : {}),
       preprint: source === "PPR" || pubTypes.includes("preprint"), openAccess: r.isOpenAccess === "Y",
       withdrawn: pubTypes.some((t) => /retracted publication|withdrawn/.test(t)) || /^(withdrawn|retracted)\b/i.test(title),
       url: `https://europepmc.org/article/${source}/${id}`,
@@ -70,28 +73,14 @@ export function parseWide(body: unknown): WideHit[] {
   });
 }
 
-/** Nothing is rated without Europe PMC, so one dropped connection or busy answer gets a second try. */
-async function askTwice(u: URL): Promise<Response> {
-  const ask = () => fetcher(u, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(12_000) });
-  try {
-    const first = await ask();
-    if (first.status !== 429 && first.status < 500) return first;
-  } catch (e) {
-    // A timeout has already used the time a second try would need.
-    if ((e as Error).name === "TimeoutError") throw e;
-  }
-  await sleep(1000);
-  return ask();
-}
-
-/** Up to `max` papers of any kind, a page at a time. Throws if Europe PMC fails. */
-export async function searchEuropePmcWide(query: string, max = 100): Promise<{ count: number; hits: WideHit[] }> {
+/** Up to `max` papers of any kind, a page at a time, best match or most cited first. Throws if Europe PMC fails. */
+export async function searchEuropePmcWide(query: string, max = 100, order: "best" | "cited" = "best"): Promise<{ count: number; hits: WideHit[] }> {
   const hits: WideHit[] = [];
   let cursor = "*", count = 0;
   while (hits.length < max) {
     const u = new URL(BASE);
-    for (const [k, v] of Object.entries({ query, format: "json", resultType: "core", pageSize: String(Math.min(100, max - hits.length)), cursorMark: cursor })) u.searchParams.set(k, v);
-    const res = await askTwice(u);
+    for (const [k, v] of Object.entries({ query, format: "json", resultType: "core", pageSize: String(Math.min(100, max - hits.length)), cursorMark: cursor, ...(order === "cited" ? { sort: "CITED desc" } : {}) })) u.searchParams.set(k, v);
+    const res = await askAgain(() => fetcher(u, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(12_000) }));
     if (!res.ok) throw new SearchError(res.status === 429 ? "rate_limited" : res.status === 400 ? "bad_query" : "unavailable", `Europe PMC answered ${res.status}`);
     const body = await res.json() as { hitCount?: number; nextCursorMark?: string; resultList?: { result?: unknown[] }; errMsg?: string };
     if (!body.resultList) throw new SearchError("unavailable", `Europe PMC sent no results list${body.errMsg ? `: ${body.errMsg.slice(0, 80)}` : ""}`);
@@ -101,6 +90,20 @@ export async function searchEuropePmcWide(query: string, max = 100): Promise<{ c
     cursor = body.nextCursorMark;
   }
   return { count, hits: hits.slice(0, max) };
+}
+
+/** How many later papers cite each PubMed paper. Papers nobody cites yet are 0. */
+export async function citationCounts(pmids: string[]): Promise<Map<string, number>> {
+  const ids = pmids.filter((id) => /^\d{1,9}$/.test(id)), out = new Map<string, number>();
+  await Promise.all(Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, i * 100 + 100)).map(async (part) => {
+    const u = new URL(BASE);
+    for (const [k, v] of Object.entries({ query: `SRC:MED AND (${part.map((id) => `EXT_ID:${id}`).join(" OR ")})`, format: "json", resultType: "lite", pageSize: "100" })) u.searchParams.set(k, v);
+    const res = await askAgain(() => fetcher(u, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(8_000) }));
+    if (!res.ok) throw new SearchError(res.status === 429 ? "rate_limited" : "unavailable", `Europe PMC answered ${res.status}`);
+    const body = await res.json() as { resultList?: { result?: { pmid?: string; citedByCount?: number }[] } };
+    for (const r of body.resultList?.result ?? []) if (r.pmid) out.set(r.pmid, Number(r.citedByCount) || 0);
+  }));
+  return out;
 }
 
 const WANTED = /result|finding|conclusion|discussion|summary/i;
@@ -129,16 +132,22 @@ export function resultsFromFullText(xml: string, maxChars = 3000): string {
   return out.trim();
 }
 
-/** The results from an open-access paper's full text, or null when it isn't open or can't be read. */
+/** The results from an open-access paper's full text, or null when it isn't open or can't be read.
+ *  PubMed Central first, then Europe PMC's copy of the same file. */
 export async function fetchFullText(pmcid: string): Promise<string | null> {
   if (!/^PMC\d{1,10}$/.test(pmcid)) return null;
-  try {
-    const res = await fetcher(`https://www.ebi.ac.uk/europepmc/webservices/rest/${pmcid}/fullTextXML`, { signal: AbortSignal.timeout(8_000) });
-    if (!res.ok) return null;
-    return resultsFromFullText(await res.text()) || null;
-  } catch {
-    return null;
+  const copies = [
+    () => pmcXml(pmcid),
+    async () => {
+      const res = await fetcher(`https://www.ebi.ac.uk/europepmc/webservices/rest/${pmcid}/fullTextXML`, { signal: AbortSignal.timeout(8_000) });
+      return res.ok ? res.text() : "";
+    },
+  ];
+  for (const copy of copies) {
+    const text = resultsFromFullText(await copy().catch(() => ""));
+    if (text) return text;
   }
+  return null;
 }
 
 const plain = (s: unknown) => String(s ?? "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();

@@ -4,6 +4,8 @@
 // Trials are shown to people as links only ("studies testing this"), never used for the rating:
 // a registered trial says what is being tested, not what was found. Findings reach the rating
 // through the published papers in PubMed.
+import { askAgain } from "./retry.js";
+
 const BASE = "https://clinicaltrials.gov/api/v2/studies";
 
 type FetchLike = (url: string | URL, init?: RequestInit) => Promise<Response>;
@@ -69,7 +71,7 @@ export async function trialsFor(term: string, max: number): Promise<Trial[]> {
   u.searchParams.set("query.term", term);
   u.searchParams.set("pageSize", String(Math.min(100, Math.max(10, max))));
   u.searchParams.set("format", "json");
-  const res = await fetcher(u, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(10_000) });
+  const res = await askAgain(() => fetcher(u, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(10_000) }));
   if (!res.ok) throw new Error(`ClinicalTrials.gov answered ${res.status}`);
   const trials = parseTrials(await res.json());
   return [...trials.filter((t) => t.hasResults), ...trials.filter((t) => !t.hasResults)].slice(0, max);

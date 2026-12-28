@@ -33,6 +33,8 @@ const SHAPE = new Set("a an the is are was were be do does did can could will wo
 /** The saved-answer key for a claim or question. Pure. */
 export function questionKey(claim: string): string {
   let t = ` ${claim.toLowerCase().replace(/n['’]t\b/g, " not").replace(/\bcannot\b/g, "can not").replace(/['’]s\b/g, "").replace(/[^\p{L}\p{N}%.<>+-]+/gu, " ").replace(/[.-]+(?=\s|$)/g, "").trim()} `;
+  // Only for color: the enamel is what gets stained. "Repairs enamel" and "repairs teeth" stay apart.
+  if (/\b(stain|discolou?r|yellow)/.test(t)) t = t.replace(/ (natural )?(dental|tooth) enamel | natural (teeth|tooth) /g, " teeth ");
   // "Teeth yellow" from the longest phrase down, so "cell phones" isn't read as "phones" first.
   for (const [from, to] of SWAPS) t = t.replaceAll(` ${from} `, ` ${to.replaceAll(" ", "_")} `);
   // "Prevents" and "prevent", "eggs" and "egg".

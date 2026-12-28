@@ -182,3 +182,15 @@ test("a claim's page gets its evidence only when it's published, and only reason
   const overruled = await claimEvidence(db({ claims: { id: "a", verdict: "unclear", status: "published" }, claim_drafts: { content } }), "a");
   assert.equal(overruled?.assessment, undefined);
 });
+
+test("several papers from one registered trial count once", () => {
+  const notes = [note("rct", "supports", { sample_size: 900 }), note("rct", "supports", { sample_size: 200 }), note("rct", "supports", { sample_size: 100 })];
+  const same = new Map(notes.map((x) => [x.pmid, ["NCT01234567"]]));
+  const apart = go(notes), once = go(notes, { registered: same });
+  assert.equal(apart.counts.counted, 3);
+  assert.equal(once.counts.counted, 1);
+  assert.ok(once.studies.find((s) => s.pmid === notes[0].pmid)!.counted, "the largest one speaks for the trial");
+  assert.match(once.why.join(" "), /2 papers report a trial we already counted/);
+  const order = ["very_low", "low", "moderate", "high"];
+  assert.ok(order.indexOf(once.confidence) < order.indexOf(apart.confidence));
+});

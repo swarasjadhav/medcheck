@@ -7,7 +7,9 @@ const same = (...claims: string[]) => assert.equal(new Set(claims.map(questionKe
 const different = (...claims: string[]) => assert.equal(new Set(claims.map(questionKey)).size, claims.length, claims.map(questionKey).join(" | "));
 
 test("the same question in other words shares one saved answer", () => {
-  same("Does coffee stain teeth?", "Does drinking coffee discolor teeth?", "Can coffee make my teeth yellow?", "Does coffee cause dental staining?", "Coffee stains your teeth");
+  same("Does coffee stain teeth?", "Does drinking coffee discolor teeth?", "Can coffee make my teeth yellow?", "Does coffee cause dental staining?", "Coffee stains your teeth", "Does coffee discolor natural dental enamel?");
+  different("Does coffee stain teeth?", "Does coffee stain artificial crowns?", "Does coffee stain teeth after whitening?");
+  different("Does mouthwash repair tooth enamel?", "Does mouthwash repair teeth?");
   same("Sugar causes hyperactivity in children", "does sugar cause hyperactivity in kids");
   same("Vitamin C prevents colds", "Does vitamin c prevent the common cold?");
 });

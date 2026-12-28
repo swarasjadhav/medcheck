@@ -20,7 +20,7 @@ const FIELDS = [
 ];
 const MIN_REASON = 20;
 const PAGE = 10;
-const card = { background: COLORS.white, border: `1px solid ${COLORS.border}`, borderRadius: 12, padding: 16, marginBottom: 12, fontFamily: SANS, fontSize: 14, lineHeight: 1.55, color: COLORS.body };
+const card = { background: COLORS.white, boxShadow: "var(--shadow)", borderRadius: 16, padding: 16, marginBottom: 12, fontFamily: SANS, fontSize: 14, lineHeight: 1.55, color: COLORS.body };
 const small = { fontSize: 12.5, color: COLORS.muted };
 const field = { display: "block", width: "100%", boxSizing: "border-box", marginTop: 4, padding: 10, borderRadius: 8, border: `1px solid ${COLORS.border}`, background: COLORS.white, color: COLORS.dark, fontFamily: SANS, fontSize: 16, lineHeight: 1.45 };
 

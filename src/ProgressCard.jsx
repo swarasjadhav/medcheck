@@ -27,11 +27,11 @@ function WeekChart({ week }) {
         const isToday = i === week.length - 1;
         return (
           <div key={d.day} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
-            <div style={{ height: 76, width: "100%", display: "flex", flexDirection: "column", justifyContent: "flex-end", borderRadius: 6, background: COLORS.chip, overflow: "hidden" }}>
+            <div style={{ height: 76, width: "100%", display: "flex", flexDirection: "column", justifyContent: "flex-end", gap: 2, borderRadius: 8, background: COLORS.chip, overflow: "hidden" }}>
               <div className="grow-bar" style={{ height: quizH, background: QUIZ, animationDelay: `${i * 60}ms` }} />
               <div className="grow-bar" style={{ height: readH, background: READ, animationDelay: `${i * 60}ms` }} />
             </div>
-            <span style={{ fontFamily: SANS, fontSize: 10.5, fontWeight: isToday ? 800 : 500, color: isToday ? COLORS.dark : COLORS.muted }}>{d.label}</span>
+            <span style={{ fontFamily: SANS, fontSize: 11.5, fontWeight: isToday ? 800 : 500, color: isToday ? COLORS.dark : COLORS.muted }}>{d.label}</span>
           </div>
         );
       })}
@@ -75,15 +75,7 @@ export default function ProgressCard() {
   return (
     <section
       aria-labelledby="progress-title"
-      className="progress-card"
-      style={{
-        borderRadius: 14,
-        padding: 18,
-        marginBottom: 20,
-        color: COLORS.dark,
-        border: `1px solid ${COLORS.border}`,
-        background: COLORS.white,
-      }}
+      className="card progress-card"
     >
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
         <h2 id="progress-title" style={{ fontFamily: SANS, fontSize: 18, fontWeight: 700, letterSpacing: -0.4, margin: 0 }}>
@@ -104,8 +96,8 @@ export default function ProgressCard() {
       </div>
 
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 8 }}>
-        <span style={{ fontFamily: SANS, fontSize: 12, fontWeight: 700, color: COLORS.dark }}>This week</span>
-        <span style={{ fontFamily: SANS, fontSize: 11.5, color: COLORS.muted }}>
+        <span style={{ fontFamily: SANS, fontSize: 13.5, fontWeight: 700, color: COLORS.dark }}>This week</span>
+        <span style={{ fontFamily: SANS, fontSize: 12.5, color: COLORS.muted }}>
           <span style={{ color: READ }}>●</span> read <span style={{ color: QUIZ, marginLeft: 6 }}>●</span> quiz
         </span>
       </div>
@@ -113,7 +105,7 @@ export default function ProgressCard() {
         <WeekChart week={week} />
       </div>
 
-      <div style={{ fontFamily: SANS, fontSize: 12, fontWeight: 700, color: COLORS.dark, margin: "16px 0 8px" }}>Last 12 weeks</div>
+      <div style={{ fontFamily: SANS, fontSize: 13.5, fontWeight: 700, color: COLORS.dark, margin: "16px 0 8px" }}>Last 12 weeks</div>
       <div role="img" aria-label="Grid of the days you checked claims in the last 12 weeks.">
         <Heatmap weeks={heatmap(activity)} />
       </div>

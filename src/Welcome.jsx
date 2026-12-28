@@ -9,7 +9,7 @@ import { SANS } from "./ui.jsx";
 const KEY = "medcheck.welcomed.v1";
 
 export function shouldShowWelcome(screen, storage = globalThis.localStorage) {
-  if (screen !== "check") return false;
+  if (screen !== "feed") return false;
   try {
     return !storage?.getItem(KEY);
   } catch {
@@ -17,7 +17,7 @@ export function shouldShowWelcome(screen, storage = globalThis.localStorage) {
   }
 }
 
-const ACCENT = "#86EFDF";
+const ACCENT = "#8FE7C4";
 
 /* ---------- Illustrations ---------- */
 
@@ -34,7 +34,7 @@ function RisingBars() {
       {bars.map(({ Icon, level, h }, i) => (
         <div key={level} className="wt-bar-col" style={{ animationDelay: `${0.15 + i * 0.12}s` }}>
           <span className="wt-bar-icon" style={{ background: LEVEL_THEMES[level].barOnDark, animationDelay: `${0.5 + i * 0.12}s` }}>
-            <Icon size={15} color="#071936" strokeWidth={2.4} />
+            <Icon size={15} color="#06251C" strokeWidth={2.4} />
           </span>
           <span
             className="wt-bar"
@@ -148,7 +148,7 @@ function StreakDemo() {
       </div>
       <div className="wt-grid">
         {cells.map((v, i) => (
-          <span key={i} style={{ background: v ? `rgba(134,239,223,${0.25 + v * 0.75})` : "rgba(234,240,251,0.07)", animationDelay: `${(i % 10) * 0.05 + Math.floor(i / 10) * 0.03}s` }} />
+          <span key={i} style={{ background: v ? `rgba(143,231,196,${0.25 + v * 0.75})` : "rgba(239,250,245,0.07)", animationDelay: `${(i % 10) * 0.05 + Math.floor(i / 10) * 0.03}s` }} />
         ))}
       </div>
     </div>
@@ -184,7 +184,7 @@ const STEPS = [
   },
   {
     title: <>Learn it, and <em>keep</em> it.</>,
-    sub: "Build a streak with the daily quiz and watch your progress add up in your Library.",
+    sub: "Build a streak with the daily quiz and watch your progress add up in Saved.",
     art: StreakDemo,
     next: "Let's start",
   },
@@ -247,7 +247,7 @@ export default function Welcome({ onDone }) {
           <button className="welcome-primary" onClick={() => (last ? finish(onDone) : setStep(step + 1))}>
             {next}
           </button>
-          <p style={{ fontFamily: SANS, fontSize: 12, color: "rgba(234,240,251,0.55)", textAlign: "center", margin: "12px 0 0" }}>
+          <p style={{ fontFamily: SANS, fontSize: 12, color: "rgba(239,250,245,0.55)", textAlign: "center", margin: "12px 0 0" }}>
             MedCheck is for learning, not medical advice.
           </p>
         </div>

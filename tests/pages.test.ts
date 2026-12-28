@@ -6,14 +6,39 @@ import { withSearch } from "../src/lib/recent-searches.js";
 import { isLink, tidyPaste } from "../src/lib/search-input.js";
 import { evidenceChanges, loadHistory, newestClaims, newestStudies, ratingCounts } from "../src/lib/radar.js";
 import { topLinks } from "../src/lib/research-view.js";
+import { categoriesOf, groupByCategory } from "../src/lib/categories.js";
+import { provenance } from "../src/lib/provenance.js";
+import { studyKinds } from "../src/lib/study-kinds.js";
 import { TOPICS } from "../src/topics-data.js";
 
-test("Check is the home page, and addresses from before the four pages still work", () => {
-  assert.equal(pathFor("check"), "/");
-  for (const [path, screen] of [["/", "check"], ["/check", "check"], ["/saved", "library"], ["/library", "library"], ["/discover", "discover"], ["/radar", "radar"], ["/quiz", "quiz"], ["/ask", "ask"], ["/nope", "check"]]) {
+test("Feed is the home page, and addresses from earlier designs still work", () => {
+  assert.equal(pathFor("feed"), "/");
+  for (const [path, screen] of [["/", "feed"], ["/check", "check"], ["/ask", "ask"], ["/quiz", "quiz"], ["/saved", "saved"], ["/library", "saved"], ["/discover", "feed"], ["/radar", "radar"], ["/nope", "feed"]]) {
     assert.equal(parsePath(path).screen, screen, path);
   }
-  assert.equal(parseAppLink("medcheck://")?.screen ?? "check", "check");
+  assert.equal(parseAppLink("medcheck://check?q=coffee")?.screen, "check");
+  assert.equal(parseAppLink("medcheck://")?.screen ?? "feed", "feed");
+});
+
+test("every built-in claim lands in a topic, and a topic's name fits its claims", () => {
+  for (const t of TOPICS) assert.ok(categoriesOf(t).length > 0, t.claim);
+  assert.deepEqual(categoriesOf({ claim: "The MMR vaccine causes autism" }), ["medicine"]);
+  assert.deepEqual(categoriesOf({ claim: "Eating carrots dramatically improves your night vision" }), ["food", "eyes"]);
+  // Other wordings count only when the claim's own words match nothing.
+  assert.deepEqual(categoriesOf({ claim: "Coffee stunts your growth", aliases: ["is coffee bad for your sleep"] }), ["drinks", "body"]);
+  assert.deepEqual(categoriesOf({ claim: "A new claim", aliases: ["does it help you sleep"] }), ["mind"]);
+  assert.deepEqual(groupByCategory([{ id: "x", claim: "Nothing we know" }]), []);
+});
+
+test("every claim says who stands behind it, and AI is always named", () => {
+  assert.equal(provenance({ checkedBy: "ai_checker", aiAssisted: true }).kind, "ai");
+  assert.match(provenance({ checkedBy: "team", aiAssisted: true }).short, /AI/);
+  assert.equal(provenance({ checkedBy: "team" }).label, "Reviewed by the MedCheck student team");
+});
+
+test("the studies behind a rating are counted by kind, and unknown kinds are left out", () => {
+  const kinds = studyKinds([{ type: "Randomized trial" }, { type: "Randomized trial" }, { type: "Meta-analysis" }, {}, { type: "Blog" }]);
+  assert.deepEqual(kinds.map((k) => [k.count, k.name]), [[1, "meta-analysis"], [2, "randomized trials"]]);
 });
 
 test("recent searches keep the finished search, not each step of typing it", () => {

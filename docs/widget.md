@@ -30,7 +30,7 @@ The `medcheck://` link the widget uses is already registered in `ios/App/App/Inf
 
 ## Accessibility
 
-Text sizes follow the phone's text size setting on both systems (sp on Android, text styles on iPhone). Text is cream or mint on dark navy, both above 7:1 contrast. The Search button is at least 44 points tall. Screen readers read the widget as one item: the heading, the claim and its rating.
+Text sizes follow the phone's text size setting on both systems (sp on Android, text styles on iPhone). Text is cream or mint on dark emerald, both above 7:1 contrast. The Search button is at least 44 points tall. Screen readers read the widget as one item: the heading, the claim and its rating.
 
 ## What a widget can't do
 

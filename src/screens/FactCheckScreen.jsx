@@ -1,21 +1,20 @@
-// Check: the home page. Look up any health claim: first in the claims MedCheck has rated, then in the
-// research databases. Everything here works with AI off; the screenshot checker, Ask and adding a
+// Fact Check: look up any health claim, first in the claims MedCheck has rated, then in the research
+// databases. Everything here works with AI off; the screenshot checker, Ask and adding a
 // claim only show when it's on.
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import SubmitClaim from "../SubmitClaim.jsx";
-import { ArrowRight, ArrowUpRight, ClipboardPaste, ExternalLink, Lightbulb, Phone, Search, X } from "lucide-react";
+import { ArrowUpRight, BadgeCheck, BookOpen, Bot, ClipboardPaste, ExternalLink, FileQuestion, Lightbulb, Phone } from "lucide-react";
 import { sameClaims, searchTopics } from "../lib/search.js";
-import { COLORS, SANS, SERIF, ClaimRow, SectionLabel, primaryButton, secondaryButton } from "../ui.jsx";
+import { COLORS, ClaimCard, ClaimRow, secondaryButton } from "../ui.jsx";
+import SearchBox from "../SearchBox.jsx";
 import { requestClaim } from "../lib/reports.js";
 import { useAiAnswersOn } from "../AiAnswer.jsx";
 import ScreenshotCheck from "../ScreenshotCheck.jsx";
 import { ScholarLink } from "../ResearchDetails.jsx";
 import ResearchSummary from "../ResearchSummary.jsx";
-import Waves from "../Waves.jsx";
 import { ASSISTANT_NAME } from "../lib/assistant.js";
-import { newestClaims, shortDate } from "../lib/radar.js";
 import { addSearch, clearSearches, readSearches } from "../lib/recent-searches.js";
-import { MAX_SEARCH, isLink, tidyPaste } from "../lib/search-input.js";
+import { isLink, tidyPaste } from "../lib/search-input.js";
 import { smallTalk } from "../lib/small-talk.js";
 
 // Two of these are claims we've rated and two search the databases, so both kinds of answer get seen.
@@ -61,19 +60,14 @@ function AskTheTeam({ query }) {
 
 function NotReviewedCard({ query, searchNow, closeOnly, aiOn, user, onGoToAccount, topics, onOpenTopic, onClaimsAdded }) {
   return (
-    <div
-      style={{
-        fontFamily: SANS,
-        color: COLORS.muted,
-        fontSize: 14,
-        lineHeight: 1.6,
-        marginBottom: 16,
-      }}
-    >
-      <h2 style={{ fontFamily: SERIF, fontSize: 24, fontWeight: 700, letterSpacing: -0.7, color: COLORS.dark, margin: "0 0 6px" }}>
-        What the research says
-      </h2>
-      <p style={{ margin: "0 0 18px", fontSize: 14.5 }}>MedCheck hasn't rated this claim yet. Here's where to read about it.</p>
+    <div className="appear" style={{ color: COLORS.muted, fontSize: 14.5, lineHeight: 1.6, marginBottom: 16 }}>
+      <div className="card status">
+        <span className="status-icon"><FileQuestion size={21} strokeWidth={1.9} aria-hidden="true" /></span>
+        <div>
+          <h2>Not rated yet</h2>
+          <p>Our team hasn't checked this claim, so there's no evidence rating. Here's where to read about it.</p>
+        </div>
+      </div>
       {/* An AI summary, when there is one, goes first in here, above the articles. */}
       <ResearchSummary query={query} searchNow={searchNow} user={user} aiOn={aiOn} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} onClaimsAdded={onClaimsAdded} />
       <AskTheTeam query={query} />
@@ -109,40 +103,45 @@ function Questions({ list, onPick }) {
   );
 }
 
+/** Who stands behind each kind of answer, so an AI's words are never mistaken for the team's. */
+function WhoSaysSo() {
+  return (
+    <section aria-labelledby="who-title" className="page-section">
+      <h2 id="who-title">Know who you're hearing from</h2>
+      <div className="card who">
+        <div><span className="tag team"><BadgeCheck size={16} aria-hidden="true" /> Team reviewed</span><p>Our team checked the sources and gave it a rating.</p></div>
+        <div><span className="ai-tag"><Bot size={14} aria-hidden="true" /> Written by AI</span><p>An AI wrote it from the sources. No person has checked it yet.</p></div>
+        <div><span className="tag"><BookOpen size={15} aria-hidden="true" /> Articles</span><p>Links straight to the studies and health sites. No rating.</p></div>
+      </div>
+    </section>
+  );
+}
+
 /** Below the search box before anyone has typed. */
-function Start({ topics, onOpenTopic, onPick }) {
+function Start({ onPick }) {
   const [searches, setSearches] = useState(readSearches);
-  const [all, setAll] = useState(false);
-  const recent = useMemo(() => newestClaims(topics).slice(0, RECENT_SHOWN), [topics]);
-  // The claims built into the app have no dates, so offline there may be no "recent" ones.
-  const some = recent.length ? recent : topics.slice(0, RECENT_SHOWN).map((topic) => ({ topic }));
   return (
     <>
       {searches.length > 0 && (
         <section aria-labelledby="recent-title" className="page-section">
-          <h2 id="recent-title">Your recent searches</h2>
+          <div className="section-row">
+            <h2 id="recent-title">Your recent searches</h2>
+            <button type="button" className="text-button" onClick={() => setSearches(clearSearches())}>Clear</button>
+          </div>
           <Questions list={searches.slice(0, RECENT_SHOWN).map((s) => s.text)} onPick={onPick} />
-          <button type="button" className="text-button" onClick={() => setSearches(clearSearches())}>Clear</button>
         </section>
       )}
       <section aria-labelledby="common-title" className="page-section">
         <h2 id="common-title">Common questions</h2>
         <Questions list={COMMON_QUESTIONS} onPick={onPick} />
       </section>
-      <section aria-labelledby="checked-title" className="page-section">
-        <h2 id="checked-title">{all ? `All ${topics.length} checked claims` : recent.length ? "Recently checked" : "Checked claims"}</h2>
-        {all
-          ? topics.map((t) => <ClaimRow key={t.id} topic={t} onOpen={onOpenTopic} />)
-          : some.map(({ topic, at }) => <ClaimRow key={topic.id} topic={topic} onOpen={onOpenTopic} note={at && shortDate(at)} />)}
-        {!all && <button type="button" className="text-button" onClick={() => setAll(true)}>Browse all {topics.length} checked claims</button>}
-      </section>
+      <WhoSaysSo />
     </>
   );
 }
 
-export default function FactCheckScreen({ topics, onOpenTopic, user = null, onGoToAccount, query, onQuery, asked, onSearch, onAsk, onClaimsAdded }) {
+export default function FactCheckScreen({ topics, onOpenTopic, user = null, onGoToAccount, query, onQuery, asked, onSearch, onAsk, onClaimsAdded, isSaved, onToggleSave }) {
   const aiOn = useAiAnswersOn();
-  const input = useRef(null);
   const [pasteNote, setPasteNote] = useState("");
 
   const text = query.trim();
@@ -161,6 +160,13 @@ export default function FactCheckScreen({ topics, onOpenTopic, user = null, onGo
     const notTheSame = found.queryWords.length >= 2 && sameClaims(topics, text).length === 0;
     return { ...found, closeOnly: found.closeOnly || (found.results.length > 0 && notTheSame), searched: true };
   }, [text, link, topics]);
+
+  // The same claim as one we've rated: it's the answer, so it shows as a full card above the others.
+  const answer = useMemo(() => {
+    const same = searched ? sameClaims(topics, text) : [];
+    return results.find((t) => same.some((x) => x.id === t.id)) || null;
+  }, [searched, results, topics, text]);
+  const others = results.filter((t) => t !== answer);
 
   const nothingFound = searched && results.length === 0;
   const remember = () => { if (searched && !crisis) addSearch(text); };
@@ -184,53 +190,21 @@ export default function FactCheckScreen({ topics, onOpenTopic, user = null, onGo
   };
 
   return (
-    <div style={{ flex: 1, overflowY: "auto", background: COLORS.bg, fontFamily: SANS }}>
-      <div style={{ padding: "0 20px" }}>
-        {!text && (
-          <div className="check-hero">
-            <Waves />
-            <h1>Check a claim</h1>
-            <p>What does the research actually say?</p>
-          </div>
-        )}
-        {text && <h1 className="sr-only">Check a claim</h1>}
-        <form role="search" onSubmit={(e) => { e.preventDefault(); if (text) onSearch(text); remember(); input.current?.blur(); }} style={{ paddingTop: text ? 12 : 0 }}>
-          <label htmlFor="claim-search" className="sr-only">Search health claims</label>
-          <div className="search-box">
-            <Search size={19} color={COLORS.muted} aria-hidden="true" style={{ flexShrink: 0 }} />
-            <input
-              id="claim-search"
-              ref={input}
-              type="search"
-              value={query}
-              maxLength={MAX_SEARCH}
-              onChange={(e) => onQuery(e.target.value)}
-              placeholder="Type a health claim"
-              autoComplete="off"
-              enterKeyHint="search"
-            />
-            {text && (
-              <button type="button" aria-label="Clear search" onClick={() => { onQuery(""); input.current?.focus(); }} style={{ width: 44, height: 44, flexShrink: 0, border: "none", background: "none", color: COLORS.muted, cursor: "pointer" }}>
-                <X size={18} aria-hidden="true" />
-              </button>
-            )}
-            <button type="submit" aria-label="Check this claim" style={{ ...primaryButton, width: 48, height: 48, padding: 0, flexShrink: 0 }}>
-              <ArrowRight size={20} aria-hidden="true" />
-            </button>
-          </div>
-        </form>
+    <div className="page">
+      <section className="deep check-panel">
+        <h1>Fact check a claim</h1>
+        <p>Heard it online or from a friend? See what the research says.</p>
+        <SearchBox id="claim-search" value={query} onChange={onQuery} onSubmit={() => { if (text) onSearch(text); remember(); }} />
         {(aiOn || (canPaste && !text)) && (
           <div className="search-tools">
-            {canPaste && !text && (
-              <button type="button" style={secondaryButton} onClick={paste}><ClipboardPaste size={15} aria-hidden="true" /> Paste text</button>
-            )}
+            {canPaste && !text && <button type="button" className="ghost" onClick={paste}><ClipboardPaste size={16} aria-hidden="true" /> Paste text</button>}
             {aiOn && <ScreenshotCheck aiOn user={user} onGoToAccount={onGoToAccount} onPick={onQuery} />}
           </div>
         )}
-        {pasteNote && <p role="status" style={{ margin: "8px 0 0", fontSize: 13.5, color: COLORS.muted }}>{pasteNote}</p>}
-      </div>
+        {pasteNote && <p role="status" style={{ margin: "10px 0 0", fontSize: 14, color: "var(--c-deep-muted)" }}>{pasteNote}</p>}
+      </section>
 
-      <div style={{ padding: "28px 20px 24px" }}>
+      <div>
         <p role="status" aria-live="polite" className="sr-only">
           {searched ? (nothingFound || closeOnly ? "No reviewed claims match." : `${results.length} checked ${results.length === 1 ? "claim" : "claims"} found.`) : ""}
         </p>
@@ -243,17 +217,29 @@ export default function FactCheckScreen({ topics, onOpenTopic, user = null, onGo
           </div>
         )}
         {link && (
-          <p role="status" style={{ margin: 0, fontSize: 15, lineHeight: 1.55, color: COLORS.body }}>
+          <p role="status" className="empty-note">
             MedCheck can't open links yet. Type or paste what the post or page claims, and we'll look that up.
           </p>
         )}
-        {!text && <Start topics={topics} onOpenTopic={onOpenTopic} onPick={onSearch} />}
+        {!text && <Start onPick={onSearch} />}
         {!crisis && (nothingFound || closeOnly) && <NotReviewedCard query={query} searchNow={asked === text} closeOnly={closeOnly} aiOn={aiOn} user={user} onGoToAccount={onGoToAccount} topics={topics} onOpenTopic={onOpenTopic} onClaimsAdded={onClaimsAdded} />}
-        {searched && results.length > 0 && !closeOnly && <SectionLabel>Claims we've checked</SectionLabel>}
         {/* Loosely similar claims answer a different question, so they're left out. */}
-        {(closeOnly ? [] : results).map((t) => (
-          <ClaimRow key={t.id} topic={t} onOpen={open} />
-        ))}
+        {!crisis && !closeOnly && results.length > 0 && (
+          <div className="appear">
+            {answer && (
+              <section aria-labelledby="answer-title" className="page-section">
+                <h2 id="answer-title">We've checked this one</h2>
+                <div style={{ display: "flex" }}><ClaimCard topic={answer} onOpen={open} saved={isSaved(answer.id)} onToggleSave={onToggleSave} /></div>
+              </section>
+            )}
+            {others.length > 0 && (
+              <section aria-labelledby="others-title" className="page-section">
+                <h2 id="others-title">{answer ? "More checked claims" : "Claims we've checked"}</h2>
+                {others.map((t) => <ClaimRow key={t.id} topic={t} onOpen={open} />)}
+              </section>
+            )}
+          </div>
+        )}
         {aiOn && (
           <>
             <button type="button" className="text-button" onClick={onAsk}>Ask {ASSISTANT_NAME} a question instead</button>

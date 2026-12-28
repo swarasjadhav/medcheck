@@ -10,7 +10,7 @@ import { isTrustedLink } from "./lib/trusted-sites.js";
 import { CONFIDENCE, VERDICTS } from "./lib/verdicts.js";
 import { markSeen, readSeen, updatedClaims } from "./lib/claim-updates.js";
 import { EVIDENCE_LEVELS } from "./evidence-levels.js";
-import { COLORS, LEVEL_COLORS, SANS, SERIF, SectionLabel, primaryButton, secondaryButton } from "./ui.jsx";
+import { COLORS, LevelIcon, LevelSteps, SANS, SectionLabel, primaryButton, secondaryButton } from "./ui.jsx";
 
 const small = { fontFamily: SANS, fontSize: 13, lineHeight: 1.5, color: COLORS.muted, margin: "0 0 8px" };
 const body = { fontFamily: SANS, fontSize: 14, lineHeight: 1.55, color: COLORS.body, margin: "0 0 8px" };
@@ -19,25 +19,31 @@ const TONE = { supported: "strong", mostly_supported: "limited", mixed: "unclear
 function Fold({ title, children, open = false }) {
   return (
     <details open={open} style={{ borderTop: `1px solid ${COLORS.border}`, fontFamily: SANS }}>
-      <summary style={{ cursor: "pointer", padding: "12px 0", minHeight: 20, fontSize: 14, fontWeight: 600, color: COLORS.teal }}>{title}</summary>
+      <summary style={{ cursor: "pointer", padding: "13px 0", minHeight: 20, fontSize: 14.5, fontWeight: 600, color: COLORS.teal }}>{title}</summary>
       <div style={{ paddingBottom: 8 }}>{children}</div>
     </details>
   );
 }
 const Lines = ({ items }) => <ul style={{ ...body, paddingLeft: 20 }}>{items.map((x) => <li key={x} style={{ marginBottom: 4 }}>{x}</li>)}</ul>;
 
-/** The verdict and the confidence, side by side and never mixed into one score. */
-export function VerdictCard({ assessment: a }) {
+/** The rating, then the two details under it: exactly why it got that rating, and how sure we are. The
+ *  verdict is worked out from the rating (api/_lib/verdict.ts), so the two always agree. On a claim's own
+ *  page the rating is already at the top, so `rating` is off there. */
+export function VerdictCard({ assessment: a, rating = true }) {
   const v = VERDICTS[a?.verdict], c = CONFIDENCE[a?.confidence];
   if (!v || !c) return null;
-  const color = LEVEL_COLORS[TONE[a.verdict]];
+  const level = EVIDENCE_LEVELS[a.rating] ? a.rating : TONE[a.verdict];
+  const line = (name, x) => (
+    <div style={{ padding: "12px 16px", borderTop: rating || name !== "In detail" ? `1px solid ${COLORS.border}` : "none", fontSize: 14, lineHeight: 1.55, color: COLORS.body }}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}><span style={{ color: COLORS.muted }}>{name}</span><strong style={{ color: COLORS.dark, textAlign: "right" }}>{x.label}</strong></div>
+      {x.means}
+    </div>
+  );
   return (
-    <div style={{ background: color.tint, border: `1px solid ${color.line}`, borderRadius: 12, padding: "12px 14px", marginBottom: 12 }}>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "10px 28px" }}>
-        <div><SectionLabel style={{ marginBottom: 2 }}>Verdict</SectionLabel><div style={{ fontFamily: SERIF, fontSize: 19, fontWeight: 600, color: color.text }}>{v.label}</div></div>
-        <div><SectionLabel style={{ marginBottom: 2 }}>Confidence</SectionLabel><div style={{ fontFamily: SERIF, fontSize: 19, fontWeight: 600, color: COLORS.dark }}>{c.label}</div></div>
-      </div>
-      <p style={{ ...body, fontSize: 13, margin: "8px 0 0" }}>{v.means} {c.means}</p>
+    <div className="card" style={{ overflow: "hidden", marginBottom: 14, fontFamily: SANS }}>
+      {rating && <div className={`rating-band level-${level}`}><span><LevelIcon level={level} size={17} /><span className="sr-only">Evidence rating: </span>{EVIDENCE_LEVELS[level].label}</span><LevelSteps level={level} /></div>}
+      {line("In detail", v)}
+      {line("Confidence", c)}
     </div>
   );
 }
@@ -163,7 +169,7 @@ export function ReportMissing({ claimId = null, claim = "" }) {
       {state.step === "sent" ? <p role="status" style={body}>Thank you. The team will look at it.</p> : (
         <form onSubmit={send}>
           <label style={{ ...body, display: "block" }}>Paste the study's link, PubMed ID or title
-            <input value={text} onChange={(e) => setText(e.target.value)} maxLength={300} style={{ display: "block", width: "100%", boxSizing: "border-box", minHeight: 44, marginTop: 4, padding: 8, borderRadius: 8, border: `1px solid ${COLORS.border}`, background: COLORS.white, color: COLORS.dark, fontSize: 16 }} />
+            <input value={text} onChange={(e) => setText(e.target.value)} maxLength={300} style={{ display: "block", width: "100%", boxSizing: "border-box", minHeight: 44, marginTop: 4, padding: 8, borderRadius: 10, border: `1px solid ${COLORS.border}`, background: COLORS.white, color: COLORS.dark, fontSize: 16 }} />
           </label>
           <button type="submit" disabled={text.trim().length < 5 || state.step === "sending"} style={secondaryButton}>{state.step === "sending" ? "Sending…" : "Send to the team"}</button>
           {state.step === "error" && <p role="alert" style={{ ...body, color: COLORS.rust }}>{state.error}</p>}
@@ -238,11 +244,11 @@ export function ClaimResearch({ topic, saved, onToggleSave }) {
   const cited = new Set(topic.sources.map((s) => s.pmid).filter(Boolean));
   const notHere = (out?.research?.papers || []).filter((p) => p.read && p.role === "direct" && !cited.has(p.pmid)).slice(0, 8);
   return (
-    <section aria-label="More about the research" style={{ margin: "0 0 26px" }}>
+    <section aria-label="More about the research">
       {e?.notices?.length > 0 && (
         <IncompleteNote text={`${e.notices.some((x) => x.kind === "retracted") ? "A study used here has been retracted by its journal" : "A journal has raised a concern about a study used here"} (PubMed ${e.notices.map((x) => x.pmid).join(", ")}). The team is reviewing this claim, so read the rating with care.`} />
       )}
-      {e?.assessment && <VerdictCard assessment={e.assessment} />}
+      {e?.assessment && <VerdictCard assessment={e.assessment} rating={false} />}
       <div style={{ borderBottom: `1px solid ${COLORS.border}` }}>
         <Fold title="More about the research">
           {!e?.assessment && e && <p style={small}><strong>Confidence: not assessed yet.</strong> This claim has our four-level rating above. It was rated before MedCheck kept a full record of each search, so there's no confidence level or list of steps for it. Its sources are below.</p>}
@@ -295,7 +301,7 @@ export function UpdateNotes({ topics, savedIds, onOpenTopic }) {
   return (
     <div style={{ display: "grid", gap: 8, marginBottom: 14 }}>
       {news.map(({ topic: t, ratingChanged }) => (
-        <div key={t.id} role="status" style={{ background: COLORS.white, border: `1px solid ${COLORS.teal}`, borderRadius: 12, padding: "12px 14px" }}>
+        <div key={t.id} role="status" style={{ background: COLORS.selected, borderRadius: 14, padding: "14px 16px" }}>
           <p style={{ ...body, color: COLORS.dark }}><BellRing size={15} aria-hidden="true" style={{ verticalAlign: "-2px", marginRight: 6, color: COLORS.teal }} />
             {ratingChanged ? `The rating changed to "${EVIDENCE_LEVELS[t.verdict]?.label}"` : "Reviewed again, same rating"}: <strong>{t.claim}</strong></p>
           <div style={{ display: "flex", gap: 8 }}>

@@ -4,7 +4,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ExternalLink, Search } from "lucide-react";
 import { callApi } from "./lib/api.js";
-import { COLORS, SANS, SectionLabel, primaryButton, secondaryButton } from "./ui.jsx";
+import { COLORS, SANS, SectionLabel, Skeleton, primaryButton, secondaryButton } from "./ui.jsx";
 import { IncompleteNote, ResearchDetailsFold } from "./ResearchDetails.jsx";
 import { topLinks } from "./lib/research-view.js";
 import { isTrustedLink } from "./lib/trusted-sites.js";
@@ -74,8 +74,6 @@ export function SourceList({ links }) {
   );
 }
 
-const linkStyle = { color: COLORS.teal, fontWeight: 600 };
-
 /** The few best links first; the whole list, grouped by database, on a tap. */
 function Articles({ links }) {
   const [all, setAll] = useState(false);
@@ -83,14 +81,14 @@ function Articles({ links }) {
   if (all) return <SourceList links={links} />;
   return (
     <>
-      <ul className="article-list">
+      <ul className="card article-list">
         {top.map((l) => (
           <li key={l.url}>
-            <a href={l.url} target="_blank" rel="noreferrer" style={linkStyle}>
-              {l.title} <ExternalLink size={12} aria-hidden="true" />
+            <a href={l.url} target="_blank" rel="noreferrer">
+              {l.title} <ExternalLink size={13} aria-hidden="true" />
               <span className="sr-only">(opens in a new window)</span>
+              <span className="meta">{[l.source, l.detail].filter(Boolean).join(" · ")}</span>
             </a>
-            <div style={{ fontSize: 12.5, color: COLORS.muted }}>{[l.source, l.detail].filter(Boolean).join(" · ")}</div>
           </li>
         ))}
       </ul>
@@ -109,16 +107,26 @@ export default function SourceResults({ query, searchNow = false }) {
   if (s.step === "idle") {
     return (
       <div style={{ margin: "0 0 14px", fontFamily: SANS }}>
-        <button type="button" onClick={s.search} style={{ ...primaryButton, width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}><Search size={16} aria-hidden="true" /> Search the research</button>
-        <p style={{ margin: "6px 0 0", fontSize: 12, color: COLORS.muted }}>Free, no account needed. Only the words you typed are sent, and only when you tap.</p>
+        <button type="button" onClick={s.search} style={{ ...primaryButton, width: "100%", minHeight: 50, fontSize: 15 }}><Search size={16} aria-hidden="true" /> Search the research</button>
+        <p style={{ margin: "6px 0 0", fontSize: 13, color: COLORS.muted }}>Free, no account needed. Only the words you typed are sent, and only when you tap.</p>
       </div>
     );
   }
   return (
     <div style={{ margin: "0 0 14px", fontFamily: SANS }}>
-      {s.step !== "done" || s.links.length > 0 ? <h3 style={{ fontSize: 16, margin: "0 0 8px", color: COLORS.dark }}>Articles from trusted health sources</h3> : null}
-      {s.step === "searching" && !s.links.length && <p role="status" style={{ margin: 0 }}>Searching PubMed, Europe PMC, MedlinePlus and ClinicalTrials.gov…</p>}
-      {s.step === "error" && <p role="alert" style={{ margin: 0, color: COLORS.rust }}>{s.error} <button type="button" onClick={s.search} style={secondaryButton}>Search again</button></p>}
+      {s.step !== "done" || s.links.length > 0 ? <h3 className="section-heading">Articles from trusted health sources</h3> : null}
+      {s.step === "searching" && !s.links.length && (
+        <>
+          <p style={{ margin: "0 0 12px" }}>Searching PubMed, Europe PMC, MedlinePlus and ClinicalTrials.gov…</p>
+          <Skeleton rows={4} label="Searching the research" />
+        </>
+      )}
+      {s.step === "error" && (
+        <div role="alert" className="empty-note">
+          <p style={{ margin: "0 0 12px", color: COLORS.body }}>{s.error}</p>
+          <button type="button" onClick={s.search} style={secondaryButton}>Search again</button>
+        </div>
+      )}
       {s.step === "done" && s.status !== "links" && s.message && <p role="status" style={{ margin: 0 }}>{s.message}</p>}
       {s.step === "done" && s.status === "advice" && (
         <p role="status" style={{ margin: 0 }}>This sounds like a question about your own health, so we don't search for it. Please ask a doctor or pharmacist.</p>
@@ -137,7 +145,7 @@ export default function SourceResults({ query, searchNow = false }) {
       )}
       {s.step === "done" && <ResearchDetailsFold research={s.research} claim={query} />}
       {s.links.length > 0 && (
-        <p style={{ margin: "8px 0 0", fontSize: 11, color: COLORS.muted }}>
+        <p style={{ margin: "8px 0 0", fontSize: 12, color: COLORS.muted }}>
           Courtesy of the U.S. National Library of Medicine. Health topic summaries from MedlinePlus.gov. Search results from Europe PMC.
         </p>
       )}

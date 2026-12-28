@@ -1,7 +1,8 @@
 // Small pieces of UI shared by several screens.
 import React, { useEffect, useRef, useState } from "react";
-import { Bookmark, BookmarkCheck, ExternalLink, Share2 } from "lucide-react";
+import { BadgeCheck, Bookmark, BookmarkCheck, Bot, ChevronLeft, CircleCheck, CircleHelp, CircleX, Contrast, ExternalLink, Share2 } from "lucide-react";
 import { EVIDENCE_LEVELS } from "./evidence-levels.js";
+import { provenance } from "./lib/provenance.js";
 import { claimUrl } from "./routes.js";
 
 // Names for the colors in index.css, which change in dark mode. They are CSS variables, so an
@@ -32,9 +33,6 @@ export const COLORS = {
   infoText: "var(--c-info-text)",
 };
 
-// Light text for parts that are dark in both light and dark mode, like your own chat messages.
-export const CREAM = "#F5F8FF";
-
 // Each rating's colors on the app's own background: bars, small text, tinted background, thin border.
 export const LEVEL_COLORS = Object.fromEntries(
   Object.keys(EVIDENCE_LEVELS).map((k) => [
@@ -46,63 +44,72 @@ export const LEVEL_COLORS = Object.fromEntries(
 export const SANS = "Inter, system-ui, sans-serif";
 // Headings used to have their own serif font. The name stays so every screen's headings follow this line.
 export const SERIF = SANS;
-// Counts, dates and study details.
-export const MONO = "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace";
 
 // App icon: a magnifying glass with a check mark inside (check the evidence),
 // plus a small medical plus. Same artwork as public/icon.svg.
 export function Logo({ size = 22 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 512 512" aria-hidden="true" focusable="false">
-      <rect width="512" height="512" rx="112" fill="#204CD1" />
-      <circle cx="232" cy="236" r="108" fill="none" stroke="#F5F8FF" strokeWidth="36" />
-      <line x1="312" y1="316" x2="404" y2="408" stroke="#F5F8FF" strokeWidth="42" strokeLinecap="round" />
-      <path d="M184 238 L222 276 L286 198" fill="none" stroke="#F5F8FF" strokeWidth="34" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M396 84 V148 M364 116 H428" fill="none" stroke="#72F1DF" strokeWidth="24" strokeLinecap="round" />
+      <rect width="512" height="512" rx="112" fill="#0B5F48" />
+      <circle cx="232" cy="236" r="108" fill="none" stroke="#F2FAF6" strokeWidth="36" />
+      <line x1="312" y1="316" x2="404" y2="408" stroke="#F2FAF6" strokeWidth="42" strokeLinecap="round" />
+      <path d="M184 238 L222 276 L286 198" fill="none" stroke="#F2FAF6" strokeWidth="34" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M396 84 V148 M364 116 H428" fill="none" stroke="#8FE7C4" strokeWidth="24" strokeLinecap="round" />
     </svg>
   );
 }
 
-/** The plain verdict ("True", "False"...) for a rating, with one line on what it means. */
-export function Verdict({ level }) {
-  const info = EVIDENCE_LEVELS[level];
-  if (!info) return null;
-  return (
-    <p style={{ margin: "0 0 8px", display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: 8 }}>
-      <span style={{ fontFamily: SANS, fontWeight: 700, fontSize: 15, color: LEVEL_COLORS[level].text, background: LEVEL_COLORS[level].tint, border: `1px solid ${LEVEL_COLORS[level].color}`, borderRadius: 12, padding: "3px 12px" }}>
-        Verdict: {info.verdict}
-      </span>
-      <span style={{ fontFamily: SANS, fontSize: 13, color: COLORS.muted }}>{info.verdictNote}</span>
-    </p>
-  );
+// Each rating's icon. The shape says it too, for people who can't tell the colors apart.
+const LEVEL_ICONS = { strong: CircleCheck, limited: Contrast, unclear: CircleHelp, contradicts: CircleX };
+export function LevelIcon({ level, size = 16 }) {
+  const Icon = LEVEL_ICONS[level];
+  return Icon ? <Icon size={size} strokeWidth={2.2} aria-hidden="true" /> : null;
 }
 
 // Where the evidence stands, as a position on a four-step scale that runs from "Contradicts claim"
 // to "Strong evidence". Only the claim's own step is filled, so strong evidence against a claim
-// doesn't look like a nearly empty bar. Screen readers hear "Evidence: Limited evidence, 3 of 4".
-export function EvidenceMeter({ level, size = "md" }) {
+// doesn't look like a nearly empty bar.
+export function LevelSteps({ level }) {
+  return <span className="steps" aria-hidden="true">{[1, 2, 3, 4].map((n) => <i key={n} className={n === EVIDENCE_LEVELS[level].value ? "on" : undefined} />)}</span>;
+}
+
+/** A rating as a small badge. Screen readers hear "Evidence rating: Limited evidence". */
+export function RatingBadge({ level }) {
   const info = EVIDENCE_LEVELS[level];
-  const small = size === "sm";
+  if (!info) return null;
   return (
-    <div role="img" aria-label={`Evidence: ${info.label}, ${info.value} of 4`} style={{ display: "flex", alignItems: "center", gap: 10 }}>
-      <div style={{ display: "flex", gap: 3 }} aria-hidden="true">
-        {[1, 2, 3, 4].map((step) => (
-          <div
-            key={step}
-            style={{
-              width: small ? 14 : 22,
-              height: small ? 6 : 8,
-              borderRadius: 3,
-              background: step === info.value ? LEVEL_COLORS[level].color : COLORS.border,
-            }}
-          />
-        ))}
-      </div>
-      <span aria-hidden="true" style={{ fontFamily: SANS, fontSize: small ? 12.5 : 14, fontWeight: 600, color: LEVEL_COLORS[level].text }}>
-        {info.label}
-      </span>
+    <span className={`rating level-${level}`}>
+      <LevelIcon level={level} /><span className="sr-only">Evidence rating: </span>{info.label}
+    </span>
+  );
+}
+
+/** A rating with its place on the scale, for the middle of a page. */
+export function EvidenceMeter({ level }) {
+  return (
+    <span className={`level-${level}`} style={{ display: "inline-flex", flexWrap: "wrap", alignItems: "center", gap: "6px 12px" }}>
+      <RatingBadge level={level} /><LevelSteps level={level} />
+    </span>
+  );
+}
+
+/** A rating and one line on what it means, for Ask and AI answers. */
+export function Verdict({ level }) {
+  const info = EVIDENCE_LEVELS[level];
+  if (!info) return null;
+  return (
+    <div style={{ margin: "0 0 10px" }}>
+      <EvidenceMeter level={level} />
+      <div style={{ marginTop: 6, fontSize: 13.5, color: COLORS.muted }}>{info.verdictNote}</div>
     </div>
   );
+}
+
+/** Who stands behind a claim's words: the team, an AI draft the team checked, or an AI alone. */
+export function ReviewedBy({ topic, short = false }) {
+  const by = provenance(topic);
+  if (by.kind === "ai") return <span className="ai-tag"><Bot size={14} aria-hidden="true" /> {by.label}</span>;
+  return <span className="tag team"><BadgeCheck size={15} aria-hidden="true" /> {short ? by.short : by.label}</span>;
 }
 
 export function SectionLabel({ children, color = COLORS.muted, style }) {
@@ -110,7 +117,7 @@ export function SectionLabel({ children, color = COLORS.muted, style }) {
     <div
       style={{
         fontFamily: SANS,
-        fontSize: 13,
+        fontSize: 13.5,
         fontWeight: 600,
         color,
         marginBottom: 8,
@@ -124,27 +131,81 @@ export function SectionLabel({ children, color = COLORS.muted, style }) {
 
 export function ScreenTitle({ title, subtitle }) {
   return (
-    <div style={{ marginBottom: 16 }}>
-      <h1 style={{ fontFamily: SANS, fontSize: 28, fontWeight: 700, letterSpacing: -0.9, lineHeight: 1.15, color: COLORS.dark, margin: "0 0 6px" }}>
-        {title}
-      </h1>
-      {subtitle && (
-        <p style={{ fontFamily: SANS, fontSize: 15, color: COLORS.muted, margin: 0, lineHeight: 1.5 }}>{subtitle}</p>
-      )}
+    <header className="page-head">
+      <h1>{title}</h1>
+      {subtitle && <p>{subtitle}</p>}
+    </header>
+  );
+}
+
+export function BackButton({ onClick }) {
+  return <button type="button" className="back-button" onClick={onClick}><ChevronLeft size={18} aria-hidden="true" /> Back</button>;
+}
+
+/** What a page shows when there's nothing in it yet: an icon, a line on why, and what to do next. */
+export function EmptyState({ icon: Icon, title, children, action, as: Heading = "h2" }) {
+  return (
+    <div className="card empty-state">
+      <span className="empty-icon"><Icon size={26} strokeWidth={1.8} aria-hidden="true" /></span>
+      <Heading>{title}</Heading>
+      <p>{children}</p>
+      {action}
     </div>
   );
 }
 
-// A claim in a list (Check results, Radar, Library, quiz review). `note` is a small line of detail, like a date.
+/** Gray shapes where text is about to appear. `label` is what screen readers hear. */
+export function Skeleton({ rows = 3, label }) {
+  return (
+    <div role="status" className="card" style={{ padding: 16, display: "grid", gap: 20 }}>
+      <span className="sr-only">{label}</span>
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} aria-hidden="true">
+          <span className="skeleton" style={{ height: 15, width: `${88 - (i % 3) * 14}%` }} />
+          <span className="skeleton" style={{ height: 11, width: "38%", marginTop: 9 }} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const sourceCount = (topic) => {
+  const n = topic.sources?.length || 0;
+  return n ? `${n} ${n === 1 ? "source" : "sources"}` : "";
+};
+
+// A claim as a card: its rating across the top, the claim, the short answer, then who checked it.
+// The whole card opens the claim.
+export function ClaimCard({ topic, onOpen, saved, onToggleSave }) {
+  const label = EVIDENCE_LEVELS[topic.verdict].label;
+  return (
+    <article className="claim-card">
+      <div className={`rating-band level-${topic.verdict}`}>
+        <span><LevelIcon level={topic.verdict} size={17} /><span className="sr-only">Evidence rating: </span>{label}</span>
+        <LevelSteps level={topic.verdict} />
+      </div>
+      <div className="card-body">
+        <h3><button type="button" onClick={() => onOpen(topic)}>{topic.claim}</button></h3>
+        <p>{topic.short}</p>
+      </div>
+      <footer>
+        <span className="meta"><ReviewedBy topic={topic} short /><span>{sourceCount(topic)}</span></span>
+        <SaveButton topic={topic} saved={saved} onToggle={onToggleSave} compact />
+      </footer>
+    </article>
+  );
+}
+
+// A claim in a compact list (search results, related claims, quiz review). `note` is a small line of detail, like a date.
 export function ClaimRow({ topic, onOpen, trailing, note }) {
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
       <button onClick={() => onOpen(topic)} className="claim-row">
-        <span style={{ display: "block", fontFamily: SANS, fontSize: 15.5, fontWeight: 600, letterSpacing: -0.2, color: COLORS.dark, marginBottom: 10, lineHeight: 1.35 }}>
+        <span style={{ display: "block", fontSize: 15.5, fontWeight: 600, letterSpacing: -0.2, marginBottom: 10, lineHeight: 1.35 }}>
           {topic.claim}
         </span>
         <span style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "6px 12px" }}>
-          <EvidenceMeter level={topic.verdict} size="sm" />
+          <RatingBadge level={topic.verdict} />
           {note && <span className="meta">{note}</span>}
         </span>
       </button>
@@ -153,37 +214,20 @@ export function ClaimRow({ topic, onOpen, trailing, note }) {
   );
 }
 
-// One article behind a rating: its title, what kind of study it is, and a link to read it.
-export function SourceLink({ source }) {
+/** The studies and pages behind a rating, numbered. Goes inside a list with the class "reference-list". */
+export function Reference({ source, number }) {
   return (
-    <a
-      href={source.url || "#"}
-      target="_blank"
-      rel="noreferrer"
-      style={{
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "flex-start",
-        gap: 10,
-        textDecoration: "none",
-        background: COLORS.white,
-        border: `1px solid ${COLORS.border}`,
-        borderRadius: 12,
-        padding: "13px 15px",
-        marginBottom: 10,
-      }}
-    >
-      <div>
-        <div style={{ fontFamily: SANS, fontSize: 13.5, fontWeight: 600, color: COLORS.dark, marginBottom: 3 }}>
-          {source.title}
-        </div>
-        <div className="meta">
-          {[source.type, source.publisher, source.year].filter(Boolean).join(" · ")}
-        </div>
-      </div>
-      <ExternalLink size={15} color={COLORS.muted} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
-      <span className="sr-only">(opens in a new window)</span>
-    </a>
+    <li>
+      <a href={source.url || "#"} target="_blank" rel="noreferrer" className="reference">
+        <span className="number" aria-hidden="true">{number}</span>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span style={{ display: "block", fontSize: 14.5, fontWeight: 600, lineHeight: 1.45 }}>{source.title}</span>
+          <span className="meta">{[source.type, source.publisher, source.year].filter(Boolean).join(" · ")}</span>
+        </span>
+        <ExternalLink size={15} color={COLORS.muted} style={{ flexShrink: 0, marginTop: 4 }} aria-hidden="true" />
+        <span className="sr-only">(opens in a new window)</span>
+      </a>
+    </li>
   );
 }
 
@@ -193,7 +237,7 @@ export const pillButton = {
   justifyContent: "center",
   gap: 6,
   borderRadius: 12,
-  padding: "10px 18px",
+  padding: "10px 16px",
   minHeight: 44,
   fontFamily: SANS,
   fontSize: 14,
@@ -213,31 +257,17 @@ export const secondaryButton = {
 
 // Bookmark button.
 export function SaveButton({ topic, saved, onToggle, compact = false }) {
-  const Icon = saved ? BookmarkCheck : Bookmark;
+  const Icon = saved && !compact ? BookmarkCheck : Bookmark;
   return (
     <button
+      type="button"
       onClick={() => onToggle(topic.id)}
       aria-pressed={saved}
       aria-label={saved ? `Saved: ${topic.claim}. Tap to remove.` : `Save: ${topic.claim}`}
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 6,
-        background: saved ? COLORS.selected : COLORS.white,
-        border: `1px solid ${COLORS.border}`,
-        borderRadius: 12,
-        cursor: "pointer",
-        color: saved ? COLORS.primary : COLORS.dark,
-        fontFamily: SANS,
-        fontSize: 13,
-        fontWeight: 600,
-        padding: compact ? "8px" : "6px 14px",
-        minHeight: 44,
-        minWidth: 44,
-        justifyContent: "center",
-      }}
+      className={compact ? "icon-button" : undefined}
+      style={compact ? undefined : { ...secondaryButton, padding: "0 14px", ...(saved && { background: COLORS.selected, color: COLORS.primary }) }}
     >
-      <Icon size={15} aria-hidden="true" />
+      <Icon size={compact ? 19 : 16} aria-hidden="true" />
       {!compact && (saved ? "Saved" : "Save")}
     </button>
   );
@@ -284,23 +314,9 @@ export function ShareButton({ topic }) {
       <button
         onClick={share}
         aria-label={`Share the evidence for: ${topic.claim}`}
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 6,
-          background: "none",
-          border: `1px solid ${COLORS.border}`,
-          borderRadius: 12,
-          cursor: "pointer",
-          color: COLORS.dark,
-          fontFamily: SANS,
-          fontSize: 13,
-          fontWeight: 600,
-          padding: "6px 14px",
-          minHeight: 44,
-        }}
+        style={{ ...secondaryButton, padding: "0 14px" }}
       >
-        <Share2 size={15} aria-hidden="true" />
+        <Share2 size={16} aria-hidden="true" />
         Share
       </button>
     </span>
@@ -309,7 +325,7 @@ export function ShareButton({ topic }) {
 
 export function Disclaimer() {
   return (
-    <p style={{ fontFamily: SANS, fontSize: 12, lineHeight: 1.5, color: COLORS.muted, margin: "18px 0 0" }}>
+    <p style={{ fontFamily: SANS, fontSize: 12.5, lineHeight: 1.5, color: COLORS.muted, margin: "24px 0 0" }}>
       For education only. MedCheck is not medical advice. Talk to a doctor or pharmacist about your own health.
     </p>
   );

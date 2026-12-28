@@ -1,11 +1,11 @@
 // Maps each screen to a web address, so screens and claims have links people can share.
 //
-//   /                  Check, the home page (/check opens it too)
-//   /discover          Discover: swipe through claims
-//   /radar             Radar: new research and changing evidence
-//   /library           Library: saved claims, history and learning (/saved opens it too)
-//   /quiz              Quiz, reached from the Library
-//   /ask               Ask MedCheck (the chat), linked from Check when AI is on
+//   /                  Feed, the home page: topics and claims (/discover opens it too)
+//   /check             Fact Check, with ?q=... to start a search
+//   /ask               Ask Sage (the chat)
+//   /quiz              Quiz
+//   /saved             Saved claims, history and progress (/library opens it too)
+//   /radar             What's new in the evidence, linked from the Feed
 //   /account           Sign in, account, about
 //   /account/reset     Where password-reset emails land
 //   /how-we-rate       How we rate evidence
@@ -15,20 +15,20 @@
 import { publicOrigin } from "./config.js";
 
 const SCREEN_PATHS = {
-  check: "/",
-  discover: "/discover",
-  radar: "/radar",
-  library: "/library",
+  feed: "/",
+  check: "/check",
   ask: "/ask",
   quiz: "/quiz",
+  saved: "/saved",
+  radar: "/radar",
   account: "/account",
   howWeRate: "/how-we-rate",
   review: "/review",
   volunteer: "/volunteer",
 };
 
-// Addresses from before the four pages. Shared links, bookmarks and the phone widget still use them.
-const OLD_PATHS = { "/check": "check", "/saved": "library" };
+// Addresses these pages had for a while, so links and bookmarks from then still open.
+const OLD_PATHS = { "/discover": "feed", "/library": "saved" };
 
 export function pathFor(screen, claimId) {
   if (screen === "claim" && claimId) return `/claim/${claimId}`;
@@ -41,7 +41,7 @@ export function parsePath(pathname) {
   if (claim) return { screen: "claim", claimId: claim[1].toLowerCase() };
   if (clean === "/account/reset") return { screen: "account", claimId: null };
   const screen = OLD_PATHS[clean] || Object.keys(SCREEN_PATHS).find((s) => SCREEN_PATHS[s] === clean);
-  return { screen: screen || "check", claimId: null };
+  return { screen: screen || "feed", claimId: null };
 }
 
 // The full link to a claim. Inside the phone apps this is the public web address,

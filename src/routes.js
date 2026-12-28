@@ -2,6 +2,7 @@
 //
 //   /                  Feed, the home page: topics and claims (/discover opens it too)
 //   /check             Fact Check, with ?q=... to start a search
+//   /add               Add a claim: send one to the team with a rating and sources
 //   /ask               Ask Sage (the chat)
 //   /quiz              Quiz
 //   /saved             Saved claims, history and progress (/library opens it too)
@@ -17,6 +18,7 @@ import { publicOrigin } from "./config.js";
 const SCREEN_PATHS = {
   feed: "/",
   check: "/check",
+  add: "/add",
   ask: "/ask",
   quiz: "/quiz",
   saved: "/saved",

@@ -45,6 +45,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (isVisitorsText(g.text, (asked ?? []).map((r) => String(r.claim_text)))) return res.status(400).json({ error: VISITORS_TEXT, kind: "visitor_text" });
   }
 
+  // The same goes for claims people added themselves (api/submit-claim.ts).
+  if (claudeReady()) {
+    const { data: added, error } = await admin.from("claim_drafts").select("content").eq("origin", "request").or(`created_by.is.null,created_by.neq.${user.id}`).limit(10000);
+    if (error) return res.status(500).json({ error: "Couldn't check whether a visitor sent this claim. Please try again." });
+    if (isVisitorsText(g.text, (added ?? []).map((r) => String(r.content?.claim ?? "")))) return res.status(400).json({ error: VISITORS_TEXT, kind: "visitor_text" });
+  }
+
   // Team runs count against the app's daily budget, not a person's limit.
   const { data: allowed, error: qErr } = await admin.rpc("take_ai_quota", {
     p_user: null, p_user_limit: 0, p_budget_usd: dailyBudgetUsd(),

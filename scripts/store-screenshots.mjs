@@ -26,7 +26,7 @@ const SCREENS = {
   sources: {
     path: CLAIM,
     after: async (page) => {
-      await page.getByRole("heading", { name: "Supporting evidence" }).evaluate((e) => e.scrollIntoView({ block: "start" }));
+      await page.getByRole("heading", { name: "Kinds of evidence", exact: true }).evaluate((e) => e.scrollIntoView({ block: "start" }));
       await page.mouse.move(200, 400);
       await page.mouse.wheel(0, -70);
     },

@@ -45,22 +45,23 @@ FOUR EVIDENCE RATINGS
 
 WHAT YOU CAN DO
 • Feed: swipe through checked claims one at a time, from vitamin C and colds to the five-second rule.
-• Fact Check: type or paste a claim you heard, in your own words, or browse topics like food, drinks, vitamins and colds.
-• Ask Sage: ask about a claim. Checked claims come first; for new ones, Sage gives you links to PubMed and trusted health sites.
+• Fact Check: type or paste a claim in your own words. You get the rating first, then what the studies said and how much research there is. Or browse topics like food, drinks, vitamins and colds.
+• Ask Sage: ask about a claim. Checked claims come first; for new ones, Sage shows what the studies said, with no rating, and you can ask our team to check it.
 • Evidence X-Ray: see the research behind a rating, or scan research databases for newer studies.
 • What's new: newly checked claims, recent studies, and ratings that changed.
 • Today's myth check: a new true-or-false myth every day, with a streak.
-• Quiz: guess how strong the evidence is and learn why.
+• Myth or Fact: answer Myth, Fact or Not sure on reviewed claims and see the evidence.
+• Your progress: your last 7 days and claims to look at again, kept on your device.
 • Add a claim: send in a claim with your rating and sources for our team to check.
 • Home screen widget: the claim of the day on your home screen.
 • Save, share and listen: save claims, share a link, or hear a claim read aloud.
 • Larger text options, and saved claims work offline.
 
 EVERY CLAIM SHOWS
-• A one-line answer and an evidence meter
-• What the studies can't tell us
-• What new research would change the rating
-• The real sources: title, journal and year
+• A short answer and an evidence meter
+• Why this rating: the sources for and against, what holds it back, and what would change it
+• The real sources: title, journal, authors and year, with Explain this study
+• A review record: who checked it, when, and whether AI helped
 
 HONEST ABOUT AI
 Some claims were written with AI help from the sources, and their label says so. It also tells you whether our team has checked the claim line by line or it was summarized by AI.

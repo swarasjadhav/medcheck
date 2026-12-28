@@ -115,7 +115,7 @@ npm run app:android      # opens Android Studio
 ```
 In Android Studio: **Build → Generate Signed App Bundle or APK → Android App Bundle**, release. The file is `android/app/release/app-release.aab`. For every new upload, raise `versionCode` in `android/app/build.gradle` by 1.
 
-Test it on a real phone first, including: the Feed, a Fact Check search, Ask Sage, sign-in, Add a claim, sharing, Listen, deleting an account, and the home screen widget.
+Test it on a real phone first, including: the Feed, a Fact Check search, Ask Sage, Myth or Fact, sign-in, Get this checked, Add a claim, sharing, Listen, deleting an account, and the home screen widget.
 
 ### Play Console
 

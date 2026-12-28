@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { EVAL_CASES } from "../src/lib/accuracy-score.js";
-import { clearProgress, loadLastRun, loadProgress, needsRetest, resultsText, retestAccuracy, retryPlan, runAccuracy, saveLastRun, saveProgress } from "../src/lib/accuracy-run.js";
+import { clearProgress, loadLastRun, loadProgress, needsRetest, onlyOneTab, orGiveUp, resultsText, retestAccuracy, retryPlan, runAccuracy, saveLastRun, saveProgress } from "../src/lib/accuracy-run.js";
 
 const memory = () => {
   const m = new Map<string, string>();
@@ -148,4 +148,33 @@ test("the waiting note goes away when the claim is tried again", async () => {
     onProgress: ({ waiting }) => seen.push(waiting),
   });
   assert.deepEqual(seen, [null, "connection", null]);
+});
+
+test("a request that never answers is given up on, and Stop works right away", async () => {
+  const never = new Promise<never>(() => {});
+  await assert.rejects(orGiveUp(never, { ms: 10, every: 2 }), (e: any) => e.network === true);
+  // Sleep: the clock jumps while the timers stood still.
+  let clock = 0;
+  await assert.rejects(orGiveUp(never, { every: 1, now: () => (clock += 400_000) }));
+  let stop = false;
+  setTimeout(() => { stop = true; }, 5);
+  const r = await runAccuracy({ cases, sleep: async () => {}, shouldStop: () => stop, call: () => orGiveUp(never, { every: 1, shouldStop: () => stop }) });
+  assert.deepEqual([r.stoppedAt, r.error], [0, null]);
+  assert.equal(await orGiveUp(Promise.resolve(7)), 7);
+});
+
+test("the test pauses once it has cost enough, and continues from there", async () => {
+  const call = async (i: number) => ({ claim: cases[i].claim, cost_usd: 0.6 });
+  const a = await runAccuracy({ cases, sleep: async () => {}, call, maxSpend: 1 });
+  assert.deepEqual([a.rows.length, a.stoppedAt, a.paused], [2, 2, true]);
+  const b = await runAccuracy({ cases, sleep: async () => {}, call, maxSpend: 1, rows: a.rows });
+  assert.deepEqual([b.rows.length, b.stoppedAt], [3, null]);
+});
+
+test("only one tab runs the test", async () => {
+  let ran = 0;
+  const locks = (free: boolean) => ({ request: async (_n: string, _o: object, f: (l: object | null) => unknown) => f(free ? {} : null) }) as any;
+  assert.equal(await onlyOneTab(async () => { ran++; }, locks(true)), true);
+  assert.equal(await onlyOneTab(async () => { ran++; }, locks(false)), false);
+  assert.equal(ran, 1);
 });

@@ -3,6 +3,8 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { supabase } from "./lib/supabase.js";
 import { putBack, ratingConcern, sortPaused } from "./lib/paused-claims.js";
+import { orderedSources } from "./lib/source-edit.js";
+import SourceEditor from "./SourceEditor.jsx";
 import { EVIDENCE_LEVELS } from "./evidence-levels.js";
 import { COLORS, LEVEL_COLORS, SANS, primaryButton, secondaryButton } from "./ui.jsx";
 
@@ -30,13 +32,15 @@ const load = () => supabase.from("claims")
 
 function PausedCard({ row, onDone, onPublished }) {
   const [edits, setEdits] = useState(null);
+  const [withdrawn, setWithdrawn] = useState([]);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const now = { ...row, ...edits };
   const concern = ratingConcern(now);
   const complete = ["short", "explanation", "limitations", "would_change"].every((f) => String(now[f] || "").trim());
-  const canApprove = complete && row.sources?.length > 0 && (!concern || note.trim().length >= MIN_REASON);
+  const hasWithdrawn = Boolean(edits?.sources.some((s) => withdrawn.includes(s.pmid)));
+  const canApprove = complete && now.sources?.length > 0 && !hasWithdrawn && (!concern || note.trim().length >= MIN_REASON);
 
   const act = async (fn) => {
     setBusy(true);
@@ -77,6 +81,7 @@ function PausedCard({ row, onDone, onPublished }) {
               <textarea rows={f.rows} value={edits[f.id]} onChange={(e) => setEdits({ ...edits, [f.id]: e.target.value })} style={field} />
             </label>
           ))}
+          <SourceEditor sources={edits.sources} onChange={(sources) => setEdits((e) => ({ ...e, sources }))} onWithdrawn={setWithdrawn} />
         </div>
       ) : (
         <details>
@@ -87,16 +92,16 @@ function PausedCard({ row, onDone, onPublished }) {
           {row.caution && <p><strong>Safety warning:</strong> {row.caution}</p>}
         </details>
       )}
-      <details>
+      {!edits && <details>
         <summary style={{ cursor: "pointer", minHeight: 44, lineHeight: "44px", fontWeight: 600, color: COLORS.primary }}>Sources ({row.sources?.length || 0})</summary>
         <ul style={{ margin: "0 0 8px", paddingLeft: 20 }}>
-          {(row.sources || []).slice().sort((a, b) => a.position - b.position).map((s) => (
+          {orderedSources(row.sources).map((s) => (
             <li key={s.url} style={{ marginBottom: 6 }}>
               <a href={s.url} target="_blank" rel="noreferrer">{s.title}</a> <span style={small}>{[s.study_type, s.publisher, s.year].filter(Boolean).join(" · ")}</span>
             </li>
           ))}
         </ul>
-      </details>
+      </details>}
       <label style={{ ...small, display: "block", marginTop: 6 }}>
         {concern ? `Why is the rating right? (at least ${MIN_REASON} characters, or fix it first)` : "Note (optional)"}
         <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} style={{ ...field, minHeight: 44 }} />
@@ -105,7 +110,7 @@ function PausedCard({ row, onDone, onPublished }) {
         <button type="button" disabled={busy || !canApprove} onClick={approve} style={{ ...primaryButton, opacity: busy || !canApprove ? 0.5 : 1 }}>{edits ? "Save and approve" : "Approve"}</button>
         {edits
           ? <button type="button" disabled={busy} onClick={() => setEdits(null)} style={secondaryButton}>Cancel changes</button>
-          : <button type="button" disabled={busy} onClick={() => setEdits({ verdict: row.verdict, ...Object.fromEntries(FIELDS.map((f) => [f.id, row[f.id] || ""])) })} style={secondaryButton}>Fix it</button>}
+          : <button type="button" disabled={busy} onClick={() => setEdits({ verdict: row.verdict, ...Object.fromEntries(FIELDS.map((f) => [f.id, row[f.id] || ""])), sources: orderedSources(row.sources) })} style={secondaryButton}>Fix it</button>}
         <button type="button" disabled={busy} onClick={reject} style={{ ...secondaryButton, color: COLORS.rust }}>Reject</button>
       </div>
       {error && <p role="alert" style={{ margin: "10px 0 0", color: COLORS.rust }}>{error}</p>}

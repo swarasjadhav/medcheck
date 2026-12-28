@@ -1,5 +1,6 @@
 // The "Paused claims" list in Review: which paused claims need the closest look, and how one goes back
 // into the app. Plain code, no AI. The database still checks the approval (publish_draft).
+import { orderedSources } from "./source-edit.js";
 import { saysUnclear, SAYS_UNCLEAR, summaryContradictsRating } from "./rating-check.js";
 
 const NOT = /\b(not|no|never|none|cannot|can't|isn't|aren't|doesn't|don't|didn't|won't|without|little|rarely|unlikely|harmful|negative|contradicts?|myth|false|unsupported)\b/i;
@@ -32,9 +33,8 @@ export function draftContent(row, edits = {}) {
   return {
     claim: row.claim, aliases: row.aliases || [], verdict: row.verdict, short: row.short, explanation: row.explanation,
     limitations: row.limitations, would_change: row.would_change, caution: row.caution || "",
+    sources: orderedSources(row.sources),
     ...edits,
-    sources: (row.sources || []).slice().sort((a, b) => a.position - b.position)
-      .map(({ title, publisher, year, url, pmid, study_type }) => ({ title, publisher, year, url, pmid, study_type })),
   };
 }
 

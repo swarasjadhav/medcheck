@@ -155,6 +155,49 @@ test("a fix that fails again, breaks, or has no time leaves the first draft and 
   assert.equal(log.length, 0);
 });
 
+test("a rewrite that MedCheck's own rules refuse gets one more try, told why, with only one second check", async () => {
+  // Seen Dec 28: "Exercise helps treat depression" needed one line narrowed, and the rewrite was refused without a word.
+  const before = await goodDraft();
+  const checks: { step: string; prompt: string; system: string }[] = [], tries: typeof checks = [];
+  const good = await checkAndFix(claim, before, {
+    ask: fakeAsk({ check: [bad(1), allGood] }, checks), efetch,
+    askFix: fakeAsk({ fix: [{ lines: [fixLine({ text: "Only the higher dose helped." })] }, { lines: [fixLine()] }] }, tries),
+  });
+  assert.equal(good.check.pass, true, good.check.reasons.join());
+  assert.deepEqual([tries.length, checks.length], [2, 2]);
+  assert.match(tries[1].prompt, /last rewrite was refused: Mentions a dose/);
+
+  // A number the source doesn't give is also caught by code, before the checker is paid.
+  checks.length = 0; tries.length = 0;
+  const never = await checkAndFix(claim, before, {
+    ask: fakeAsk({ check: bad(1) }, checks), askFix: fakeAsk({ fix: { lines: [fixLine({ text: "It fell by 87.3 points." })] } }, tries), efetch,
+  });
+  assert.equal(never.check.pass, false);
+  assert.equal(never.draft, before);
+  assert.deepEqual([tries.length, checks.length], [2, 1]);
+  assert.match(never.check.reasons.at(-1)!, /rules refused the new wording: .*87\.3/);
+
+  // When the checker itself says no again, that's final.
+  checks.length = 0; tries.length = 0;
+  const no = await checkAndFix(claim, before, { ask: fakeAsk({ check: bad(1) }, checks), askFix: fakeAsk({ fix: { lines: [fixLine()] } }, tries), efetch });
+  assert.equal(no.check.pass, false);
+  assert.deepEqual([tries.length, checks.length], [1, 2]);
+});
+
+test("a Strong summary is asked up front to be plain, and a hedged one still stops the draft and is shown", async () => {
+  const log: { step: string; prompt: string; system: string }[] = [];
+  const short = "Studies suggest walking after meals may lower blood sugar.";
+  const d = await draftClaim(claim, {
+    ask: fakeAsk({ sort: { category: "general_health_claim" }, words: { topic: ["walking"], outcome: ["blood sugar"] }, notes: { studies: SUPPORTING_NOTES }, summary: { ...GOOD_SUMMARY, short } }, log),
+    findEvidence: async () => RECORDS,
+  });
+  assert.equal(d.status, "failed_validation");
+  assert.match(d.problems!.join(" "), /hedges.*Studies suggest walking/);
+  const asked = log.filter((l) => l.step === "summary");
+  assert.equal(asked.length, 1);
+  assert.match(asked[0].prompt, /"short" says so plainly.*If they didn't plainly find it, say what they did find/);
+});
+
 test("code refuses a rewrite that adds a source, a dose, a clash with the rating, or skips a line", async () => {
   const d = await goodDraft();
   const fixes = [{ index: 1, reason: "x" }];

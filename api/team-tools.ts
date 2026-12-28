@@ -159,7 +159,7 @@ async function accuracy(admin: SupabaseClient, req: VercelRequest, res: VercelRe
       new Promise<never>((_, no) => { timer = setTimeout(() => no(new TooSlow()), ANSWER_BY_MS); }),
     ]);
     await record();
-    return res.status(200).json({ row: { ...row, secs: Math.round((Date.now() - started) / 1000) }, total: EVAL_CASES.length });
+    return res.status(200).json({ row: { ...row, cost_usd: spent, secs: Math.round((Date.now() - started) / 1000) }, total: EVAL_CASES.length });
   } catch (e) {
     console.error("accuracy test case failed", e);
     await record();

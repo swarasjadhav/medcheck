@@ -117,7 +117,7 @@ export default function SourceResults({ query, searchNow = false }) {
       {s.step !== "done" || s.links.length > 0 ? <h3 className="section-heading">Articles from trusted health sources</h3> : null}
       {s.step === "searching" && !s.links.length && (
         <>
-          <p style={{ margin: "0 0 12px" }}>Searching PubMed, Europe PMC, MedlinePlus and ClinicalTrials.gov…</p>
+          <p style={{ margin: "0 0 12px" }}>Searching PubMed, Europe PMC, MedlinePlus and ClinicalTrials.gov… This can take about 10 seconds.</p>
           <Skeleton rows={4} label="Searching the research" />
         </>
       )}

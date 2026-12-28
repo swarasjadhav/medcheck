@@ -3,11 +3,11 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, ArrowRight, ArrowUp, ChevronDown, ChevronUp, CirclePlus, RotateCcw, Search, X } from "lucide-react";
 import { EVIDENCE_LEVELS } from "../evidence-levels.js";
-import DailyMyth from "../DailyMyth.jsx";
+import DailyMyth, { mythAnsweredToday } from "../DailyMyth.jsx";
 import { TOPIC_LOOKS } from "../Topics.jsx";
 import { categoriesOf, groupByCategory } from "../lib/categories.js";
 import { dailyMyth } from "../lib/daily-myth.js";
-import { feedSlides } from "../lib/feed.js";
+import { feedSlides, MYTH_AFTER } from "../lib/feed.js";
 import { isFairQuestion } from "../lib/quiz.js";
 import { LevelIcon, LevelSteps, ReviewedBy, SaveButton, ShareButton } from "../ui.jsx";
 
@@ -65,26 +65,29 @@ export default function FeedScreen({ topics, onOpenTopic, onBrowse, isSaved, onT
   const scroller = useRef(null);
   const change = (part) => setView((last = { ...last, ...part }));
 
+  // Once today's myth is answered it stays only until the Feed is left, so the answer can be read.
+  const [mythDone, setMythDone] = useState(() => mythAnsweredToday(topics));
   const groups = useMemo(() => groupByCategory(topics), [topics]);
   const mythTopics = useMemo(() => topics.filter(isFairQuestion), [topics]);
   const picked = groups.find((g) => g.id === view.category);
   const filtered = Boolean(picked || view.level);
   const slides = useMemo(() => {
     const claims = (picked ? picked.claims : topics).filter((t) => !view.level || t.verdict === view.level);
-    return feedSlides(claims, filtered ? null : dailyMyth(mythTopics)?.topic);
-  }, [topics, picked, view.level, filtered, mythTopics]);
+    return feedSlides(claims, filtered ? null : dailyMyth(mythTopics)?.topic, mythDone);
+  }, [topics, picked, view.level, filtered, mythDone, mythTopics]);
   const total = slides.filter((s) => s.kind === "claim").length;
 
   useEffect(() => {
-    const reset = () => { setView(last); scroller.current?.scrollTo({ top: 0, behavior: "smooth" }); };
+    const reset = () => { setView(last); setMythDone(mythAnsweredToday(topics)); scroller.current?.scrollTo({ top: 0, behavior: "smooth" }); };
     listeners.add(reset);
     return () => listeners.delete(reset);
-  }, []);
+  }, [topics]);
   // Stay on the same card when coming back from a claim or from search, and when the newest claims
   // arrive and change the order. Someone still at the start stays at the start.
   useLayoutEffect(() => {
     if (!scroller.current) return;
-    const i = last.card ? slides.findIndex((s) => keyOf(s) === last.card) : 0;
+    let i = last.card ? slides.findIndex((s) => keyOf(s) === last.card) : 0;
+    if (i < 0 && last.card === "myth") i = MYTH_AFTER; // answered and gone: the claim now in its place
     scroller.current.children[Math.max(i, 0)]?.scrollIntoView({ behavior: "instant", block: "start" });
   }, [slides]);
   // Which card is on screen, for the arrows and for coming back to it.

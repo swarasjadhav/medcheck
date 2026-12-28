@@ -10,11 +10,14 @@ const n = (v, one, many = `${one}s`) => `${v.toLocaleString("en-US")} ${v === 1 
 export function databaseLines(databases = []) {
   return databases.map((d) => ({
     name: d.name, ok: d.status === "ok",
-    text: d.status === "ok" ? `searched, ${n(d.found, "record")} found`
+    text: d.status === "ok" ? `searched, ${n(d.found, "record")} ${d.cut_off ? "taken. More matched, and we take the closest" : "found"}`
       : d.status === "partial" ? `answered only some searches (${PROBLEMS[d.problem] || "it didn't answer"}), ${n(d.found, "record")} found`
       : `not searched: ${PROBLEMS[d.problem] || "it didn't answer"}`,
   }));
 }
+
+/** What one search brought back. `matched` is how many records the database has for it, when it says. */
+export const queryCount = (q) => q.found === null ? "didn't work" : q.matched > q.found ? `${n(q.matched, "record")} matched, closest ${q.found} taken` : `${q.found} found`;
 
 /** The counts, in the order a paper goes through them. Counts the record doesn't have are left out. */
 export function coverageLines(c = {}, trials = null) {
@@ -84,6 +87,7 @@ export function searchLimits(research, rated = false) {
     c.read > 0 && kinds.lab * 2 >= c.read && `${kinds.lab} of the ${n(c.read, "best match", "best matches")} are lab or animal studies, which can't show what happens in people's daily lives.`,
     c.read > 0 && !kinds.reviews && "None of the best matches is a review that weighs many studies together.",
     c.read > 0 && !c.full_text && "We used each paper's own summary (its abstract), not the full paper.",
+    research.databases?.some((d) => d.cut_off) && "Some searches matched more records than we take, so we took the closest ones. A useful study can be missed.",
     c.over_limit > 0 && `${n(c.over_limit, "more record was", "more records were")} found than we screen for one claim.`,
     retracted > 0 && `${n(retracted, "retracted paper was", "retracted papers were")} found and left out.`,
   ].filter(Boolean);

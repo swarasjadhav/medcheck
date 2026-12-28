@@ -5,7 +5,7 @@ import React, { useEffect, useState } from "react";
 import { AlertTriangle, BellRing, Bookmark, ExternalLink, RefreshCw, ScanSearch } from "lucide-react";
 import { callApi } from "./lib/api.js";
 import { requestClaim, sendReport } from "./lib/reports.js";
-import { coverageLines, databaseLines, groupPapers, NOTICES, paperLine, scholarUrl, when } from "./lib/research-view.js";
+import { coverageLines, databaseLines, groupPapers, NOTICES, paperLine, queryCount, scholarUrl, when } from "./lib/research-view.js";
 import { isTrustedLink } from "./lib/trusted-sites.js";
 import { CONFIDENCE, VERDICTS } from "./lib/verdicts.js";
 import { markSeen, readSeen, updatedClaims } from "./lib/claim-updates.js";
@@ -99,7 +99,7 @@ export function SearchTransparency({ research: r }) {
           <summary style={{ cursor: "pointer", fontSize: 13, color: COLORS.teal, padding: "6px 0" }}>The exact searches ({r.queries.length})</summary>
           <ul style={{ ...small, paddingLeft: 18 }}>
             {r.queries.map((q, i) => (
-              <li key={i} style={{ marginBottom: 8 }}>{q.database}: {q.why} ({q.found === null ? "didn't work" : `${q.found} found`})<br /><code style={{ fontSize: 11, wordBreak: "break-word" }}>{q.query}</code></li>
+              <li key={i} style={{ marginBottom: 8 }}>{q.database}: {q.why} ({queryCount(q)})<br /><code style={{ fontSize: 11, wordBreak: "break-word" }}>{q.query}</code></li>
             ))}
           </ul>
         </details>
@@ -233,7 +233,7 @@ export function ClaimResearch({ topic, saved, onToggleSave }) {
               <button type="button" onClick={search} disabled={fresh.step === "searching"} style={{ ...(e?.research ? secondaryButton : primaryButton), width: "100%", minHeight: 50 }}>
                 <ScanSearch size={18} aria-hidden="true" /> {fresh.step === "searching" ? "Scanning…" : e?.research ? "Look for newer research" : "Scan the research now"}
               </button>
-              <p style={{ ...small, margin: "8px 0 0" }}>Free, and it takes a few seconds. It doesn't change the rating: our team reviews new studies first.</p>
+              <p style={{ ...small, margin: "8px 0 0" }}>Free, and it takes up to about 10 seconds. It doesn't change the rating: our team reviews new studies first.</p>
             </>
           )}
           {fresh.step === "searching" && <XrayScanning />}

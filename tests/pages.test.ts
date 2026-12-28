@@ -114,6 +114,7 @@ test("the Feed swipes through every claim once, and never answers today's myth b
   const [a, b, c, d] = ["a", "b", "c", "d"].map((id) => ({ id }));
   const names = (list: { kind: string; topic?: { id: string } }[]) => list.map((s) => s.topic?.id ?? s.kind);
   assert.deepEqual(names(feedSlides([a, b, c, d], a)), ["b", "c", "myth", "d", "a", "end"]);
+  assert.deepEqual(names(feedSlides([a, b, c, d], a, true)), ["b", "c", "d", "a", "end"]);
   assert.deepEqual(names(feedSlides([a, b])), ["a", "b", "end"]);
   assert.deepEqual(names(feedSlides([a], a)), ["myth", "a", "end"]);
 });
